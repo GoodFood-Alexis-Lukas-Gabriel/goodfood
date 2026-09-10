@@ -1,20 +1,22 @@
 # CI/CD GoodFood
 
-Chaîne CI/CD du POC, conforme à `Modif_Archi` (§2.8, §4, §10, §11.10, §11.14, §13, §15).
+Chaîne CI/CD du POC, conforme au [cadrage](cadrage-poc.md), aux
+[exigences de qualité](qualite-exploitation.md) et aux règles de
+[pilotage du projet](pilotage-soutenance.md).
 Solution retenue : **GitHub Actions**.
 
 ## Workflows
 
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
-| `.github/workflows/ci.yml` | push `main`, PR, manuel | Détecte les modules du monorepo (par fichier de build, pas par nom — §13), puis `build` + `test` + `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
+| `.github/workflows/ci.yml` | push `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
 | `.github/workflows/security.yml` | push `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. **`dependency-review`** : diff de dépendances sur PR. |
 | `.github/workflows/sonar.yml` | push `main`, PR, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
-| `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la soutenance (§2.8, §11.16) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
+| `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
 | `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. |
 
-### Scénario de réussite vs scénario d'échec (§2.8)
+### Scénario de réussite et scénario d'échec
 
 - **Réussite** : ouvrir une PR → `ci-gate`, `secrets`, `dependencies` verts → merge autorisé.
 - **Échec** : Actions → *Demo - failure scenarios* → *Run workflow* → choisir le scénario. Le run passe au rouge avec un message explicite.
@@ -29,7 +31,7 @@ Solution retenue : **GitHub Actions**.
 | `SONAR_HOST_URL` | variable | si SonarQube auto-hébergé | Vide ⇒ SonarCloud. |
 | `GITHUB_TOKEN` | fourni | — | Push GHCR, commentaires PR (aucune action requise). |
 
-Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés vivront dans des Secrets Kubernetes gérés côté plateforme (§10).
+Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés vivront dans des Secrets Kubernetes gérés dans l'infrastructure.
 
 ### 2. Permissions Actions
 
@@ -37,7 +39,7 @@ Settings → Actions → General :
 - *Workflow permissions* : **Read repository contents and packages permissions** (les jobs élèvent `packages: write` localement quand ils poussent une image).
 - Packages : le premier push crée `ghcr.io/<owner>/goodfood/<service>` ; le rendre *Internal/Private* selon le besoin.
 
-### 3. Protection de `main` (§11.14)
+### 3. Protection de `main`
 
 Importer le ruleset : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/main-branch-ruleset.json`.
 Il impose : PR obligatoire, ≥ 1 review, review CODEOWNERS, historique linéaire, pas de force-push/suppression, et les checks requis `ci-gate` + `secrets` + `dependencies`.
@@ -63,7 +65,7 @@ Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (né
 
 Brancher la couverture : décommenter les lignes `sonar.coverage.*` dans `sonar-project.properties` et publier les rapports depuis `ci.yml`.
 
-## Points ouverts (§14.8, §15)
+## Points ouverts
 
 La consigne écrite demande **deux solutions CI/CD**. GitHub Actions est la principale.
 Pour la seconde, au choix de l'équipe :

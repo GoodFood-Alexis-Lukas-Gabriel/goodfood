@@ -2,4 +2,4 @@
 
 Application web client React (connexion, catalogue, panier, commande, suivi livraison).
 
-> Squelette créé pour le POC (cf. `Modif_Archi` §13). À compléter par l'équipe.
+> Squelette créé pour le POC (cf. [organisation du repository](../../docs/architecture-technique.md#7-organisation-du-repository)). À compléter par l'équipe.

@@ -1,0 +1,252 @@
+# GoodFood — Pilotage du projet et soutenance
+
+## 1. Gestion du projet dans Jira
+
+### Tâche : créer et configurer le projet Jira
+
+Sous-tâches :
+
+1. créer le projet GoodFood ;
+2. créer les types `Epic`, `Story`, `Task`, `Bug` et `Spike` ;
+3. configurer le workflow ;
+4. créer les versions ou jalons ;
+5. créer les composants par service et par application ;
+6. donner accès aux trois développeurs ;
+7. définir les labels de stack : `spring`, `jakarta`, `dotnet`, `react`,
+   `mobile` et `infra`.
+
+Livrable :
+
+- board Jira utilisable et visible pendant la soutenance.
+
+### Tâche : structurer le backlog Jira
+
+Les Epics minimales sont :
+
+| Epic | Contenu | Attribution |
+|---|---|---|
+| EP-00 Pilotage et Scrum | Organisation, sprints, risques et REX | À désigner |
+| EP-01 Gateway et Auth | Spring Cloud Gateway et Keycloak | Développeur Spring Boot |
+| EP-02 Catalog | Catalogue minimal | À répartir |
+| EP-03 Order | Commande et statuts | À répartir |
+| EP-04 Saga | Orchestration et compensations | À répartir |
+| EP-05 Payment | Stripe Sandbox et Mock | À répartir |
+| EP-06 Delivery | Mission, GPS, MongoDB et temps réel | À répartir |
+| EP-07 Web Client | Parcours de commande React | À répartir |
+| EP-08 Mobile Livreur | Mission, itinéraire et livraison | À répartir |
+| EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |
+| EP-10 Plateforme | Minikube, Helm et GitHub Actions | Développeur Spring Boot |
+| EP-11 Qualité et sécurité | Sonar, tests et scans | Responsabilité partagée |
+| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | À répartir |
+| EP-13 Démonstration | Scénarios, support et répétition | Responsabilité partagée |
+
+Sous-tâches :
+
+1. transformer chaque section technique de ce document en Story ou Task ;
+2. ajouter des critères d'acceptation ;
+3. relier les dépendances ;
+4. estimer les éléments ;
+5. prioriser les éléments indispensables avant les bonus ;
+6. placer Mailjet après validation du parcours obligatoire ;
+7. identifier clairement les tâches hors POC.
+
+### Tâche : désigner les rôles Scrum
+
+Rôles à répartir :
+
+- Product Owner : tient les priorités, clarifie les besoins et accepte les
+  stories ;
+- Scrum Master : anime les cérémonies, suit les obstacles et maintient le
+  livret Scrum ;
+- référent technique : maintient la cohérence des contrats et décisions ;
+- référent qualité/sécurité : suit Sonar et les scans.
+
+Une personne peut tenir plusieurs rôles, mais les responsabilités doivent être
+écrites et visibles.
+
+## 2. Suivi Scrum
+
+### Tâche : définir la Definition of Ready
+
+Une Story est `Ready` si :
+
+- sa description est comprise ;
+- ses critères d'acceptation sont écrits ;
+- ses dépendances sont identifiées ;
+- son contrat API ou événement est suffisamment défini ;
+- elle est estimée ;
+- un responsable peut la prendre sans nouvelle décision bloquante.
+
+### Tâche : définir la Definition of Done
+
+Une Story est `Done` si :
+
+- le code est poussé ;
+- une Pull Request a été revue ;
+- les tests passent ;
+- le Quality Gate passe ;
+- aucun secret n'est détecté ;
+- l'image Docker est construite ;
+- les probes et métriques existent pour un service ;
+- la documentation et les contrats sont mis à jour ;
+- le composant est déployable dans Minikube ;
+- les critères d'acceptation sont démontrés.
+
+### Tâche : organiser les sprints
+
+Découpage initial proposé :
+
+| Sprint | Objectif |
+|---|---|
+| Sprint 0 | Répartition, contrats, monorepo, Minikube, CI et squelettes |
+| Sprint 1 | Catalogue, commande, paiement Mock et premier flux RabbitMQ |
+| Sprint 2 | Saga, livraison, MongoDB et application mobile |
+| Sprint 3 | Stripe, GPS temps réel, sécurité, tests et observabilité |
+| Sprint 4 | Stabilisation, charge, démonstration et documentation |
+
+Pour chaque sprint :
+
+1. définir un objectif mesurable ;
+2. sélectionner les Stories prioritaires ;
+3. vérifier la capacité des trois développeurs ;
+4. suivre quotidiennement l'avancement ;
+5. démontrer le résultat en Sprint Review ;
+6. réaliser une Rétrospective ;
+7. créer des actions d'amélioration ;
+8. mettre à jour le livret Scrum.
+
+### Tâche : tenir le Daily et le suivi des obstacles
+
+Chaque Daily doit répondre à :
+
+- ce qui a été terminé ;
+- ce qui sera réalisé ;
+- les blocages ;
+- les dépendances entre développeurs ;
+- les risques pour la démonstration.
+
+Les blocages importants doivent être enregistrés dans Jira, avec :
+
+- leur description ;
+- leur impact ;
+- leur responsable ;
+- leur action de résolution ;
+- leur date de résolution.
+
+### Tâche : maintenir le livret Scrum
+
+Le livret doit contenir :
+
+- composition et rôles de l'équipe ;
+- objectifs des sprints ;
+- captures du backlog ;
+- décisions prises ;
+- difficultés rencontrées ;
+- actions correctives ;
+- résultats de Sprint Review ;
+- résultats de Rétrospective ;
+- évolution du périmètre ;
+- axes d'amélioration.
+
+## 3. Traçabilité Git et Pull Requests
+
+### Tâche : relier Jira et Git
+
+Sous-tâches :
+
+1. utiliser la clé Jira dans les branches et commits ;
+2. lier chaque Pull Request à sa Story ;
+3. utiliser des branches courtes ;
+4. protéger `main` ;
+5. imposer au moins une revue ;
+6. imposer la réussite des contrôles CI ;
+7. utiliser le squash merge ;
+8. conserver un historique permettant de démontrer la participation de chacun.
+
+Exemples :
+
+```text
+feature/GF-23-order-create
+fix/GF-41-delivery-position
+GF-23: create minimal order endpoint
+```
+
+## 4. Risques et arbitrages
+
+### Tâche : maintenir le registre des risques
+
+Risques initiaux à suivre :
+
+| Risque | Action préventive |
+|---|---|
+| Trois stacks difficiles à intégrer | Contrats OpenAPI/AsyncAPI définis tôt |
+| Minikube trop lourd | Limites de ressources et répétition sur la machine finale |
+| Stripe indisponible | Provider Mock local |
+| Mailjet indisponible | Bonus non bloquant et provider simulé |
+| GPS ou carte indisponible | Itinéraire et positions simulés |
+| Saga ou RabbitMQ instable | Scénario nominal minimal et tests d'idempotence |
+| Application mobile non prête | Priorité haute et validation sur appareil tôt |
+| Pipeline trop longue | La lancer au début de la soutenance |
+| Démonstration réseau instable | Données et providers locaux de secours |
+
+Chaque risque doit posséder :
+
+- une probabilité ;
+- un impact ;
+- un responsable ;
+- une mesure préventive ;
+- un plan de secours.
+
+## 5. Préparation de la soutenance
+
+### Tâche : préparer les scénarios de démonstration
+
+Scénario nominal :
+
+1. lancer la pipeline ;
+2. présenter rapidement architecture cible et architecture réelle ;
+3. connecter le client ;
+4. passer une commande ;
+5. réussir le paiement ;
+6. récupérer la livraison sur le mobile ;
+7. montrer le GPS ;
+8. livrer la commande ;
+9. montrer la Saga terminée ;
+10. montrer Minikube, Grafana et la pipeline réussie ;
+11. montrer Mailjet si le bonus est disponible.
+
+Scénarios d'échec :
+
+1. paiement refusé avec le Mock ;
+2. pipeline bloquée par un test ou un Quality Gate ;
+3. redémarrage d'un pod ;
+4. éventuelle redelivery RabbitMQ sans doublon.
+
+### Tâche : préparer les preuves
+
+Sous-tâches :
+
+1. captures Jira ;
+2. historique Git et Pull Requests ;
+3. résultats Sonar ;
+4. résultats des scans ;
+5. résultats de tests ;
+6. dashboard Grafana ;
+7. HPA avant/pendant/après la charge ;
+8. architecture cible et réelle ;
+9. liste des changements par rapport au PowerPoint ;
+10. axes d'amélioration ;
+11. vidéo ou captures de secours.
+
+### Tâche : répéter la soutenance
+
+Sous-tâches :
+
+1. répartir la parole ;
+2. chronométrer la présentation ;
+3. réserver la majorité du temps à la démonstration ;
+4. tester toutes les machines et connexions ;
+5. répéter les scénarios d'échec ;
+6. préparer un plan de secours ;
+7. noter les questions techniques probables ;
+8. corriger les points faibles après chaque répétition.
