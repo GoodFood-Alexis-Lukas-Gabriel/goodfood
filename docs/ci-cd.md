@@ -57,7 +57,7 @@ Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du
 - un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, ou `package.json` ;
 - un `Dockerfile` (pour être livré par `cd.yml`) ;
 - des tests produisant du JUnit XML / TRX ;
-- à terme, un chart sous `platform/helm` référencé par l'umbrella.
+- à terme, un chart sous `infra/helm` référencé par l'umbrella.
 
 Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (nécessite `jq` + Git Bash sous Windows).
 

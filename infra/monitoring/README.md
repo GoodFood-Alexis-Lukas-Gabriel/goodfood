@@ -1,4 +1,4 @@
-# platform/monitoring
+# infra/monitoring
 
 Prometheus, Grafana, dashboards, HPA.
 

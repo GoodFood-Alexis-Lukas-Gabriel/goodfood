@@ -1,4 +1,4 @@
-# platform/helm
+# infra/helm
 
 Charts Helm (umbrella + sous-charts par service).
 

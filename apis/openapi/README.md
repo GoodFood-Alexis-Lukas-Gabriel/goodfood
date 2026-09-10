@@ -1,4 +1,4 @@
-# contracts/openapi
+# apis/openapi
 
 Contrats REST OpenAPI versionnés.
 

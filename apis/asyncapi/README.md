@@ -1,4 +1,4 @@
-# contracts/asyncapi
+# apis/asyncapi
 
 Contrats d'événements AsyncAPI.
 

@@ -1,4 +1,4 @@
-# platform/keycloak
+# infra/keycloak
 
 Realm, clients, utilisateurs et rôles de démonstration (CUSTOMER, COURIER, ADMIN).
 
