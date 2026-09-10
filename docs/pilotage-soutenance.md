@@ -172,6 +172,34 @@ fix/GF-41-delivery-position
 GF-23: create minimal order endpoint
 ```
 
+### Mise en œuvre
+
+**Connexion Jira ↔ GitHub.** L'app *GitHub for Jira* est installée et l'organisation
+`GoodFood-Alexis-Lukas-Gabriel` (repo `goodfood`) est connectée. Jira détecte alors
+la clé `GF-…` dans les branches, commits et Pull Requests et l'affiche dans le
+panneau *Development* de chaque issue.
+
+**Automatisations Jira** (*Project settings → Automation*) :
+
+| Déclencheur GitHub | Transition de l'issue |
+|---|---|
+| Branch created | `In Progress` |
+| Pull request created | `In Review` |
+| Pull request merged | `In Test` |
+
+*Smart commits* activés : `GF-23 #comment …`, `#time 2h`, `#transition "In Review"`.
+
+**Garde-fous dans le dépôt** :
+
+- Hooks locaux — à activer une fois par clone : `git config core.hooksPath .githooks`
+  (voir [.githooks/README.md](../.githooks/README.md)). `commit-msg` bloque un message
+  sans clé Jira ; `prepare-commit-msg` préfixe automatiquement depuis le nom de branche.
+- Job CI `jira-key` ([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) :
+  échoue si ni la branche ni le titre de PR ne portent de clé. Check requis dans le
+  ruleset `main`.
+- Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) impose l'approbation d'un
+  autre développeur (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`).
+
 ## 4. Risques et arbitrages
 
 ### Tâche : maintenir le registre des risques
