@@ -7,7 +7,7 @@ Ce document consolide le périmètre minimal du POC après analyse :
 - du PowerPoint d'architecture initial ;
 - des schémas C4 et de l'Option 3 ;
 - des consignes écrites du Bloc 3 ;
-- de la transcription de l'intervenant du 24 juillet ;
+- des conseils de l'intervenant ;
 - des décisions prises par la nouvelle équipe de trois développeurs.
 
 Le dossier documentaire distingue ensuite :
