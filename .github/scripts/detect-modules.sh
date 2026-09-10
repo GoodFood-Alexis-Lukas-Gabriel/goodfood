@@ -3,8 +3,8 @@
 #
 # Emits a JSON array of {name, path, type, dockerfile} on stdout, ready to be
 # consumed as a GitHub Actions matrix. The type is derived from the build files
-# present in the directory, not from its name: per Modif_Archi section 13 the
-# technology of a service can change without renaming the folder.
+# present in the directory, not from its name: per docs/architecture-technique.md
+# section 7, a service's technology can change without renaming the folder.
 set -euo pipefail
 
 roots=("services" "gateway" "apps")
