@@ -1,0 +1,298 @@
+# GoodFood — Livret de suivi Scrum
+
+Document **vivant** : il est mis à jour à chaque cérémonie (Daily, Sprint Planning,
+Sprint Review, Rétrospective) et à chaque décision d'équipe. Il sert de trace pour
+la soutenance (cf. [pilotage](pilotage-soutenance.md#tâche--maintenir-le-livret-scrum)).
+
+Règle : toute case `_à compléter_` doit être remplie avant la fin du sprint concerné.
+Le Scrum Master est garant de la tenue du livret ; chaque développeur y contribue.
+
+---
+
+## 1. Équipe et rôles
+
+| Personne | Rôle(s) Scrum | Lot / périmètre principal | Stack(s) |
+|---|---|---|---|
+| _à désigner_ | Product Owner | Priorisation backlog, acceptation des stories | — |
+| _à désigner_ | Scrum Master | Cérémonies, obstacles, tenue du livret | — |
+| _à désigner_ | Référent technique | Cohérence des contrats OpenAPI/AsyncAPI et des décisions | — |
+| _à désigner_ | Référent qualité / sécurité | Suivi Sonar, scans, Quality Gate | — |
+| Dév. Spring Boot | — | Gateway, Keycloak, Notification, plateforme (EP-01, EP-09, EP-10) | `spring`, `infra` |
+| Dév. 2 (`D2`) | — | _à définir_ (§5.1 du cadrage) | `jakarta` \| `dotnet`, `react` \| `mobile` |
+| Dév. 3 (`D3`) | — | _à définir_ (§5.1 du cadrage) | `jakarta` \| `dotnet`, `react` \| `mobile` |
+
+Une personne peut tenir plusieurs rôles ; les responsabilités doivent rester écrites et visibles ici.
+
+---
+
+## 2. Cadre de travail
+
+### 2.1 Workflow Jira
+
+`Backlog → Ready → In Progress → In Review → In Test → Done`
+
+### 2.2 Definition of Ready
+
+Une Story est `Ready` si : description comprise · critères d'acceptation écrits ·
+dépendances identifiées · contrat API/événement suffisamment défini · estimée ·
+prenable sans nouvelle décision bloquante.
+
+### 2.3 Definition of Done
+
+Une Story est `Done` si : code poussé · PR revue (≥ 1 review, squash merge) ·
+tests verts (`ci-gate`) · Quality Gate Sonar OK · aucun secret détecté ·
+image Docker construite · probes + métriques présentes (si service) ·
+doc et contrats à jour · déployable dans Minikube · critères d'acceptation démontrés.
+
+### 2.4 Conventions Git
+
+Clé Jira dans branche et commits · branches courtes · `main` protégée · ≥ 1 review ·
+CI verte obligatoire · squash merge. Exemples : `feature/GF-23-order-create`,
+`fix/GF-41-delivery-position`, commit `GF-23: create minimal order endpoint`.
+
+### 2.5 Format du Daily
+
+Chaque Daily répond à : terminé depuis hier · prévu aujourd'hui · blocages ·
+dépendances entre développeurs · risques pour la démonstration.
+Les blocages notables sont reportés en [section 6](#6-registre-des-obstacles).
+
+---
+
+## 3. Plan des sprints
+
+| Sprint | Objectif | Dates | Statut |
+|---|---|---|---|
+| Sprint 0 | Répartition, contrats, monorepo, Minikube, CI et squelettes | _à compléter_ | À venir |
+| Sprint 1 | Catalogue, commande, paiement Mock et premier flux RabbitMQ | _à compléter_ | À venir |
+| Sprint 2 | Saga, livraison, MongoDB et application mobile | _à compléter_ | À venir |
+| Sprint 3 | Stripe, GPS temps réel, sécurité, tests et observabilité | _à compléter_ | À venir |
+| Sprint 4 | Stabilisation, charge, démonstration et documentation | _à compléter_ | À venir |
+
+Détail des stories par sprint : [cadrage §7.17](cadrage-poc.md#717-répartition-par-sprint-rappel).
+
+---
+
+## 4. Journal des sprints
+
+> Dupliquer le gabarit ci-dessous pour chaque sprint. Renseigner au fil de l'eau,
+> figer en Sprint Review et Rétrospective.
+
+### Sprint 0 — Cadrage et fondations
+
+- **Objectif mesurable** : _à compléter_
+- **Dates** : _à compléter_ · **Capacité (j·h)** : _à compléter_
+- **Objectif de sprint atteint ?** : _oui / partiellement / non — commentaire_
+
+**Stories engagées**
+
+| Clé | Titre | Resp. | Est. (j) | Statut fin de sprint | Preuve |
+|---|---|---|---|---|---|
+| _GF-xxx_ | _à compléter_ | | | | |
+
+**Métriques**
+
+| Engagé (j) | Terminé (j) | Vélocité | Reste-à-faire reporté |
+|---|---|---|---|
+| _—_ | _—_ | _—_ | _—_ |
+
+**Sprint Review** — _démo réalisée, participants, retours de l'intervenant / du PO :_ _à compléter_
+
+**Rétrospective**
+
+| Ce qui a bien marché | À améliorer | Action corrective | Responsable | Échéance |
+|---|---|---|---|---|
+| _à compléter_ | _à compléter_ | _à compléter_ | | |
+
+---
+
+### Sprint 1 — Catalogue, commande, paiement Mock
+
+- **Objectif mesurable** : _à compléter_
+- **Dates** : _à compléter_ · **Capacité (j·h)** : _à compléter_
+- **Objectif de sprint atteint ?** : _à compléter_
+
+**Stories engagées**
+
+| Clé | Titre | Resp. | Est. (j) | Statut fin de sprint | Preuve |
+|---|---|---|---|---|---|
+| _GF-xxx_ | _à compléter_ | | | | |
+
+**Métriques**
+
+| Engagé (j) | Terminé (j) | Vélocité | Reste-à-faire reporté |
+|---|---|---|---|
+| _—_ | _—_ | _—_ | _—_ |
+
+**Sprint Review** — _à compléter_
+
+**Rétrospective**
+
+| Ce qui a bien marché | À améliorer | Action corrective | Responsable | Échéance |
+|---|---|---|---|---|
+| _à compléter_ | | | | |
+
+---
+
+### Sprint 2 — Saga, livraison, MongoDB, mobile
+
+- **Objectif mesurable** : _à compléter_
+- **Dates** : _à compléter_ · **Capacité (j·h)** : _à compléter_
+- **Objectif de sprint atteint ?** : _à compléter_
+
+**Stories engagées**
+
+| Clé | Titre | Resp. | Est. (j) | Statut fin de sprint | Preuve |
+|---|---|---|---|---|---|
+| _GF-xxx_ | _à compléter_ | | | | |
+
+**Métriques**
+
+| Engagé (j) | Terminé (j) | Vélocité | Reste-à-faire reporté |
+|---|---|---|---|
+| _—_ | _—_ | _—_ | _—_ |
+
+**Sprint Review** — _à compléter_
+
+**Rétrospective**
+
+| Ce qui a bien marché | À améliorer | Action corrective | Responsable | Échéance |
+|---|---|---|---|---|
+| _à compléter_ | | | | |
+
+---
+
+### Sprint 3 — Stripe, GPS temps réel, sécurité, observabilité
+
+- **Objectif mesurable** : _à compléter_
+- **Dates** : _à compléter_ · **Capacité (j·h)** : _à compléter_
+- **Objectif de sprint atteint ?** : _à compléter_
+
+**Stories engagées**
+
+| Clé | Titre | Resp. | Est. (j) | Statut fin de sprint | Preuve |
+|---|---|---|---|---|---|
+| _GF-xxx_ | _à compléter_ | | | | |
+
+**Métriques**
+
+| Engagé (j) | Terminé (j) | Vélocité | Reste-à-faire reporté |
+|---|---|---|---|
+| _—_ | _—_ | _—_ | _—_ |
+
+**Sprint Review** — _à compléter_
+
+**Rétrospective**
+
+| Ce qui a bien marché | À améliorer | Action corrective | Responsable | Échéance |
+|---|---|---|---|---|
+| _à compléter_ | | | | |
+
+---
+
+### Sprint 4 — Stabilisation, charge, démonstration
+
+- **Objectif mesurable** : _à compléter_
+- **Dates** : _à compléter_ · **Capacité (j·h)** : _à compléter_
+- **Objectif de sprint atteint ?** : _à compléter_
+
+**Stories engagées**
+
+| Clé | Titre | Resp. | Est. (j) | Statut fin de sprint | Preuve |
+|---|---|---|---|---|---|
+| _GF-xxx_ | _à compléter_ | | | | |
+
+**Métriques**
+
+| Engagé (j) | Terminé (j) | Vélocité | Reste-à-faire reporté |
+|---|---|---|---|
+| _—_ | _—_ | _—_ | _—_ |
+
+**Sprint Review** — _à compléter_
+
+**Rétrospective**
+
+| Ce qui a bien marché | À améliorer | Action corrective | Responsable | Échéance |
+|---|---|---|---|---|
+| _à compléter_ | | | | |
+
+---
+
+## 5. Décisions d'équipe
+
+Journal des décisions structurantes (une ligne par décision). Reprend les points
+ouverts du [cadrage §5](cadrage-poc.md#5-points-restant-à-décider-en-équipe).
+
+| # | Date | Sujet | Décision | Alternatives écartées | Statut | Story liée |
+|---|---|---|---|---|---|---|
+| D-01 | _—_ | Répartition des 5 microservices obligatoires (D2 / D3) | _à décider_ | | Ouvert | GF-002 |
+| D-02 | _—_ | Runtime Jakarta EE (ex. WildFly, Payara, Open Liberty, Quarkus…) | _à décider_ | | Ouvert | — |
+| D-03 | _—_ | Répartition React Web / React Native | _à décider_ | | Ouvert | GF-701, GF-801 |
+| D-04 | _—_ | Techno temps réel Delivery Service (WebSocket / SSE / polling) | _à décider_ | | Ouvert | GF-600 |
+| D-05 | _—_ | Provider d'itinéraire simulé | _à décider_ | | Ouvert | GF-604 |
+| D-06 | _—_ | Responsable RabbitMQ + contrats AsyncAPI | _à décider_ | | Ouvert | GF-1101 |
+| D-07 | _—_ | Responsable Prometheus/Grafana + test de charge | _à décider_ | | Ouvert | GF-1204 |
+| D-08 | _—_ | Deuxième solution CI/CD (GitLab CI / Jenkins / validation intervenant) | _à décider_ | | Ouvert | GF-1006 |
+
+---
+
+## 6. Registre des obstacles
+
+| # | Date | Description | Impact | Responsable | Action de résolution | Date de résolution |
+|---|---|---|---|---|---|---|
+| O-01 | _—_ | _à compléter_ | | | | |
+
+---
+
+## 7. Registre des risques
+
+Suivi vivant des risques du [pilotage §4](pilotage-soutenance.md#4-risques-et-arbitrages).
+Chaque risque : probabilité (F/M/É), impact (F/M/É), responsable, mesure préventive, plan de secours.
+
+| # | Risque | Prob. | Impact | Responsable | Mesure préventive | Plan de secours | Statut |
+|---|---|---|---|---|---|---|---|
+| R-01 | Trois stacks difficiles à intégrer | M | É | _—_ | Contrats OpenAPI/AsyncAPI définis tôt | Réduire au parcours nominal minimal | Ouvert |
+| R-02 | Minikube trop lourd | M | M | _—_ | Limites de ressources, répétition sur la machine finale | Réduire le nombre de pods, captures de secours | Ouvert |
+| R-03 | Stripe indisponible | M | M | _—_ | Provider Mock local | Bascule Mock en configuration | Ouvert |
+| R-04 | Mailjet indisponible | M | F | _—_ | Bonus non bloquant, provider simulé | Retirer la démo Mailjet | Ouvert |
+| R-05 | GPS ou carte indisponible | F | M | _—_ | Itinéraire et positions simulés | Rejouer un jeu de positions enregistré | Ouvert |
+| R-06 | Saga ou RabbitMQ instable | M | É | _—_ | Scénario nominal minimal, tests d'idempotence | Rejouer manuellement les événements | Ouvert |
+| R-07 | Application mobile non prête | M | É | _—_ | Priorité haute, validation sur appareil tôt | Émulateur de secours, captures vidéo | Ouvert |
+| R-08 | Pipeline trop longue | M | M | _—_ | La lancer au début de la soutenance | Montrer un run précédent réussi | Ouvert |
+| R-09 | Démonstration réseau instable | M | É | _—_ | Données et providers locaux de secours | Vidéo/captures de secours | Ouvert |
+
+---
+
+## 8. Évolution du périmètre
+
+Écarts assumés par rapport au PowerPoint initial et au [cadrage](cadrage-poc.md) :
+report, ajout ou retrait de fonctionnalités, avec justification.
+
+| Date | Changement | Motif | Décidé par | Impact backlog |
+|---|---|---|---|---|
+| _—_ | _à compléter_ | | | |
+
+Rappel des limites déjà connues du démonstrateur : pas de Preparation Service
+(passage paiement → livraison simplifié), itinéraire simulé, éléments [hors POC](cadrage-poc.md#718-hors-poc-label-hors-poc).
+
+---
+
+## 9. Axes d'amélioration consolidés
+
+Synthèse des actions issues des rétrospectives, pour la conclusion de soutenance.
+
+| # | Axe d'amélioration | Origine (sprint) | Suite donnée |
+|---|---|---|---|
+| A-01 | _à compléter_ | | |
+
+---
+
+## 10. Annexe — preuves et captures
+
+| Élément | Emplacement / lien | Mise à jour |
+|---|---|---|
+| Captures du backlog Jira (par sprint) | _à compléter_ | |
+| Burndown / vélocité | _à compléter_ | |
+| Historique Git et Pull Requests | dépôt GitHub | continue |
+| Résultats Sonar / scans sécurité | onglets GitHub Actions & SonarCloud | continue |
+| Dashboard Grafana, HPA avant/pendant/après | _à compléter_ | |
+| Vidéo / captures de secours | _à compléter_ | |
