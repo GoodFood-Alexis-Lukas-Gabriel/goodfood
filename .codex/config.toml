@@ -7,3 +7,6 @@ bearer_token_env_var = "CONTEXT7_API_KEY"
 command = "npx"
 args = ["-y", "@playwright/mcp@0.0.80", "--isolated", "--headless"]
 startup_timeout_sec = 60
+
+[mcp_servers.atlassian]
+url = "https://mcp.atlassian.com/v2/mcp"

@@ -2,8 +2,8 @@
 
 ## Story Jira
 
-- Cle : `GF-___`
-- Lien : https://
+- Cle : `SCRUM-___` (remplacer par une cle existante)
+- Lien : https://goodfoodalexisgabriellukas.atlassian.net/browse/SCRUM-___
 
 ## Objectif
 

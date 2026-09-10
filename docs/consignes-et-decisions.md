@@ -29,7 +29,9 @@ Source : réponses de l'utilisateur dans la conversation du 10 septembre 2026.
 
 | Sujet | Décision |
 |---|---|
-| Outils de l'équipe | Le développeur Spring Boot utilise Codex ; les deux autres utilisent Claude Code. |
+| Outils de l'équipe | Le développeur Spring Boot utilise Codex via VS Code ; les deux autres utilisent Claude Code. |
+| Dépôt GitHub | `GoodFood-Alexis-Lukas-Gabriel/goodfood` ; remote local SSH conforme au lien fourni. Authentification distante à vérifier séparément. |
+| Jira | Site `goodfoodalexisgabriellukas.atlassian.net`, projet `SCRUM`, board `1` selon le lien fourni. Préfixe des tickets : `SCRUM-`. |
 | Codex | Conseil par défaut ; édition des fichiers sur demande explicite. |
 | Claude Code | Édition directe pour une tâche de développement/correction demandée, avec explications et vérifications. Une demande de conseil seul reste sans modification. |
 | Informations manquantes | Les deux assistants doivent demander les informations nécessaires avant le travail qui en dépend. |

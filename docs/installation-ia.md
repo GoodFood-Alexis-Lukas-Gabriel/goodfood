@@ -4,6 +4,10 @@ Préparation du 10 septembre 2026 pour Codex et Claude Code. Ouvrir **`goodfood/
 comme projet : les fichiers ci-dessous appartiennent à ce dépôt. Aucune
 configuration personnelle ni aucun compte d'un membre n'a été modifié.
 
+Pour GitHub et Jira, voir le [guide de connexion dédié](connexion-git-jira.md).
+Le serveur Atlassian est également déclaré dans les configurations partagées ;
+son OAuth personnel reste à effectuer dans chaque assistant.
+
 ## État réel
 
 | Ajout | Préparation effectuée | Vérification restante |

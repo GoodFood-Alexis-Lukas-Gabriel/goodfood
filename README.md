@@ -19,6 +19,7 @@ de prompts, propositions de skills et vérification du cadre.
 Les cinq ajouts retenus sont préparés : Context7, Playwright MCP et les skills
 `systematic-debugging`, `goodfood-review`, `goodfood-oral`.
 Voir [installation, activation et état des vérifications](docs/installation-ia.md).
+Pour relier les tâches `SCRUM-…` au code : [connexion GitHub et Jira](docs/connexion-git-jira.md).
 
 Les [instructions communes](AGENTS.md) distinguent Codex (conseil par défaut)
 et Claude Code (édition directe des tâches demandées). Elles sont complétées
