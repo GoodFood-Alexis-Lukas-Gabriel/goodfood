@@ -1,7 +1,7 @@
 name: CD
 
-# Continuous Delivery (Modif_Archi SS4 / SS10 "GitHub Actions: Build, tests, scans,
-# images et deploiement local"):
+# Continuous Delivery (docs/architecture-technique.md SS1 + docs/plan-realisation.md
+# SS1 "GitHub Actions: Build, tests, scans, images et deploiement local"):
 #   1. build a container image per module that has a Dockerfile, push to GHCR
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
 #   3. deploy to a throwaway Minikube via Helm and show the cluster state
@@ -87,7 +87,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Scan image (Trivy)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@0.36.0
         with:
           image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
           severity: CRITICAL,HIGH
@@ -113,12 +113,12 @@ jobs:
       - name: Deploy with Helm
         run: |
           set -euxo pipefail
-          chart_file="$(find platform/helm -name Chart.yaml -print -quit 2>/dev/null || true)"
+          chart_file="$(find infra/helm -name Chart.yaml -print -quit 2>/dev/null || true)"
           if [ -n "$chart_file" ]; then
             helm upgrade --install goodfood "$(dirname "$chart_file")" \
               --namespace goodfood --create-namespace --wait --timeout 5m
           else
-            echo "::notice::No Helm chart under platform/helm yet - deploy skipped (see docs/ci-cd.md)."
+            echo "::notice::No Helm chart under infra/helm yet - deploy skipped (see docs/ci-cd.md)."
           fi
 
       - name: Cluster state

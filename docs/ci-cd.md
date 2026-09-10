@@ -76,4 +76,4 @@ Pour la seconde, au choix de l'équipe :
 
 ## Références d'actions à surveiller
 
-`aquasecurity/trivy-action@0.28.0`, `medyagh/setup-minikube@latest`, `SonarSource/sonarqube-scan-action@v5`, `mikepenz/action-junit-report@v4` — vérifier/épingler les versions lors de la mise en place (Dependabot `github-actions` s'en charge ensuite).
+`aquasecurity/trivy-action@0.36.0`, `medyagh/setup-minikube@latest`, `SonarSource/sonarqube-scan-action@v5`, `mikepenz/action-junit-report@v4` — vérifier/épingler les versions lors de la mise en place (Dependabot `github-actions` s'en charge ensuite).
