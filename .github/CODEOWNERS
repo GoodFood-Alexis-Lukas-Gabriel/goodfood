@@ -1,0 +1,16 @@
+# Modif_Archi SS10 / SS11.1 / SS11.14 - revue croisee, aucun service connu d'une seule
+# personne. Remplacer les equipes ci-dessous par de vrais @handles GitHub
+# (ou @org/team). Une PR touchant un chemin requiert la revue de son owner.
+
+# --- Lot developpeur Spring Boot ---
+/.github/                          @goodfood/spring-dev
+/gateway/                          @goodfood/spring-dev
+/platform/                         @goodfood/spring-dev
+/services/notification-service/    @goodfood/spring-dev
+
+# --- A repartir entre les deux autres developpeurs (revue croisee) ---
+/services/                         @goodfood/backend
+/contracts/                        @goodfood/backend
+/tests/                            @goodfood/backend
+/apps/customer-web/                @goodfood/frontend
+/apps/courier-mobile/              @goodfood/mobile

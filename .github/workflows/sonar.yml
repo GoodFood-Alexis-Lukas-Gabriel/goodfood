@@ -1,0 +1,58 @@
+name: Sonar
+
+# Modif_Archi SS11.10 "Mettre en place la qualite du code":
+#   SonarQube/SonarCloud, analyse Java + C# + JS/TS, Quality Gate bloquant.
+# Config lives in sonar-project.properties (sonar.qualitygate.wait=true).
+#
+# Bootstrap note: while SONAR_TOKEN is not set this job self-skips with a warning
+# so `main` stays green. Once the token is configured, add "sonar" to the list of
+# required status checks in .github/rulesets/main-branch-ruleset.json.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sonar:
+    name: sonar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history for accurate blame / new-code detection
+
+      - name: Guard - SONAR_TOKEN configured?
+        id: guard
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "${SONAR_TOKEN:-}" ]; then
+            echo "::warning::SONAR_TOKEN not set - skipping analysis. See docs/ci-cd.md."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download CI test artifacts (coverage)
+        if: steps.guard.outputs.run == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: test-output-*
+          path: ci-artifacts
+
+      - name: SonarQube scan (waits for Quality Gate)
+        if: steps.guard.outputs.run == 'true'
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}  # unset => SonarCloud (https://sonarcloud.io)

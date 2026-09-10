@@ -1,0 +1,4 @@
+# Keep shell scripts LF so they run on the Linux CI runners even when authored on Windows.
+*.sh text eol=lf
+.github/scripts/* text eol=lf
+tests/**/*.sh text eol=lf

@@ -1,0 +1,134 @@
+name: CD
+
+# Continuous Delivery (Modif_Archi SS4 / SS10 "GitHub Actions: Build, tests, scans,
+# images et deploiement local"):
+#   1. build a container image per module that has a Dockerfile, push to GHCR
+#   2. scan each image with Trivy (fail on CRITICAL/HIGH)
+#   3. deploy to a throwaway Minikube via Helm and show the cluster state
+#
+# Runs only after code lands on main (or a tag, or manual dispatch).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect deployable modules
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.scan.outputs.modules }}
+      count: ${{ steps.scan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: scan
+        run: |
+          all="$(bash .github/scripts/detect-modules.sh)"
+          modules="$(jq -c '[.[] | select(.dockerfile)]' <<<"$all")"
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq 'length' <<<"$modules")" >> "$GITHUB_OUTPUT"
+
+  images:
+    name: image (${{ matrix.module.name }})
+    needs: detect
+    if: needs.detect.outputs.count != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.detect.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compute image name (lowercase)
+        id: img
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.module.name }}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.img.outputs.name }}
+          tags: |
+            type=sha,format=long
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.module.path }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ fromJSON(steps.meta.outputs.json).tags[0] }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+
+  deploy-minikube:
+    name: deploy-minikube
+    needs: images
+    if: always() && needs.images.result != 'failure' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start Minikube
+        uses: medyagh/setup-minikube@latest
+        with:
+          addons: metrics-server
+
+      - uses: azure/setup-helm@v4
+
+      - name: Deploy with Helm
+        run: |
+          set -euxo pipefail
+          chart_file="$(find platform/helm -name Chart.yaml -print -quit 2>/dev/null || true)"
+          if [ -n "$chart_file" ]; then
+            helm upgrade --install goodfood "$(dirname "$chart_file")" \
+              --namespace goodfood --create-namespace --wait --timeout 5m
+          else
+            echo "::notice::No Helm chart under platform/helm yet - deploy skipped (see docs/ci-cd.md)."
+          fi
+
+      - name: Cluster state
+        if: always()
+        run: kubectl get pods,svc,hpa -A || true
+
+      - name: End-to-end smoke test
+        run: |
+          if [ -x tests/end-to-end/run.sh ]; then
+            tests/end-to-end/run.sh
+          else
+            echo "::notice::No executable tests/end-to-end/run.sh yet - smoke test skipped."
+          fi

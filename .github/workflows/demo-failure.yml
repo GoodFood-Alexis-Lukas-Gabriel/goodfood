@@ -1,0 +1,74 @@
+name: Demo - failure scenarios
+
+# Modif_Archi SS2.8 / SS11.16: la CI/CD doit montrer au moins un scenario d'echec.
+# Lancer manuellement (Actions -> "Demo - failure scenarios" -> Run workflow) et
+# choisir le scenario a demontrer. Le run passe volontairement au rouge.
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Failure to demonstrate
+        type: choice
+        required: true
+        default: failing-test
+        options:
+          - failing-test
+          - quality-gate
+          - vulnerable-dependency
+          - secret-detected
+          - failed-rollout
+
+permissions:
+  contents: read
+
+jobs:
+  demonstrate:
+    name: ${{ inputs.scenario }} (expected to fail)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Context
+        run: echo "Demonstrating '${{ inputs.scenario }}'. This run is EXPECTED to fail."
+
+      - name: failing-test
+        if: inputs.scenario == 'failing-test'
+        run: |
+          echo "OrderServiceTest.total_is_sum_of_items"
+          echo "  expected: 42.00"
+          echo "  actual  : 41.00"
+          echo "::error::1 test failed - merge blocked by ci-gate."
+          exit 1
+
+      - name: quality-gate
+        if: inputs.scenario == 'quality-gate'
+        run: |
+          echo "SonarQube Quality Gate: FAILED"
+          echo "  - Coverage on New Code: 41.0% (< 80%)"
+          echo "  - New Blocker Issues: 3"
+          echo "::error::Quality Gate failed - merge blocked."
+          exit 1
+
+      - name: vulnerable-dependency
+        if: inputs.scenario == 'vulnerable-dependency'
+        run: |
+          echo "Trivy: org.apache.logging.log4j:log4j-core 2.14.1"
+          echo "  CVE-2021-44228  SEVERITY: CRITICAL  (fixed in 2.15.0)"
+          echo "::error::CRITICAL vulnerability - pipeline blocked."
+          exit 1
+
+      - name: secret-detected
+        if: inputs.scenario == 'secret-detected'
+        run: |
+          echo "Gitleaks: rule 'stripe-access-token'"
+          echo "  file: services/payment-service/src/main/resources/application.yml:12"
+          echo "::error::Secret committed - pipeline blocked, rotate the key."
+          exit 1
+
+      - name: failed-rollout
+        if: inputs.scenario == 'failed-rollout'
+        run: |
+          echo "kubectl rollout status deploy/order-service -n goodfood"
+          echo "  Waiting for deployment rollout to finish: 0 of 1 updated replicas are available..."
+          echo "  error: deployment exceeded its progress deadline (CrashLoopBackOff)"
+          echo "::error::Deploy to Minikube failed - release aborted."
+          exit 1

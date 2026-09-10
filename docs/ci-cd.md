@@ -1,0 +1,77 @@
+# CI/CD GoodFood
+
+Chaîne CI/CD du POC, conforme à `Modif_Archi` (§2.8, §4, §10, §11.10, §11.14, §13, §15).
+Solution retenue : **GitHub Actions**.
+
+## Workflows
+
+| Fichier | Déclencheurs | Rôle |
+|---|---|---|
+| `.github/workflows/ci.yml` | push `main`, PR, manuel | Détecte les modules du monorepo (par fichier de build, pas par nom — §13), puis `build` + `test` + `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
+| `.github/workflows/security.yml` | push `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. **`dependency-review`** : diff de dépendances sur PR. |
+| `.github/workflows/sonar.yml` | push `main`, PR, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
+| `.github/workflows/cd.yml` | push `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
+| `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la soutenance (§2.8, §11.16) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
+| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. |
+
+### Scénario de réussite vs scénario d'échec (§2.8)
+
+- **Réussite** : ouvrir une PR → `ci-gate`, `secrets`, `dependencies` verts → merge autorisé.
+- **Échec** : Actions → *Demo - failure scenarios* → *Run workflow* → choisir le scénario. Le run passe au rouge avec un message explicite.
+
+## Configuration requise du dépôt
+
+### 1. Secrets et variables (Settings → Secrets and variables → Actions)
+
+| Nom | Type | Requis | Usage |
+|---|---|---|---|
+| `SONAR_TOKEN` | secret | pour la Quality Gate | Auth Sonar. Sans lui, `sonar.yml` se met en warning. |
+| `SONAR_HOST_URL` | variable | si SonarQube auto-hébergé | Vide ⇒ SonarCloud. |
+| `GITHUB_TOKEN` | fourni | — | Push GHCR, commentaires PR (aucune action requise). |
+
+Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés vivront dans des Secrets Kubernetes gérés côté plateforme (§10).
+
+### 2. Permissions Actions
+
+Settings → Actions → General :
+- *Workflow permissions* : **Read repository contents and packages permissions** (les jobs élèvent `packages: write` localement quand ils poussent une image).
+- Packages : le premier push crée `ghcr.io/<owner>/goodfood/<service>` ; le rendre *Internal/Private* selon le besoin.
+
+### 3. Protection de `main` (§11.14)
+
+Importer le ruleset : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/main-branch-ruleset.json`.
+Il impose : PR obligatoire, ≥ 1 review, review CODEOWNERS, historique linéaire, pas de force-push/suppression, et les checks requis `ci-gate` + `secrets` + `dependencies`.
+
+Ajouter `sonar` à la liste `required_status_checks` du ruleset une fois `SONAR_TOKEN` configuré.
+
+Settings → General → Pull Requests : cocher **Allow squash merging** uniquement, **Automatically delete head branches**.
+
+### 4. CODEOWNERS
+
+`.github/CODEOWNERS` référence des équipes fictives (`@goodfood/*`). Les remplacer par de vrais `@utilisateurs` ou `@org/team`, sinon la règle *require code owner review* bloque toutes les PR.
+
+## Ajout d'un service dans la chaîne
+
+Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du service contienne :
+
+- un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, ou `package.json` ;
+- un `Dockerfile` (pour être livré par `cd.yml`) ;
+- des tests produisant du JUnit XML / TRX ;
+- à terme, un chart sous `platform/helm` référencé par l'umbrella.
+
+Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (nécessite `jq` + Git Bash sous Windows).
+
+Brancher la couverture : décommenter les lignes `sonar.coverage.*` dans `sonar-project.properties` et publier les rapports depuis `ci.yml`.
+
+## Points ouverts (§14.8, §15)
+
+La consigne écrite demande **deux solutions CI/CD**. GitHub Actions est la principale.
+Pour la seconde, au choix de l'équipe :
+
+1. **GitLab CI** miroir (`.gitlab-ci.yml`) sur un miroir du dépôt — recouvre build/test/scan/deploy.
+2. **Jenkins** (`Jenkinsfile`) déployé dans Minikube — cohérent avec la démo Kubernetes.
+3. Faire **valider par l'intervenant** qu'une seule solution suffit et le tracer dans le livret Scrum.
+
+## Références d'actions à surveiller
+
+`aquasecurity/trivy-action@0.28.0`, `medyagh/setup-minikube@latest`, `SonarSource/sonarqube-scan-action@v5`, `mikepenz/action-junit-report@v4` — vérifier/épingler les versions lors de la mise en place (Dependabot `github-actions` s'en charge ensuite).

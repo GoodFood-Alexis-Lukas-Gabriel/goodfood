@@ -1,0 +1,128 @@
+name: CI
+
+# Continuous Integration: build + test + lint for every module, whatever its stack.
+# Scenario de reussite (Modif_Archi SS2.8): this workflow is green on the PR.
+# Scenario d'echec: see .github/workflows/demo-failure.yml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: Detect modules
+    runs-on: ubuntu-latest
+    outputs:
+      modules: ${{ steps.scan.outputs.modules }}
+      count: ${{ steps.scan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: scan
+        run: |
+          modules="$(bash .github/scripts/detect-modules.sh)"
+          echo "modules=$modules" >> "$GITHUB_OUTPUT"
+          echo "count=$(jq 'length' <<<"$modules")" >> "$GITHUB_OUTPUT"
+          echo "### Modules detected" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.[] | "- `\(.path)` -> \(.type)\(if .dockerfile then " (Dockerfile)" else "" end)"' <<<"$modules" \
+            >> "$GITHUB_STEP_SUMMARY" || echo "_none yet_" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: build (${{ matrix.module.name }})
+    needs: detect
+    if: needs.detect.outputs.count != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: ${{ fromJson(needs.detect.outputs.modules) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        if: matrix.module.type == 'maven' || matrix.module.type == 'gradle'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up .NET 8
+        if: matrix.module.type == 'dotnet'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Set up Node 20
+        if: matrix.module.type == 'node'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build & test
+        working-directory: ${{ matrix.module.path }}
+        run: |
+          set -euxo pipefail
+          case "${{ matrix.module.type }}" in
+            maven)
+              mvn -B --no-transfer-progress verify ;;
+            gradle)
+              chmod +x ./gradlew && ./gradlew --no-daemon build ;;
+            dotnet)
+              dotnet restore
+              dotnet build --no-restore -c Release
+              dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx" --results-directory TestResults ;;
+            node)
+              npm ci
+              npm run lint --if-present
+              npm test --if-present
+              npm run build --if-present ;;
+          esac
+
+      - name: Publish test report
+        if: always()
+        uses: mikepenz/action-junit-report@v4
+        with:
+          check_name: tests (${{ matrix.module.name }})
+          require_tests: false
+          fail_on_failure: true
+          report_paths: |
+            ${{ matrix.module.path }}/**/surefire-reports/TEST-*.xml
+            ${{ matrix.module.path }}/**/test-results/**/*.xml
+            ${{ matrix.module.path }}/**/build/test-results/**/*.xml
+
+      - name: Upload test & coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-output-${{ matrix.module.name }}
+          path: |
+            ${{ matrix.module.path }}/**/surefire-reports/**
+            ${{ matrix.module.path }}/**/TestResults/**
+            ${{ matrix.module.path }}/**/coverage/**
+            ${{ matrix.module.path }}/**/target/site/jacoco/**
+          if-no-files-found: ignore
+          retention-days: 7
+
+  ci-gate:
+    # Single status check to require in the branch protection ruleset.
+    name: ci-gate
+    needs: [detect, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify upstream jobs
+        run: |
+          echo "detect: ${{ needs.detect.result }}"
+          echo "build:  ${{ needs.build.result }}"
+          if [ "${{ needs.detect.result }}" != "success" ]; then exit 1; fi
+          if [ "${{ needs.build.result }}" = "failure" ] || [ "${{ needs.build.result }}" = "cancelled" ]; then exit 1; fi
+          echo "CI passed."

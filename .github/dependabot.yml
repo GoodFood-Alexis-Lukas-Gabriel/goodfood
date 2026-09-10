@@ -1,0 +1,42 @@
+version: 2
+
+# Modif_Archi SS11.10: "scanner les dependances". Dependabot keeps the manifests
+# current per stack. `directories` globs pick up each service as it lands.
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    labels: [dependencies, infra]
+
+  - package-ecosystem: docker
+    directories:
+      - "/services/*"
+      - "/gateway/*"
+      - "/apps/*"
+    schedule:
+      interval: weekly
+    labels: [dependencies, infra]
+
+  - package-ecosystem: maven
+    directories:
+      - "/services/*"
+      - "/gateway/*"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    labels: [dependencies, jakarta, spring]
+
+  - package-ecosystem: nuget
+    directories:
+      - "/services/*"
+    schedule:
+      interval: weekly
+    labels: [dependencies, dotnet]
+
+  - package-ecosystem: npm
+    directories:
+      - "/apps/*"
+    schedule:
+      interval: weekly
+    labels: [dependencies, react, mobile]
