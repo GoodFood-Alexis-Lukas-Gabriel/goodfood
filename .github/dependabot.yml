@@ -1,7 +1,7 @@
 version: 2
 
-# Modif_Archi SS11.10: "scanner les dependances". Dependabot keeps the manifests
-# current per stack. `directories` globs pick up each service as it lands.
+# docs/qualite-exploitation.md SS2 "scanner les dependances". Dependabot keeps the
+# manifests current per stack. `directories` globs pick up each service as it lands.
 updates:
   - package-ecosystem: github-actions
     directory: "/"

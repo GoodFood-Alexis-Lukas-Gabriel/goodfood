@@ -1,4 +1,4 @@
-<!-- Modif_Archi SS11 : chaque tache Jira doit tracer objectif, responsable, criteres, PR et preuve. -->
+<!-- docs/plan-realisation.md SS2 : chaque tache Jira doit tracer objectif, responsable, criteres, PR et preuve. -->
 
 ## Story Jira
 
@@ -26,7 +26,7 @@ _Obligatoire : test, capture ou resultat de pipeline._
 - Depend de :
 - Bloque :
 
-## Definition of Done (Modif_Archi SS11.13)
+## Definition of Done (docs/pilotage-soutenance.md SS2)
 
 - [ ] Code pousse, PR revue (>= 1 review, squash merge)
 - [ ] Tests verts en CI (`ci-gate`)

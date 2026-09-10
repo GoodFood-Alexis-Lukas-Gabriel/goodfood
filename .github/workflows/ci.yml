@@ -1,7 +1,7 @@
 name: CI
 
 # Continuous Integration: build + test + lint for every module, whatever its stack.
-# Scenario de reussite (Modif_Archi SS2.8): this workflow is green on the PR.
+# Scenario de reussite (docs/cadrage-poc.md SS2.8): this workflow is green on the PR.
 # Scenario d'echec: see .github/workflows/demo-failure.yml.
 
 on:

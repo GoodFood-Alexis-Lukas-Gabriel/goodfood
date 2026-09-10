@@ -1,6 +1,7 @@
 name: Demo - failure scenarios
 
-# Modif_Archi SS2.8 / SS11.16: la CI/CD doit montrer au moins un scenario d'echec.
+# docs/cadrage-poc.md SS2.8 + docs/pilotage-soutenance.md SS5: la CI/CD doit montrer
+# au moins un scenario d'echec.
 # Lancer manuellement (Actions -> "Demo - failure scenarios" -> Run workflow) et
 # choisir le scenario a demontrer. Le run passe volontairement au rouge.
 

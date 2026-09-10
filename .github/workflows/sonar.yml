@@ -1,6 +1,6 @@
 name: Sonar
 
-# Modif_Archi SS11.10 "Mettre en place la qualite du code":
+# docs/qualite-exploitation.md SS2 "Mettre en place la qualite du code":
 #   SonarQube/SonarCloud, analyse Java + C# + JS/TS, Quality Gate bloquant.
 # Config lives in sonar-project.properties (sonar.qualitygate.wait=true).
 #
