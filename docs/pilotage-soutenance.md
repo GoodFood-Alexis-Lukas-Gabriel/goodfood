@@ -135,7 +135,8 @@ Les blocages importants doivent être enregistrés dans Jira, avec :
 
 ### Tâche : maintenir le livret Scrum
 
-Le livret doit contenir :
+Le livret vivant est tenu dans [`livret-scrum.md`](livret-scrum.md) et mis à jour à
+chaque cérémonie. Il doit contenir :
 
 - composition et rôles de l'équipe ;
 - objectifs des sprints ;
