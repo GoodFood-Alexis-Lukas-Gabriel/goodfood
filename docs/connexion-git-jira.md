@@ -5,8 +5,8 @@
 - Dépôt : [GoodFood-Alexis-Lukas-Gabriel/goodfood](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood).
 - Jira : [backlog GF, board 1](https://goodfoodalexisgabriellukas.atlassian.net/jira/software/projects/GF/boards/1/backlog).
 - Conventions de branche, de commit et de PR, avec des exemples :
-  [git-conventions.md](git-conventions.md). Protection de `main`
-  et fusion en squash : [ci-cd.md](ci-cd.md).
+  [git-conventions.md](git-conventions.md). Protection de `dev` et
+  de `main`, méthodes de fusion : [ci-cd.md](ci-cd.md).
 
 ## 1. GitHub : garder SSH, ajouter GitHub CLI
 

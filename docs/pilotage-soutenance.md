@@ -161,12 +161,17 @@ Sous-tâches :
 
 1. utiliser la clé Jira dans les branches et commits ;
 2. lier chaque Pull Request à sa Story ;
-3. utiliser des branches courtes ;
-4. protéger `main` ;
+3. utiliser des branches courtes, créées depuis `dev` ;
+4. protéger `dev` et `main` ;
 5. imposer au moins une revue ;
 6. imposer la réussite des contrôles CI ;
-7. utiliser le squash merge ;
+7. fusionner en squash vers `dev`, et par commit de fusion de `dev` vers `main` ;
 8. conserver un historique permettant de démontrer la participation de chacun.
+
+Les PR des stories visent `dev`, la branche par défaut. Un autre membre que
+l'auteur teste `dev` sur son poste (recette) ; `dev` passe dans `main` à la
+Sprint Review, quand toutes ses stories sont validées : le Product Owner ouvre
+la PR `dev` → `main` (décision D-10 du [livret Scrum](livret-scrum.md)).
 
 Noms de branches, messages de commit et titres de PR, avec des exemples :
 [git-conventions.md](git-conventions.md).

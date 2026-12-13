@@ -10,10 +10,10 @@ Solution retenue : **GitHub Actions**.
 
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
-| `.github/workflows/ci.yml` | push `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
-| `.github/workflows/security.yml` | push `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. Pas de `dependency-review` : il demande GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
+| `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
+| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. Pas de `dependency-review` : il demande GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
 | `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
-| `.github/workflows/cd.yml` | push `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
+| `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
 | `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. |
 
@@ -47,14 +47,18 @@ Settings → Advanced Security :
 - *Dependabot alerts* et *Dependabot security updates* : **activés** depuis le 13/12/2026. Les alertes signalent une faille publiée après la fusion, que Trivy ne verrait qu'au passage suivant ; les correctifs ouvrent une PR vers la branche par défaut (`dev`).
 - *Dependency graph → Automatic dependency submission* : **désactivé** depuis le 13/12/2026. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build, mais il échoue (contrôle `submit-nuget` rouge) tant qu'aucun module n'existe. À réactiver quand le premier module .NET ou Java existe ([recherche](recherches/ci-scanner-actions.md)).
 
-### 3. Protection de `main`
+### 3. Protection de `dev` et `main`
 
-Importer le ruleset : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/main-branch-ruleset.json`.
-Il impose : PR obligatoire, ≥ 1 review, review CODEOWNERS, historique linéaire, pas de force-push/suppression, et les checks requis `ci-gate` + `secrets` + `dependencies`.
+Le rôle de chaque branche (`dev`, recette, passage dans `main`) est décrit dans [pilotage-soutenance.md](pilotage-soutenance.md) §3.
 
-Ajouter `sonar` à la liste `required_status_checks` du ruleset une fois `SONAR_TOKEN` configuré.
+Importer les deux rulesets : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/dev-branch-ruleset.json`, puis `.github/rulesets/main-branch-ruleset.json`.
+Les deux imposent : PR obligatoire, ≥ 1 review, review CODEOWNERS, pas de force-push/suppression, et les checks requis `ci-gate` + `secrets` + `dependencies`. Ils diffèrent sur la fusion : squash seul vers `dev` (historique linéaire), commit de fusion seul vers `main`, pour y garder les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)).
 
-Settings → General → Pull Requests : cocher **Allow squash merging** uniquement, **Automatically delete head branches**.
+Ajouter `sonar` à la liste `required_status_checks` des deux rulesets une fois `SONAR_TOKEN` configuré.
+
+Settings → General :
+- *Default branch* : `dev` ;
+- *Pull Requests* : cocher **Allow merge commits** et **Allow squash merging**, décocher **Allow rebase merging** ; cocher **Automatically delete head branches** (la règle `deletion` des rulesets empêche cette suppression pour `dev` et `main`).
 
 ### 4. CODEOWNERS
 

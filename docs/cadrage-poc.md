@@ -176,7 +176,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 - GF-19 — types `Epic/Story/Task/Bug/Spike`, workflow `Backlog → Ready → In Progress → In Review → In Test → Done`, composants par service et par application, labels de stack créés, les 3 développeurs ont accès.
 - GF-20 — chaque Epic EP-00 → EP-13 possède ses Stories/Tasks, avec critères d'acceptation, dépendances et estimation ; tâches hors POC (§4) identifiées par un label `hors-poc`.
 - GF-25 — livret versionné (`docs/livret-scrum.md`) : composition/rôles, objectifs de sprint, captures du backlog, décisions, difficultés, actions correctives, résultats de Review/Rétro, évolution du périmètre.
-- GF-26 — `main` protégée, ≥ 1 review obligatoire, checks CI requis, squash merge seul autorisé (cf. [ci-cd](ci-cd.md#3-protection-de-main)).
+- GF-26 — `dev` et `main` protégées, ≥ 1 review obligatoire, checks CI requis, squash merge vers `dev` et commit de fusion de `dev` vers `main` (cf. [ci-cd](ci-cd.md#3-protection-de-dev-et-main), livret Scrum D-10).
 
 ### 7.4 EP-01 — Gateway et Auth
 
