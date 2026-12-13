@@ -40,6 +40,9 @@ Settings → Actions → General :
 - *Workflow permissions* : **Read repository contents and packages permissions** (les jobs élèvent `packages: write` localement quand ils poussent une image).
 - Packages : le premier push crée `ghcr.io/<owner>/goodfood/<service>` ; le rendre *Internal/Private* selon le besoin.
 
+Settings → Advanced Security → Dependency graph :
+- *Automatic dependency submission* : **désactivé** depuis le 13/12/2026. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build, mais il échoue (contrôle `submit-nuget` rouge) tant qu'aucun module n'existe. À réactiver avec les alertes Dependabot quand le premier module .NET ou Java existe ([recherche](recherches/ci-scanner-actions.md)).
+
 ### 3. Protection de `main`
 
 Importer le ruleset : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/main-branch-ruleset.json`.
