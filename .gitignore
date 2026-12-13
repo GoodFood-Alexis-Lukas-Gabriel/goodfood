@@ -427,3 +427,14 @@ FodyWeavers.xsd
 *.msix
 *.msm
 *.msp
+
+# Claude Code : réglages et notes personnels d'un membre
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Fichiers de secrets locaux (*.env est plus haut). Les mêmes noms sont
+# interdits en lecture à Claude dans .claude/settings.json : changer les deux.
+.env
+.env.*
+*.pem
+*.key

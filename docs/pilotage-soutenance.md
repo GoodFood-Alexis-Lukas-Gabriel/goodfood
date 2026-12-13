@@ -3,7 +3,7 @@
 ## 1. Gestion du projet dans Jira
 
 Site fourni par l'équipe : `https://goodfoodalexisgabriellukas.atlassian.net`.
-Projet : `SCRUM`, board : `1`. La présence du lien ne valide pas les réglages
+Projet : clé `GF`, board : `1`. La présence du lien ne valide pas les réglages
 du board, les rôles ou l'état du backlog. Voir [connexion Git/GitHub/Jira](connexion-git-jira.md).
 
 ### Tâche : créer et configurer le projet Jira
@@ -16,7 +16,7 @@ Sous-tâches :
 4. créer les versions ou jalons ;
 5. créer les composants par service et par application ;
 6. donner accès aux trois développeurs ;
-7. définir les labels de stack : `spring`, `jakarta`, `dotnet`, `react`,
+7. définir les labels de stack : `spring`, `django`, `dotnet`, `react`,
    `mobile` et `infra`.
 
 Livrable :
@@ -171,9 +171,9 @@ Sous-tâches :
 Exemples de noms (numéros fictifs à remplacer par des tickets existants) :
 
 ```text
-feature/SCRUM-23-order-create
-fix/SCRUM-41-delivery-position
-SCRUM-23: create minimal order endpoint
+feature/GF-23-order-create
+fix/GF-41-delivery-position
+GF-23: create minimal order endpoint
 ```
 
 ## 4. Risques et arbitrages

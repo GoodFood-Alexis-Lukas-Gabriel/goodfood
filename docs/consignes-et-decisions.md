@@ -5,37 +5,42 @@ elle ne constitue ni une dispense de consigne ni une nouvelle décision techniqu
 
 ## Sources consultées
 
-- `Consignes/Consignes Projet Développement des applications logicielles.pdf`,
-  dans le dossier parent du dépôt : 4 pages, consignes écrites.
-- `Consignes/grille dévaluation Projet collaboratif superviser dev apps logicielles.xlsx`,
-  même emplacement : feuille `Grille à points`.
+- `Consigne_Bloc3/Consignes Projet Développement des applications logicielles.pdf` :
+  4 pages, consignes écrites.
+- `Consigne_Bloc3/grille dévaluation Projet collaboratif superviser dev apps logicielles.xlsx` :
+  feuille `Grille à points`.
 - Les six documents de cadrage, architecture, réalisation, qualité, CI/CD et
   pilotage présents dans `docs/`, ainsi que les README des modules.
 
-Les originaux de `Consignes/` ne sont pas versionnés dans le dépôt `goodfood/`.
-Un membre disposant seulement du clone doit demander les originaux si leur
-contenu exact devient nécessaire.
+Les originaux sont versionnés dans `Consigne_Bloc3/`, à la racine du dépôt,
+depuis le 13/12/2026. Avant, ils étaient dans un dossier `Consignes/`, hors du
+dépôt.
 
-L'utilisateur a depuis ajouté `Ancienne_Archi/` dans le dossier parent. Son
+L'utilisateur a depuis ajouté le travail du bloc 1 : d'abord `Ancienne_Archi/`,
+dans le dossier parent, aujourd'hui `GoodFood_BLOCK1/`, à la racine du clone et
+hors Git. Son
 inventaire comprend des schémas C4/Option 3, le contexte GoodFood, des rapports,
 des maquettes et une archive ZIP de présentation. L'inventaire ne constitue pas
 une lecture exhaustive : seuls le README de l'archive et les fichiers `README.md`
 et `02_decisions_de_coherence_et_ecarts.md` du dossier
-`Ancienne_Archi/Réalisation/Architecture Option 3/` ont été lus pour cette mise à jour.
+`GoodFood_BLOCK1/Réalisation/Architecture Option 3/` ont été lus pour cette mise à jour.
 
 ## Décisions confirmées avec l'utilisateur
 
-Source : réponses de l'utilisateur dans la conversation du 10 septembre 2026.
+Source : réponses de l'utilisateur dans la conversation du 10 septembre 2026, mises à jour les 12 et 13 décembre 2026 pour les outils et le préfixe Jira.
 
 | Sujet | Décision |
 |---|---|
-| Outils de l'équipe | Le développeur Spring Boot utilise Codex via VS Code ; les deux autres utilisent Claude Code. |
+| Outils de l'équipe | Les trois membres utilisent Claude Code. Le développeur Spring Boot (Gabriel) est passé de Codex à Claude Code le 12/12/2026 ; Codex n'est plus configuré dans le dépôt. |
 | Dépôt GitHub | `GoodFood-Alexis-Lukas-Gabriel/goodfood` ; remote local SSH conforme au lien fourni. Authentification distante à vérifier séparément. |
-| Jira | Site `goodfoodalexisgabriellukas.atlassian.net`, projet `SCRUM`, board `1` selon le lien fourni. Préfixe des tickets : `SCRUM-`. |
-| Codex | Conseil par défaut ; édition des fichiers sur demande explicite. |
+| Jira | Site `goodfoodalexisgabriellukas.atlassian.net`, board `1` selon le lien fourni. Préfixe des tickets : `GF-` (décidé le 13/12/2026). Le projet a été créé avec la clé `SCRUM` : sa clé doit être `GF` dans Jira, sinon les clés `GF-…` des branches et des commits ne se relient à aucun ticket. |
+| Hooks Git locaux | prek lance avant chaque commit la vérification de la clé `GF-` (scripts de `.githooks/`) et gitleaks (secrets), d'après `.pre-commit-config.yaml` à la racine. Un service ajoute son propre fichier, avec les outils de son langage, quand il a du code. Décidé le 13/12/2026. |
+| Statuts Jira | Les automatisations Jira font avancer un ticket d'après sa branche et sa PR (`pilotage-soutenance.md` §3), jamais jusqu'à `Done`, qui reste manuel après les preuves de la DoD. Pas de *smart commits*. Décidé le 13/12/2026. |
+| Réglages Claude Code partagés | `.claude/settings.json` interdit à Claude de lire les fichiers de secrets (`.env` et ses variantes, clés `.pem` et `.key`). Limite connue : certaines commandes Bash, comme `grep -r`, peuvent encore les lire. Décidé le 13/12/2026. |
+| Guide IA | `docs/workflow-ia.md` dit où sont les instructions et donne quelques demandes utiles, dont une pour se faire expliquer le code écrit par Claude ; Claude ne joue pas le rôle de tuteur. Décidé le 13/12/2026. |
 | Claude Code | Édition directe pour une tâche de développement/correction demandée, avec explications et vérifications. Une demande de conseil seul reste sans modification. |
-| Informations manquantes | Les deux assistants doivent demander les informations nécessaires avant le travail qui en dépend. |
-| Priorité documentaire | Les choix actuels de `goodfood/docs/` priment sur `Ancienne_Archi/`, qui reste une référence historique. Cet arbitrage ne doit pas être redemandé. |
+| Informations manquantes | L'assistant doit demander les informations nécessaires avant le travail qui en dépend. |
+| Priorité documentaire | Les choix actuels de `goodfood/docs/` priment sur `GoodFood_BLOCK1/` (le travail du bloc 1), qui reste une référence historique. Cet arbitrage ne doit pas être redemandé. |
 
 Les niveaux individuels ne sont pas renseignés : les demander au moment d'une
 explication si cela est nécessaire, sans bloquer la mise en place du workflow.
@@ -49,7 +54,7 @@ proviennent de `cadrage-poc.md` et `architecture-technique.md`.
 
 | Archive Option 3 | Référence pour le POC actuel |
 |---|---|
-| Delivery en Node.js/TypeScript | Stack à répartir entre Jakarta EE et ASP.NET Core ; ne pas la déduire de l'archive. |
+| Delivery en Node.js/TypeScript | Stack à répartir entre Python (Django) et ASP.NET Core (Python remplace Jakarta EE depuis le 13/12/2026, décision D-09 du livret Scrum) ; ne pas la déduire de l'archive. |
 | Adapter BNB/PSP | Stripe Sandbox/Test et Mock local. |
 | Application mobile client ajoutée à la cible | Web client React et mobile livreur dans le périmètre minimal. |
 | Trajectoire modulith puis extraction de microservices | POC actuel en microservices selon le cadrage. |
@@ -58,7 +63,7 @@ proviennent de `cadrage-poc.md` et `architecture-technique.md`.
 Les points communs, comme React ou MongoDB pour Delivery, peuvent éclairer les
 justifications. Une archive ne comble pas automatiquement une décision actuelle
 manquante. Ses anciennes consignes d'évaluation concernent un autre travail et
-ne remplacent pas celles du dossier `Consignes/` actuel.
+ne remplacent pas celles de `Consigne_Bloc3/`.
 
 ## Exigences d'évaluation à préserver
 
@@ -90,7 +95,7 @@ Cette observation datée doit être revérifiée lors des prochaines tâches.
 |---|---|
 | Niveau de chaque membre | Non précisé ; demander selon le besoin pédagogique de la séance. Les outils et profils d'intervention sont déjà confirmés ci-dessus. |
 | Éventuelles nouvelles consignes de l'intervenant | Aucune règle d'usage IA supplémentaire explicitement confirmée ; demander sa source si une tâche en dépend. L'archive ne vaut pas validation du POC actuel. |
-| Attribution et stack de Catalog, Order, Saga, Payment, Delivery ; runtime Jakarta | À répartir selon le cadrage ; demander avant de créer un squelette dépendant de la stack. |
+| Attribution et stack de Catalog, Order, Saga, Payment, Delivery | À répartir selon le cadrage ; demander avant de créer un squelette dépendant de la stack. |
 | Deuxième solution CI/CD et paire de solutions techniques à comparer | À préciser avant de préparer les démonstrations comparatives. GitHub Actions seul est documenté comme solution retenue. |
 | Calendrier réel | Le PDF prévoit 5 jours de travail et 1 jour d'oral ; le pilotage propose les sprints 0 à 4 sans dates. Demander le calendrier avant d'établir un planning. |
 | Répartition web/mobile, RabbitMQ/contrats, monitoring et charge | À préciser avant d'attribuer les tâches. |

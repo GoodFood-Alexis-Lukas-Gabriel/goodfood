@@ -24,7 +24,7 @@ La démonstration doit impérativement contenir :
 
 1. un backend en microservices utilisant trois technologies :
    - Spring Boot ;
-   - Jakarta EE ;
+   - Python (Django), qui remplace Jakarta EE depuis le 13/12/2026 ([livret Scrum](livret-scrum.md), décision D-09) ;
    - ASP.NET Core/C# ;
 2. une orchestration locale avec Minikube ;
 3. une application web permettant réellement de passer une commande ;
@@ -44,17 +44,17 @@ La démonstration doit impérativement contenir :
 
 | Service | Fonctions minimales | Données principales | Stack | Attribution |
 |---|---|---|---|---|
-| Catalog Service | Lister restaurants, menus, produits, prix et disponibilités préchargés | PostgreSQL | Jakarta EE ou ASP.NET Core | À répartir |
-| Order Service | Gérer un panier minimal, créer une commande et exposer son statut | PostgreSQL | Jakarta EE ou ASP.NET Core | À répartir |
-| Saga Orchestrator | Coordonner paiement et livraison, conserver l'état de la Saga et déclencher les compensations | PostgreSQL | Jakarta EE ou ASP.NET Core | À répartir |
-| Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Jakarta EE ou ASP.NET Core | À répartir |
-| Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Jakarta EE ou ASP.NET Core | À répartir |
+| Catalog Service | Lister restaurants, menus, produits, prix et disponibilités préchargés | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
+| Order Service | Gérer un panier minimal, créer une commande et exposer son statut | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
+| Saga Orchestrator | Coordonner paiement et livraison, conserver l'état de la Saga et déclencher les compensations | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
+| Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
+| Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Python (Django) ou ASP.NET Core | À répartir |
 
 Les cinq services ci-dessus forment le cœur fonctionnel minimum.
 
 Les deux développeurs restants devront répartir ces services en utilisant les deux stacks encore disponibles :
 
-- Jakarta EE ;
+- Python (Django) ;
 - ASP.NET Core/C#.
 
 Aucune attribution individuelle n'est décidée dans ce document.
@@ -98,7 +98,7 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 ## 5. Points restant à décider en équipe
 
 1. Répartition des cinq services obligatoires entre les deux développeurs.
-2. Choix du runtime Jakarta EE.
+2. Choix du runtime Jakarta EE : sans objet depuis le passage à Python (Django) (livret Scrum, D-09).
 3. Répartition des applications React Web et React Native.
 4. Technologie temps réel de Delivery Service.
 5. Provider d'itinéraire simulé.
@@ -114,7 +114,7 @@ Pour sécuriser la démonstration des trois technologies :
 
 - Spring Cloud Gateway doit être présenté comme une application Spring Boot exécutée dans Minikube ;
 - Notification Service doit être démarré et consommer au moins un événement ;
-- au moins un service Jakarta EE et un service ASP.NET Core doivent participer au parcours principal.
+- au moins un service Python (Django) et un service ASP.NET Core doivent participer au parcours principal.
 
 La consigne écrite demande également deux solutions CI/CD. GitHub Actions est la solution retenue pour GoodFood, mais une seconde solution reste à définir ou à faire valider comme non nécessaire par l'intervenant.
 
@@ -126,11 +126,11 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 
 ### 7.1 Conventions
 
-- **Clés** : indicatives et groupées par Epic (`GF-2xx` = EP-02…). Jira renumérotera séquentiellement à la création ; conserver le mapping dans le champ *Summary* ou un label le temps de la bascule.
+- **Clés** : celles du projet Jira `GF`, reportées ici le 13/12/2026 à la place des clés indicatives d'origine, groupées par Epic (`GF-2xx` = EP-02…).
 - **Types** : `Story` (valeur démontrable), `Task` (travail technique sans démo directe), `Spike` (décision à instruire, boîte de temps).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
 - **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `D2/D3` = à répartir entre les deux autres · `Équipe` = responsabilité partagée.
-- **Labels** (jeu figé) : `spring`, `jakarta`, `dotnet`, `react`, `mobile`, `infra`. `jakarta|dotnet` = stack backend encore à décider (point §5.1).
+- **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`. `django|dotnet` = stack backend encore à décider (point §5.1).
 - **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service n'est `Done` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
 ### 7.2 Synthèse
@@ -152,7 +152,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-12 | Observabilité | D2/D3 | 8,5 | 3 → 4 |
 | EP-13 | Démonstration | Équipe | 5,5 | 4 |
 
-Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (EP-09) n'est planifié qu'après validation du parcours obligatoire de bout en bout (EP-11 / GF-1107).
+Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (EP-09) n'est planifié qu'après validation du parcours obligatoire de bout en bout (EP-11 / GF-76).
 
 ### 7.3 EP-00 — Pilotage et Scrum
 
@@ -161,22 +161,22 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-001 | Task | Créer et configurer le projet Jira | 1 | — | 0 | infra |
-| GF-002 | Task | Structurer le backlog (ce document → Jira) | 1 | GF-001 | 0 | infra |
-| GF-003 | Task | Désigner les rôles Scrum (PO, SM, référent technique, référent qualité/sécurité) | 0,5 | — | 0 | — |
-| GF-004 | Task | Publier Definition of Ready + Definition of Done dans le repo | 0,5 | — | 0 | — |
-| GF-005 | Task | Planifier les sprints 0 → 4 (objectifs mesurables, capacité) | 0,5 | GF-002 | 0 | — |
-| GF-006 | Task | Ouvrir et tenir le registre des risques | 0,5 | — | 0 | — |
-| GF-007 | Task | Créer et maintenir le livret Scrum | 1 | GF-003 | 0 → 4 | — |
-| GF-008 | Task | Mettre en place la traçabilité Git ↔ Jira (clé dans branches/commits, PR liées, protection `main`, squash) | 0,5 | GF-001 | 0 | infra |
-| GF-009 | Task | Mettre en place le suivi des obstacles dans Jira | 0,5 | GF-001 | 0 | — |
+| GF-19 | Task | Créer et configurer le projet Jira | 1 | — | 0 | infra |
+| GF-20 | Task | Structurer le backlog (ce document → Jira) | 1 | GF-19 | 0 | infra |
+| GF-21 | Task | Désigner les rôles Scrum (PO, SM, référent technique, référent qualité/sécurité) | 0,5 | — | 0 | — |
+| GF-22 | Task | Publier Definition of Ready + Definition of Done dans le repo | 0,5 | — | 0 | — |
+| GF-23 | Task | Planifier les sprints 0 → 4 (objectifs mesurables, capacité) | 0,5 | GF-20 | 0 | — |
+| GF-24 | Task | Ouvrir et tenir le registre des risques | 0,5 | — | 0 | — |
+| GF-25 | Task | Créer et maintenir le livret Scrum | 1 | GF-21 | 0 → 4 | — |
+| GF-26 | Task | Mettre en place la traçabilité Git ↔ Jira (clé dans branches/commits, PR liées, protection `main`, squash) | 0,5 | GF-19 | 0 | infra |
+| GF-27 | Task | Mettre en place le suivi des obstacles dans Jira | 0,5 | GF-19 | 0 | — |
 
 **Critères d'acceptation**
 
-- GF-001 — types `Epic/Story/Task/Bug/Spike`, workflow `Backlog → Ready → In Progress → In Review → In Test → Done`, composants par service et par application, labels de stack créés, les 3 développeurs ont accès.
-- GF-002 — chaque Epic EP-00 → EP-13 possède ses Stories/Tasks, avec critères d'acceptation, dépendances et estimation ; tâches hors POC (§4) identifiées par un label `hors-poc`.
-- GF-007 — livret versionné (`docs/livret-scrum.md`) : composition/rôles, objectifs de sprint, captures du backlog, décisions, difficultés, actions correctives, résultats de Review/Rétro, évolution du périmètre.
-- GF-008 — `main` protégée, ≥ 1 review obligatoire, checks CI requis, squash merge seul autorisé (cf. [ci-cd](ci-cd.md#3-protection-de-main)).
+- GF-19 — types `Epic/Story/Task/Bug/Spike`, workflow `Backlog → Ready → In Progress → In Review → In Test → Done`, composants par service et par application, labels de stack créés, les 3 développeurs ont accès.
+- GF-20 — chaque Epic EP-00 → EP-13 possède ses Stories/Tasks, avec critères d'acceptation, dépendances et estimation ; tâches hors POC (§4) identifiées par un label `hors-poc`.
+- GF-25 — livret versionné (`docs/livret-scrum.md`) : composition/rôles, objectifs de sprint, captures du backlog, décisions, difficultés, actions correctives, résultats de Review/Rétro, évolution du périmètre.
+- GF-26 — `main` protégée, ≥ 1 review obligatoire, checks CI requis, squash merge seul autorisé (cf. [ci-cd](ci-cd.md#3-protection-de-main)).
 
 ### 7.4 EP-01 — Gateway et Auth
 
@@ -185,167 +185,167 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-101 | Story | Spring Cloud Gateway : routage 5 services, CORS, corrélation | 2 | GF-1002 | 0 → 1 | spring, infra |
-| GF-102 | Story | Validation des JWT à la gateway | 2 | GF-101, GF-103 | 1 | spring |
-| GF-103 | Story | Realm Keycloak de démonstration (rôles + utilisateurs) | 2 | GF-1001 | 1 | spring, infra |
-| GF-104 | Story | Propagation du JWT aux microservices + règles d'accès client/livreur | 1,5 | GF-102 | 1 | spring |
-| GF-105 | Task | Routage temps réel (WebSocket/SSE) pour Delivery Service via la gateway | 1,5 | GF-102, GF-603 | 2 | spring |
-| GF-106 | Task | Documentation de lancement et de démonstration (gateway + auth) | 1 | GF-104 | 4 | — |
+| GF-28 | Story | Spring Cloud Gateway : routage 5 services, CORS, corrélation | 2 | GF-65 | 0 → 1 | spring, infra |
+| GF-29 | Story | Validation des JWT à la gateway | 2 | GF-28, GF-30 | 1 | spring |
+| GF-30 | Story | Realm Keycloak de démonstration (rôles + utilisateurs) | 2 | GF-64 | 1 | spring, infra |
+| GF-31 | Story | Propagation du JWT aux microservices + règles d'accès client/livreur | 1,5 | GF-29 | 1 | spring |
+| GF-32 | Task | Routage temps réel (WebSocket/SSE) pour Delivery Service via la gateway | 1,5 | GF-29, GF-53 | 2 | spring |
+| GF-33 | Task | Documentation de lancement et de démonstration (gateway + auth) | 1 | GF-31 | 4 | — |
 
 **Critères d'acceptation**
 
-- GF-101 — routes `/catalog/**`, `/orders/**`, `/payments/**`, `/delivery/**`, `/saga/**` résolues vers les services ; en-tête `X-Correlation-Id` généré s'il est absent et propagé ; CORS ouvert pour l'origine de l'app web.
-- GF-102 — JWKS Keycloak configuré ; token absent/expiré/invalide → `401` ; token valide → requête transmise ; endpoint `/actuator/health` de la gateway `UP` dans Minikube.
-- GF-103 — realm `goodfood` importable (`infra/keycloak/realm-export.json`) ; rôles `CUSTOMER`, `COURIER`, `ADMIN` ; utilisateurs `demo-client`, `demo-livreur`, `demo-admin` ; clients OIDC pour web (public/PKCE) et mobile.
-- GF-104 — les microservices reçoivent et re-valident le JWT ; `/delivery/missions/**` réservé `COURIER` ; consultation d'une commande réservée au `CUSTOMER` propriétaire ; `403` sinon.
-- GF-105 — canal temps réel traverse la gateway avec authentification ; testé avec un client (navigateur ou script) ; fallback documenté.
+- GF-28 — routes `/catalog/**`, `/orders/**`, `/payments/**`, `/delivery/**`, `/saga/**` résolues vers les services ; en-tête `X-Correlation-Id` généré s'il est absent et propagé ; CORS ouvert pour l'origine de l'app web.
+- GF-29 — JWKS Keycloak configuré ; token absent/expiré/invalide → `401` ; token valide → requête transmise ; endpoint `/actuator/health` de la gateway `UP` dans Minikube.
+- GF-30 — realm `goodfood` importable (`infra/keycloak/realm-export.json`) ; rôles `CUSTOMER`, `COURIER`, `ADMIN` ; utilisateurs `demo-client`, `demo-livreur`, `demo-admin` ; clients OIDC pour web (public/PKCE) et mobile.
+- GF-31 — les microservices reçoivent et re-valident le JWT ; `/delivery/missions/**` réservé `COURIER` ; consultation d'une commande réservée au `CUSTOMER` propriétaire ; `403` sinon.
+- GF-32 — canal temps réel traverse la gateway avec authentification ; testé avec un client (navigateur ou script) ; fallback documenté.
 
 ### 7.5 EP-02 — Catalog
 
 - **Objectif** : catalogue minimal préchargé permettant de composer une commande complète.
-- **Resp.** : D2/D3 · **Stack** : `jakarta|dotnet` · **Dépend de** : GF-1103 (schéma/compte PostgreSQL), GF-101 (routage), GF-1102 (OpenAPI).
+- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : GF-72 (schéma/compte PostgreSQL), GF-28 (routage), GF-71 (OpenAPI).
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-201 | Story | Modèle minimal du catalogue (`Restaurant`, `Product`, `MenuItem`) | 2 | GF-1103 | 1 | jakarta\|dotnet |
-| GF-202 | Story | API Catalogue (REST + OpenAPI) | 3 | GF-201, GF-101 | 1 | jakarta\|dotnet |
-| GF-203 | Task | Tester et conteneuriser Catalog Service | 2 | GF-202, GF-1003 | 1 | infra |
+| GF-34 | Story | Modèle minimal du catalogue (`Restaurant`, `Product`, `MenuItem`) | 2 | GF-72 | 1 | django\|dotnet |
+| GF-35 | Story | API Catalogue (REST + OpenAPI) | 3 | GF-34, GF-28 | 1 | django\|dotnet |
+| GF-36 | Task | Tester et conteneuriser Catalog Service | 2 | GF-35, GF-66 | 1 | infra |
 
 **Critères d'acceptation**
 
-- GF-201 — au moins 1 restaurant et plusieurs produits ; prix et disponibilités portés par le modèle ; jeu de données de démonstration reproductible et **recréé automatiquement** sur environnement vierge (seed idempotent + migrations PostgreSQL) ; note documentée : Restaurant Service et Local Assortment Service hors POC.
-- GF-202 — `GET /restaurants`, `GET /restaurants/{id}`, `GET /restaurants/{id}/menu`, endpoint de santé ; routes protégées par JWT ; erreurs HTTP homogènes (problem+json) ; contrat OpenAPI versionné sous `apis/openapi/` ; l'app React peut afficher un restaurant et son menu via la gateway.
-- GF-203 — tests unitaires (règles de disponibilité) + tests d'intégration API/PostgreSQL + test de validation JWT, verts en CI ; Dockerfile ; probes `live`/`ready` ; métriques exposées ; service intégré au chart Helm et détecté par `ci.yml`.
+- GF-34 — au moins 1 restaurant et plusieurs produits ; prix et disponibilités portés par le modèle ; jeu de données de démonstration reproductible et **recréé automatiquement** sur environnement vierge (seed idempotent + migrations PostgreSQL) ; note documentée : Restaurant Service et Local Assortment Service hors POC.
+- GF-35 — `GET /restaurants`, `GET /restaurants/{id}`, `GET /restaurants/{id}/menu`, endpoint de santé ; routes protégées par JWT ; erreurs HTTP homogènes (problem+json) ; contrat OpenAPI versionné sous `apis/openapi/` ; l'app React peut afficher un restaurant et son menu via la gateway.
+- GF-36 — tests unitaires (règles de disponibilité) + tests d'intégration API/PostgreSQL + test de validation JWT, verts en CI ; Dockerfile ; probes `live`/`ready` ; métriques exposées ; service intégré au chart Helm et détecté par `ci.yml`.
 
 ### 7.6 EP-03 — Order
 
 - **Objectif** : créer une commande à partir du panier React, en figer le contenu et exposer son statut pendant toute la démo.
-- **Resp.** : D2/D3 · **Stack** : `jakarta|dotnet` · **Dépend de** : GF-1101 (contrats RabbitMQ), GF-1103, GF-101.
+- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : GF-70 (contrats RabbitMQ), GF-72, GF-28.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-301 | Story | Modèle de commande minimale + statuts | 2 | GF-1103 | 1 | jakarta\|dotnet |
-| GF-302 | Story | API Commande (création, consultation, cloisonnement client) | 3 | GF-301, GF-101 | 1 | jakarta\|dotnet |
-| GF-303 | Story | Intégration Order Service à RabbitMQ | 2,5 | GF-301, GF-1101 | 1 | jakarta\|dotnet |
-| GF-304 | Task | Tester et conteneuriser Order Service | 2 | GF-302, GF-303, GF-1003 | 1 | infra |
+| GF-37 | Story | Modèle de commande minimale + statuts | 2 | GF-72 | 1 | django\|dotnet |
+| GF-38 | Story | API Commande (création, consultation, cloisonnement client) | 3 | GF-37, GF-28 | 1 | django\|dotnet |
+| GF-39 | Story | Intégration Order Service à RabbitMQ | 2,5 | GF-37, GF-70 | 1 | django\|dotnet |
+| GF-40 | Task | Tester et conteneuriser Order Service | 2 | GF-38, GF-39, GF-66 | 1 | infra |
 
 **Critères d'acceptation**
 
-- GF-301 — modèles `Order`, `OrderItem`, `OrderStatus` ; statuts `PENDING_PAYMENT`, `PAID`, `DELIVERY_PENDING`, `IN_DELIVERY`, `DELIVERED`, `CANCELLED` ; prix et libellé produits figés au moment de la commande ; migrations PostgreSQL ; commande vide impossible ; montant total calculé et vérifié.
-- GF-302 — `POST /orders`, `GET /orders/{id}`, `GET /customers/{id}/orders` si utile au frontend ; identité client tirée du JWT ; un client ne peut pas consulter la commande d'un autre (`403`) ; OpenAPI à jour ; identifiant de commande stable.
-- GF-303 — publie `OrderPlaced` ; consomme `CancelOrder` et `CompleteOrder` ; consommateurs idempotents (`eventId`) ; `correlationId` + `orderId` propagés ; messages non traitables → DLQ ; tests de doublons et redeliveries verts.
-- GF-304 — tests unitaires (calcul), intégration PostgreSQL + RabbitMQ, tests d'autorisation ; Dockerfile, probes, métriques ; intégration Helm + GitHub Actions.
+- GF-37 — modèles `Order`, `OrderItem`, `OrderStatus` ; statuts `PENDING_PAYMENT`, `PAID`, `DELIVERY_PENDING`, `IN_DELIVERY`, `DELIVERED`, `CANCELLED` ; prix et libellé produits figés au moment de la commande ; migrations PostgreSQL ; commande vide impossible ; montant total calculé et vérifié.
+- GF-38 — `POST /orders`, `GET /orders/{id}`, `GET /customers/{id}/orders` si utile au frontend ; identité client tirée du JWT ; un client ne peut pas consulter la commande d'un autre (`403`) ; OpenAPI à jour ; identifiant de commande stable.
+- GF-39 — publie `OrderPlaced` ; consomme `CancelOrder` et `CompleteOrder` ; consommateurs idempotents (`eventId`) ; `correlationId` + `orderId` propagés ; messages non traitables → DLQ ; tests de doublons et redeliveries verts.
+- GF-40 — tests unitaires (calcul), intégration PostgreSQL + RabbitMQ, tests d'autorisation ; Dockerfile, probes, métriques ; intégration Helm + GitHub Actions.
 
 ### 7.7 EP-04 — Saga
 
 - **Objectif** : orchestrer paiement puis livraison via RabbitMQ, sans appel direct aux bases des autres services, avec compensations.
-- **Resp.** : D2/D3 · **Stack** : `jakarta|dotnet` · **Dépend de** : EP-03, EP-05, EP-06, GF-1101.
+- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : EP-03, EP-05, EP-06, GF-70.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-401 | Story | Modéliser la machine d'état de la Saga | 3 | GF-1101, GF-303 | 2 | jakarta\|dotnet |
-| GF-402 | Story | Implémenter les compensations | 3 | GF-401, GF-504, GF-601 | 2 | jakarta\|dotnet |
-| GF-403 | Story | Fiabiliser la Saga (idempotence, reprise, tests) | 2 | GF-402 | 2 | jakarta\|dotnet |
-| GF-404 | Task | Conteneuriser et intégrer la Saga (Helm, pipeline) | 1,5 | GF-403, GF-1003 | 2 | infra |
+| GF-41 | Story | Modéliser la machine d'état de la Saga | 3 | GF-70, GF-39 | 2 | django\|dotnet |
+| GF-42 | Story | Implémenter les compensations | 3 | GF-41, GF-48, GF-51 | 2 | django\|dotnet |
+| GF-43 | Story | Fiabiliser la Saga (idempotence, reprise, tests) | 2 | GF-42 | 2 | django\|dotnet |
+| GF-44 | Task | Conteneuriser et intégrer la Saga (Helm, pipeline) | 1,5 | GF-43, GF-66 | 2 | infra |
 
 **Critères d'acceptation**
 
-- GF-401 — états définis, `orderId` comme identifiant de corrélation, état persistant en PostgreSQL, transitions nominales et d'échec définies, machine d'état documentée dans un diagramme (`docs/` ou `apis/`). Flux nominal : `OrderPlaced → InitiatePayment → PaymentAuthorized → CreateDelivery → DeliveryCreated → DeliveryCompleted → CompleteOrder`.
-- GF-402 — `PaymentFailed` traité ; `CancelOrder` publié en cas de refus définitif ; nombre de retries limité ; échec de création de livraison → état `MANUAL_INTERVENTION` ; transitions et raisons d'échec journalisées.
-- GF-403 — le scénario nominal termine la commande ; le paiement refusé annule la commande ; une redelivery RabbitMQ ne déclenche **pas** deux paiements ni deux livraisons ; reprise correcte après redémarrage du pod.
+- GF-41 — états définis, `orderId` comme identifiant de corrélation, état persistant en PostgreSQL, transitions nominales et d'échec définies, machine d'état documentée dans un diagramme (`docs/` ou `apis/`). Flux nominal : `OrderPlaced → InitiatePayment → PaymentAuthorized → CreateDelivery → DeliveryCreated → DeliveryCompleted → CompleteOrder`.
+- GF-42 — `PaymentFailed` traité ; `CancelOrder` publié en cas de refus définitif ; nombre de retries limité ; échec de création de livraison → état `MANUAL_INTERVENTION` ; transitions et raisons d'échec journalisées.
+- GF-43 — le scénario nominal termine la commande ; le paiement refusé annule la commande ; une redelivery RabbitMQ ne déclenche **pas** deux paiements ni deux livraisons ; reprise correcte après redémarrage du pod.
 
 ### 7.8 EP-05 — Payment
 
 - **Objectif** : paiement pilotable en démo — provider Mock local déterministe + Stripe Sandbox — piloté par la Saga.
-- **Resp.** : D2/D3 · **Stack** : `jakarta|dotnet` · **Dépend de** : GF-1101, GF-1103, GF-401, GF-1004 (Secret Stripe).
+- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : GF-70, GF-72, GF-41, GF-67 (Secret Stripe).
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-501 | Story | Abstraction de paiement (`PaymentProvider`) | 1,5 | GF-1103 | 1 | jakarta\|dotnet |
-| GF-502 | Story | `MockPaymentProvider` (succès / refus / timeout déterministes) | 2 | GF-501 | 1 | jakarta\|dotnet |
-| GF-503 | Story | `StripePaymentProvider` (Sandbox uniquement) | 3 | GF-501, GF-1004 | 3 | jakarta\|dotnet |
-| GF-504 | Story | Intégrer Payment Service à la Saga | 2 | GF-502, GF-401 | 2 | jakarta\|dotnet |
-| GF-505 | Task | Conteneuriser et superviser Payment Service | 1,5 | GF-504, GF-1003 | 2 | infra |
+| GF-45 | Story | Abstraction de paiement (`PaymentProvider`) | 1,5 | GF-72 | 1 | django\|dotnet |
+| GF-46 | Story | `MockPaymentProvider` (succès / refus / timeout déterministes) | 2 | GF-45 | 1 | django\|dotnet |
+| GF-47 | Story | `StripePaymentProvider` (Sandbox uniquement) | 3 | GF-45, GF-67 | 3 | django\|dotnet |
+| GF-48 | Story | Intégrer Payment Service à la Saga | 2 | GF-46, GF-41 | 2 | django\|dotnet |
+| GF-49 | Task | Conteneuriser et superviser Payment Service | 1,5 | GF-48, GF-66 | 2 | infra |
 
 **Critères d'acceptation**
 
-- GF-501 — interface `PaymentProvider` ; réponse commune succès/refus/erreur ; **aucun** numéro de carte enregistré ; seules références techniques, montants et statuts persistés ; migrations PostgreSQL.
-- GF-502 — scénarios succès, refus et timeout/indisponibilité déterministes ; provider sélectionné par configuration ; tests sans dépendance Internet ; le parcours complet fonctionne sans Stripe.
-- GF-503 — Stripe **Sandbox/Test** exclusivement ; clés injectées via Secret ; création de la demande + vérification du statut ; signature des webhooks vérifiée si webhooks utilisés ; double paiement empêché par clé d'idempotence ; repli rapide vers le Mock.
-- GF-504 — consomme `InitiatePayment` ; publie `PaymentAuthorized` / `PaymentFailed` ; lien `orderId` + `correlationId` conservé ; retries sans double paiement ; les deux providers testés.
-- GF-505 — Dockerfile ; probes ; métriques succès/refus/latence ; logs sans donnée sensible ; Helm + GitHub Actions ; tests unitaires et d'intégration.
+- GF-45 — interface `PaymentProvider` ; réponse commune succès/refus/erreur ; **aucun** numéro de carte enregistré ; seules références techniques, montants et statuts persistés ; migrations PostgreSQL.
+- GF-46 — scénarios succès, refus et timeout/indisponibilité déterministes ; provider sélectionné par configuration ; tests sans dépendance Internet ; le parcours complet fonctionne sans Stripe.
+- GF-47 — Stripe **Sandbox/Test** exclusivement ; clés injectées via Secret ; création de la demande + vérification du statut ; signature des webhooks vérifiée si webhooks utilisés ; double paiement empêché par clé d'idempotence ; repli rapide vers le Mock.
+- GF-48 — consomme `InitiatePayment` ; publie `PaymentAuthorized` / `PaymentFailed` ; lien `orderId` + `correlationId` conservé ; retries sans double paiement ; les deux providers testés.
+- GF-49 — Dockerfile ; probes ; métriques succès/refus/latence ; logs sans donnée sensible ; Helm + GitHub Actions ; tests unitaires et d'intégration.
 
 ### 7.9 EP-06 — Delivery
 
 - **Objectif** : missions de livraison, suivi GPS GeoJSON dans MongoDB, suivi temps réel côté client, itinéraire de démonstration simulé.
-- **Resp.** : D2/D3 · **Stack** : `jakarta|dotnet` (+ MongoDB) · **Dépend de** : GF-401, GF-1101, GF-101/GF-105.
+- **Resp.** : D2/D3 · **Stack** : `django|dotnet` (+ MongoDB) · **Dépend de** : GF-41, GF-70, GF-28/GF-32.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-600 | Spike | Choix de la techno temps réel (WebSocket / SSE / polling) | 0,5 | — | 0 | — |
-| GF-601 | Story | Gérer les missions de livraison | 3 | GF-1101 | 2 | jakarta\|dotnet |
-| GF-602 | Story | Suivi GPS dans MongoDB (GeoJSON, index `2dsphere`) | 3 | GF-601, GF-1103 | 2 | jakarta\|dotnet |
-| GF-603 | Story | Suivi temps réel de la livraison | 2,5 | GF-600, GF-602, GF-105 | 3 | jakarta\|dotnet |
-| GF-604 | Story | Fournir un itinéraire de démonstration | 2 | GF-601 | 3 | jakarta\|dotnet |
-| GF-606 | Task | Tester et conteneuriser Delivery Service | 2,5 | GF-602, GF-1003 | 2 | infra |
+| GF-50 | Spike | Choix de la techno temps réel (WebSocket / SSE / polling) | 0,5 | — | 0 | — |
+| GF-51 | Story | Gérer les missions de livraison | 3 | GF-70 | 2 | django\|dotnet |
+| GF-52 | Story | Suivi GPS dans MongoDB (GeoJSON, index `2dsphere`) | 3 | GF-51, GF-72 | 2 | django\|dotnet |
+| GF-53 | Story | Suivi temps réel de la livraison | 2,5 | GF-50, GF-52, GF-32 | 3 | django\|dotnet |
+| GF-54 | Story | Fournir un itinéraire de démonstration | 2 | GF-51 | 3 | django\|dotnet |
+| GF-55 | Task | Tester et conteneuriser Delivery Service | 2,5 | GF-52, GF-66 | 2 | infra |
 
 **Critères d'acceptation**
 
-- GF-600 — décision tracée (Story GF-603) : techno retenue, raison, impact sur la gateway ; fallback polling prévu.
-- GF-601 — mission créée à partir de `CreateDelivery` ; statuts `AVAILABLE`, `ACCEPTED`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED` ; missions disponibles exposées au livreur ; acceptation possible ; **deux livreurs ne peuvent pas accepter la même mission** ; publie `DeliveryCreated` et `DeliveryCompleted`.
-- GF-602 — collections livraison + positions ; positions au format GeoJSON ; index géospatial `2dsphere` ; heure + livreur conservés par position ; dernière position exposée ; envoi de position réservé au rôle `COURIER` ; un livreur ne peut pas modifier une autre mission ; plusieurs positions successives forment un historique.
-- GF-603 — flux raccordé à la gateway avec authentification ; dernière position diffusée au frontend client ; fallback par polling ; test de reconnexion.
-- GF-604 — route simulée avec liste ordonnée de coordonnées ; départ, destination et trajet affichables ; progression de la position le long du trajet ; fonctionne sans fournisseur cartographique externe.
-- GF-606 — tests du cycle de vie d'une mission, test de concurrence à l'acceptation, tests MongoDB + index, test du flux RabbitMQ, test de sécurité livreur ; Dockerfile, probes, métriques, Helm, pipeline.
+- GF-50 — décision tracée (Story GF-53) : techno retenue, raison, impact sur la gateway ; fallback polling prévu.
+- GF-51 — mission créée à partir de `CreateDelivery` ; statuts `AVAILABLE`, `ACCEPTED`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED` ; missions disponibles exposées au livreur ; acceptation possible ; **deux livreurs ne peuvent pas accepter la même mission** ; publie `DeliveryCreated` et `DeliveryCompleted`.
+- GF-52 — collections livraison + positions ; positions au format GeoJSON ; index géospatial `2dsphere` ; heure + livreur conservés par position ; dernière position exposée ; envoi de position réservé au rôle `COURIER` ; un livreur ne peut pas modifier une autre mission ; plusieurs positions successives forment un historique.
+- GF-53 — flux raccordé à la gateway avec authentification ; dernière position diffusée au frontend client ; fallback par polling ; test de reconnexion.
+- GF-54 — route simulée avec liste ordonnée de coordonnées ; départ, destination et trajet affichables ; progression de la position le long du trajet ; fonctionne sans fournisseur cartographique externe.
+- GF-55 — tests du cycle de vie d'une mission, test de concurrence à l'acceptation, tests MongoDB + index, test du flux RabbitMQ, test de sécurité livreur ; Dockerfile, probes, métriques, Helm, pipeline.
 
 ### 7.10 EP-07 — Web Client
 
 - **Objectif** : passer une commande de bout en bout depuis un navigateur, sans appel manuel à l'API, et suivre la livraison.
-- **Resp.** : D2/D3 · **Stack** : `react` · **Dépend de** : GF-202, GF-302, GF-102, GF-602/GF-603.
+- **Resp.** : D2/D3 · **Stack** : `react` · **Dépend de** : GF-35, GF-38, GF-29, GF-52/GF-53.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-701 | Story | Construire le parcours client minimal | 5 | GF-202, GF-302, GF-102 | 1 → 3 | react |
-| GF-702 | Task | Tester et livrer le frontend web | 2,5 | GF-701, GF-1003 | 3 | react, infra |
+| GF-56 | Story | Construire le parcours client minimal | 5 | GF-35, GF-38, GF-29 | 1 → 3 | react |
+| GF-57 | Task | Tester et livrer le frontend web | 2,5 | GF-56, GF-66 | 3 | react, infra |
 
 **Critères d'acceptation**
 
-- GF-701 — connexion + récupération/conservation sécurisée du token ; liste des restaurants, menu, panier local, récapitulatif, validation, création de commande ; sélection Stripe Sandbox / Mock si le choix est exposé ; affichage du statut de commande et du statut/position de livraison ; gestion des erreurs et des états de chargement. Un utilisateur passe une commande sans appel manuel à l'API ; le statut final `DELIVERED` est visible ; les routes protégées exigent une authentification.
-- GF-702 — tests des composants critiques + test du parcours de commande + vérifications d'accessibilité de base, verts en CI ; Dockerfile ; configuration par environnement ; déploiement Helm ; intégration GitHub Actions.
+- GF-56 — connexion + récupération/conservation sécurisée du token ; liste des restaurants, menu, panier local, récapitulatif, validation, création de commande ; sélection Stripe Sandbox / Mock si le choix est exposé ; affichage du statut de commande et du statut/position de livraison ; gestion des erreurs et des états de chargement. Un utilisateur passe une commande sans appel manuel à l'API ; le statut final `DELIVERED` est visible ; les routes protégées exigent une authentification.
+- GF-57 — tests des composants critiques + test du parcours de commande + vérifications d'accessibilité de base, verts en CI ; Dockerfile ; configuration par environnement ; déploiement Helm ; intégration GitHub Actions.
 
 ### 7.11 EP-08 — Mobile Livreur
 
 - **Objectif** : application React Native/Expo permettant de récupérer une mission, suivre un itinéraire, émettre des positions GPS et confirmer la livraison.
-- **Resp.** : D2/D3 · **Stack** : `mobile` · **Dépend de** : GF-601, GF-602, GF-604, GF-102.
+- **Resp.** : D2/D3 · **Stack** : `mobile` · **Dépend de** : GF-51, GF-52, GF-54, GF-29.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-800 | Spike | Valider l'approche mobile (React Native/Expo) avec l'intervenant | 0,5 | — | 0 | mobile |
-| GF-801 | Story | Construire le parcours livreur minimal | 6 | GF-601, GF-602, GF-102 | 2 → 3 | mobile |
-| GF-802 | Task | Tester et préparer la démonstration mobile | 2 | GF-801, GF-604 | 3 | mobile |
+| GF-58 | Spike | Valider l'approche mobile (React Native/Expo) avec l'intervenant | 0,5 | — | 0 | mobile |
+| GF-59 | Story | Construire le parcours livreur minimal | 6 | GF-51, GF-52, GF-29 | 2 → 3 | mobile |
+| GF-60 | Task | Tester et préparer la démonstration mobile | 2 | GF-59, GF-54 | 3 | mobile |
 
 **Critères d'acceptation**
 
-- GF-800 — décision tracée : Expo confirmé (ou alternative validée) ; une simple page responsive n'est **pas** retenue sans validation explicite.
-- GF-801 — app RN/Expo : connexion livreur, liste des missions disponibles, détail d'une mission, acceptation, bouton de récupération, affichage de l'itinéraire, émission réelle ou simulée des positions GPS, affichage de la progression, bouton de confirmation de livraison, gestion de la perte de connexion. Le livreur récupère une commande créée depuis le web ; une mission ne peut être acceptée qu'une fois ; le déplacement est visible côté client ; le livreur peut clôturer la livraison.
-- GF-802 — test sur émulateur ou appareil physique ; validation du GPS simulé, de l'authentification, des changements de statut ; appareil/émulateur de secours prêt ; documentation de lancement.
+- GF-58 — décision tracée : Expo confirmé (ou alternative validée) ; une simple page responsive n'est **pas** retenue sans validation explicite.
+- GF-59 — app RN/Expo : connexion livreur, liste des missions disponibles, détail d'une mission, acceptation, bouton de récupération, affichage de l'itinéraire, émission réelle ou simulée des positions GPS, affichage de la progression, bouton de confirmation de livraison, gestion de la perte de connexion. Le livreur récupère une commande créée depuis le web ; une mission ne peut être acceptée qu'une fois ; le déplacement est visible côté client ; le livreur peut clôturer la livraison.
+- GF-60 — test sur émulateur ou appareil physique ; validation du GPS simulé, de l'authentification, des changements de statut ; appareil/émulateur de secours prêt ; documentation de lancement.
 
 ### 7.12 EP-09 — Notification bonus
 
 - **Objectif** : prouver qu'un microservice **Spring Boot** consomme réellement RabbitMQ et, en bonus, envoie un email Mailjet.
-- **Resp.** : SB · **Dépend de** : GF-1101, GF-101, GF-1004. Planifié **après** GF-1107 (parcours obligatoire validé).
+- **Resp.** : SB · **Dépend de** : GF-70, GF-28, GF-67. Planifié **après** GF-76 (parcours obligatoire validé).
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-901 | Story | Consumer RabbitMQ Notification Service | 1,5 | GF-1101 | 3 | spring |
-| GF-902 | Story | Adapter Mailjet + template + provider simulé | 2 | GF-901, GF-1004 | 3 | spring |
-| GF-903 | Task | Conteneuriser et intégrer Notification Service (Helm, pipeline) | 1 | GF-902, GF-1003 | 3 | infra |
+| GF-61 | Story | Consumer RabbitMQ Notification Service | 1,5 | GF-70 | 3 | spring |
+| GF-62 | Story | Adapter Mailjet + template + provider simulé | 2 | GF-61, GF-67 | 3 | spring |
+| GF-63 | Task | Conteneuriser et intégrer Notification Service (Helm, pipeline) | 1 | GF-62, GF-66 | 3 | infra |
 
 **Critères d'acceptation**
 
-- GF-901 — consomme au moins un événement (`OrderPlaced` ou `DeliveryCompleted`) ; consumer idempotent (`eventId`) ; DLQ configurée ; le service démarre dans Minikube et le message consommé est visible dans les logs/métriques.
-- GF-902 — provider `mock` par défaut, `mailjet` par configuration ; email de confirmation rendu depuis un template ; clés Mailjet via Secret ; tests sans accès réseau ; aucun SMS ni push.
-- GF-903 — Dockerfile, probes, métriques ; chart Helm ; raccordement RabbitMQ documenté ; pipeline verte.
+- GF-61 — consomme au moins un événement (`OrderPlaced` ou `DeliveryCompleted`) ; consumer idempotent (`eventId`) ; DLQ configurée ; le service démarre dans Minikube et le message consommé est visible dans les logs/métriques.
+- GF-62 — provider `mock` par défaut, `mailjet` par configuration ; email de confirmation rendu depuis un template ; clés Mailjet via Secret ; tests sans accès réseau ; aucun SMS ni push.
+- GF-63 — Dockerfile, probes, métriques ; chart Helm ; raccordement RabbitMQ documenté ; pipeline verte.
 
 ### 7.13 EP-10 — Plateforme
 
@@ -354,20 +354,20 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-1001 | Story | Bootstrap Minikube + Metrics Server + documentation | 1,5 | — | 0 | infra |
-| GF-1002 | Story | Umbrella chart Helm + sous-charts par service | 3 | GF-1001 | 0 | infra |
-| GF-1003 | Story | Pipeline GitHub Actions (CI + CD + scénario d'échec) | 2 | GF-1001 | 0 | infra |
-| GF-1004 | Story | Gestion des secrets (Keycloak, Mailjet, Stripe) | 1 | GF-1002 | 3 | infra |
-| GF-1005 | Task | Configurer HPA + requests/limits pour la cible de charge | 1 | GF-1002, GF-1201 | 4 | infra |
-| GF-1006 | Spike | Deuxième solution CI/CD (GitLab CI / Jenkins / validation intervenant) | 0,5 | GF-1003 | 0 | infra |
+| GF-64 | Story | Bootstrap Minikube + Metrics Server + documentation | 1,5 | — | 0 | infra |
+| GF-65 | Story | Umbrella chart Helm + sous-charts par service | 3 | GF-64 | 0 | infra |
+| GF-66 | Story | Pipeline GitHub Actions (CI + CD + scénario d'échec) | 2 | GF-64 | 0 | infra |
+| GF-67 | Story | Gestion des secrets (Keycloak, Mailjet, Stripe) | 1 | GF-65 | 3 | infra |
+| GF-68 | Task | Configurer HPA + requests/limits pour la cible de charge | 1 | GF-65, GF-77 | 4 | infra |
+| GF-69 | Spike | Deuxième solution CI/CD (GitLab CI / Jenkins / validation intervenant) | 0,5 | GF-66 | 0 | infra |
 
 **Critères d'acceptation**
 
-- GF-1001 — un script/`make` démarre Minikube avec les addons requis (`metrics-server`) ; limites de ressources et étapes documentées ; répétable sur la machine de soutenance.
-- GF-1002 — `helm upgrade --install goodfood infra/helm` déploie tous les services présents ; valeurs par environnement ; rollouts `Ready`.
-- GF-1003 — `ci.yml` (build/test/lint multi-stack), `security.yml` (secrets/deps/images), `sonar.yml` (Quality Gate), `cd.yml` (images GHCR + déploiement Minikube), `demo-failure.yml` ; **un scénario de réussite et un scénario d'échec** démontrables (cf. [ci-cd](ci-cd.md)).
-- GF-1004 — secrets créés dans Minikube hors Git ; procédure documentée ; Gitleaks vert ; aucun secret dans l'historique.
-- GF-1006 — décision écrite dans le livret Scrum : seconde solution retenue et cadrée, ou validation formelle de l'intervenant qu'une seule suffit.
+- GF-64 — un script/`make` démarre Minikube avec les addons requis (`metrics-server`) ; limites de ressources et étapes documentées ; répétable sur la machine de soutenance.
+- GF-65 — `helm upgrade --install goodfood infra/helm` déploie tous les services présents ; valeurs par environnement ; rollouts `Ready`.
+- GF-66 — `ci.yml` (build/test/lint multi-stack), `security.yml` (secrets/deps/images), `sonar.yml` (Quality Gate), `cd.yml` (images GHCR + déploiement Minikube), `demo-failure.yml` ; **un scénario de réussite et un scénario d'échec** démontrables (cf. [ci-cd](ci-cd.md)).
+- GF-67 — secrets créés dans Minikube hors Git ; procédure documentée ; Gitleaks vert ; aucun secret dans l'historique.
+- GF-69 — décision écrite dans le livret Scrum : seconde solution retenue et cadrée, ou validation formelle de l'intervenant qu'une seule suffit.
 
 ### 7.14 EP-11 — Qualité et sécurité
 
@@ -376,23 +376,23 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-1101 | Story | Définir les contrats RabbitMQ (AsyncAPI + schémas JSON versionnés) | 2,5 | — | 0 | infra |
-| GF-1102 | Story | Contrats REST OpenAPI versionnés + tests de contrat | 1,5 | — | 0 | infra |
-| GF-1103 | Story | Organiser les données (schéma + compte PostgreSQL par service, MongoDB, reset démo) | 2 | — | 0 | infra |
-| GF-1104 | Story | Définir et outiller la stratégie de tests | 1 | GF-1003 | 3 | infra |
-| GF-1105 | Story | Mettre en place la qualité du code (Sonar + Quality Gate bloquant) | 1,5 | GF-1003 | 3 | infra |
-| GF-1106 | Story | Appliquer la politique de sécurité (scans, branches, permissions, rôles, journalisation) | 2 | GF-1003 | 3 | infra |
-| GF-1107 | Task | Automatiser le test de parcours complet (`tests/end-to-end/run.sh`) | 2 | GF-701, GF-801, GF-402 | 4 | infra |
+| GF-70 | Story | Définir les contrats RabbitMQ (AsyncAPI + schémas JSON versionnés) | 2,5 | — | 0 | infra |
+| GF-71 | Story | Contrats REST OpenAPI versionnés + tests de contrat | 1,5 | — | 0 | infra |
+| GF-72 | Story | Organiser les données (schéma + compte PostgreSQL par service, MongoDB, reset démo) | 2 | — | 0 | infra |
+| GF-73 | Story | Définir et outiller la stratégie de tests | 1 | GF-66 | 3 | infra |
+| GF-74 | Story | Mettre en place la qualité du code (Sonar + Quality Gate bloquant) | 1,5 | GF-66 | 3 | infra |
+| GF-75 | Story | Appliquer la politique de sécurité (scans, branches, permissions, rôles, journalisation) | 2 | GF-66 | 3 | infra |
+| GF-76 | Task | Automatiser le test de parcours complet (`tests/end-to-end/run.sh`) | 2 | GF-56, GF-59, GF-42 | 4 | infra |
 
 **Critères d'acceptation**
 
-- GF-1101 — exchanges et routing keys nommés ; événements décrits en AsyncAPI sous `apis/asyncapi/` ; schémas JSON versionnés ; enveloppe imposée `eventId`, `eventType`, `eventVersion`, `correlationId`, `orderId`, `occurredAt` ; politiques de retry et dead-letter queues définies ; exemples de messages fournis ; compatibilité Jakarta EE / .NET / Spring testée.
-- GF-1102 — chaque API exposée a son contrat OpenAPI sous `apis/openapi/` ; tests de contrat en CI ; changement cassant = revue obligatoire.
-- GF-1103 — 1 schéma/base + 1 compte PostgreSQL par service ; lectures directes inter-services interdites ; migrations automatisées ; MongoDB préparé pour Delivery ; réinitialisation des données de démonstration scriptée ; sauvegarde minimale documentée.
-- GF-1104 — inventaire des tests unitaires par service, tests d'intégration base/broker, tests de contrat, test end-to-end, test de charge ; chaque test placé dans la pipeline ; critères bloquants fixés.
-- GF-1105 — SonarQube/SonarCloud analyse Java + C# + JS/TS ; Quality Gate défini ; **merge bloqué** si le gate échoue ; anomalies bloquantes traitées ; capture du score préparée.
-- GF-1106 — scans dépendances + images Docker + secrets actifs en CI ; branches et PR protégées ; permissions GitHub Actions minimales ; aucun secret dans Git ; rôles Keycloak vérifiés ; actions sensibles journalisées ; scénario « secret détecté / scan en échec » prêt pour la soutenance.
-- GF-1107 — depuis un environnement vierge : création des utilisateurs Keycloak, chargement du catalogue, passage d'une commande, paiement Mock validé, création + acceptation de la livraison, transmission des positions, livraison, clôture de la Saga vérifiée, email bonus vérifié si Notification Service actif. Exécutable en une commande et branché dans `cd.yml`.
+- GF-70 — exchanges et routing keys nommés ; événements décrits en AsyncAPI sous `apis/asyncapi/` ; schémas JSON versionnés ; enveloppe imposée `eventId`, `eventType`, `eventVersion`, `correlationId`, `orderId`, `occurredAt` ; politiques de retry et dead-letter queues définies ; exemples de messages fournis ; compatibilité Django / .NET / Spring testée.
+- GF-71 — chaque API exposée a son contrat OpenAPI sous `apis/openapi/` ; tests de contrat en CI ; changement cassant = revue obligatoire.
+- GF-72 — 1 schéma/base + 1 compte PostgreSQL par service ; lectures directes inter-services interdites ; migrations automatisées ; MongoDB préparé pour Delivery ; réinitialisation des données de démonstration scriptée ; sauvegarde minimale documentée.
+- GF-73 — inventaire des tests unitaires par service, tests d'intégration base/broker, tests de contrat, test end-to-end, test de charge ; chaque test placé dans la pipeline ; critères bloquants fixés.
+- GF-74 — SonarQube/SonarCloud analyse Java + C# + JS/TS ; Quality Gate défini ; **merge bloqué** si le gate échoue ; anomalies bloquantes traitées ; capture du score préparée.
+- GF-75 — scans dépendances + images Docker + secrets actifs en CI ; branches et PR protégées ; permissions GitHub Actions minimales ; aucun secret dans Git ; rôles Keycloak vérifiés ; actions sensibles journalisées ; scénario « secret détecté / scan en échec » prêt pour la soutenance.
+- GF-76 — depuis un environnement vierge : création des utilisateurs Keycloak, chargement du catalogue, passage d'une commande, paiement Mock validé, création + acceptation de la livraison, transmission des positions, livraison, clôture de la Saga vérifiée, email bonus vérifié si Notification Service actif. Exécutable en une commande et branché dans `cd.yml`.
 
 ### 7.15 EP-12 — Observabilité
 
@@ -401,19 +401,19 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-1201 | Story | Exposer les métriques de chaque stack | 2 | GF-203, GF-304 | 3 | infra |
-| GF-1202 | Story | Déployer Prometheus + Grafana (`infra/monitoring`) | 1,5 | GF-1002 | 3 | infra |
-| GF-1203 | Story | Construire les dashboards Grafana | 2 | GF-1201, GF-1202 | 3 | infra |
-| GF-1204 | Story | Démontrer le scaling (HPA + test de charge) | 2 | GF-1005, GF-1203 | 4 | infra |
-| GF-1205 | Task | Démontrer la résilience (kill pod, redelivery, idempotence) | 1 | GF-1204, GF-403 | 4 | infra |
+| GF-77 | Story | Exposer les métriques de chaque stack | 2 | GF-36, GF-40 | 3 | infra |
+| GF-78 | Story | Déployer Prometheus + Grafana (`infra/monitoring`) | 1,5 | GF-65 | 3 | infra |
+| GF-79 | Story | Construire les dashboards Grafana | 2 | GF-77, GF-78 | 3 | infra |
+| GF-80 | Story | Démontrer le scaling (HPA + test de charge) | 2 | GF-68, GF-79 | 4 | infra |
+| GF-81 | Task | Démontrer la résilience (kill pod, redelivery, idempotence) | 1 | GF-80, GF-43 | 4 | infra |
 
 **Critères d'acceptation**
 
-- GF-1201 — chaque service expose ses métriques (latence, requêtes, erreurs) au format Prometheus ; scrape configuré.
-- GF-1202 — Prometheus et Grafana déployés dans Minikube ; datasource Prometheus branchée ; accès documenté.
-- GF-1203 — dashboards : requêtes/erreurs/latences, pods et leur consommation, métier (commandes, paiements, livraisons) ; un tableau de bord unique lisible pendant la soutenance.
-- GF-1204 — Metrics Server installé ; cible = Catalog **ou** Order Service ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
-- GF-1205 — redémarrage d'un pod en plein flux → reprise Kubernetes vérifiée ; redelivery RabbitMQ observée ; idempotence empêche le doublon ; limites du POC documentées.
+- GF-77 — chaque service expose ses métriques (latence, requêtes, erreurs) au format Prometheus ; scrape configuré.
+- GF-78 — Prometheus et Grafana déployés dans Minikube ; datasource Prometheus branchée ; accès documenté.
+- GF-79 — dashboards : requêtes/erreurs/latences, pods et leur consommation, métier (commandes, paiements, livraisons) ; un tableau de bord unique lisible pendant la soutenance.
+- GF-80 — Metrics Server installé ; cible = Catalog **ou** Order Service ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
+- GF-81 — redémarrage d'un pod en plein flux → reprise Kubernetes vérifiée ; redelivery RabbitMQ observée ; idempotence empêche le doublon ; limites du POC documentées.
 
 ### 7.16 EP-13 — Démonstration
 
@@ -422,27 +422,27 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-1301 | Story | Scénario nominal scripté et répété | 1,5 | GF-1107, GF-1204 | 4 | — |
-| GF-1302 | Story | Scénarios d'échec scriptés et répétés | 1,5 | GF-1106, GF-1205 | 4 | — |
-| GF-1303 | Task | Constituer le dossier de preuves | 1,5 | GF-1301, GF-1302 | 4 | — |
-| GF-1304 | Task | Répétition générale de la soutenance | 1 | GF-1303 | 4 | — |
+| GF-82 | Story | Scénario nominal scripté et répété | 1,5 | GF-76, GF-80 | 4 | — |
+| GF-83 | Story | Scénarios d'échec scriptés et répétés | 1,5 | GF-75, GF-81 | 4 | — |
+| GF-84 | Task | Constituer le dossier de preuves | 1,5 | GF-82, GF-83 | 4 | — |
+| GF-85 | Task | Répétition générale de la soutenance | 1 | GF-84 | 4 | — |
 
 **Critères d'acceptation**
 
-- GF-1301 — 11 étapes déroulées : pipeline lancée, architecture cible vs réelle, connexion client, commande, paiement réussi, récupération mobile, GPS, livraison, Saga terminée, Minikube/Grafana/pipeline verts, Mailjet si bonus disponible.
-- GF-1302 — 4 scénarios rejouables : paiement refusé avec le Mock, pipeline bloquée par un test ou le Quality Gate, redémarrage d'un pod, redelivery RabbitMQ sans doublon.
-- GF-1303 — captures Jira, historique Git + PR, résultats Sonar, résultats des scans, résultats de tests, dashboard Grafana, HPA avant/pendant/après, architecture cible et réelle, liste des écarts vs PowerPoint, axes d'amélioration, vidéo/captures de secours.
-- GF-1304 — parole répartie, présentation chronométrée (majorité du temps sur la démo), toutes les machines et connexions testées, scénarios d'échec répétés, plan de secours prêt, questions techniques probables préparées.
+- GF-82 — 11 étapes déroulées : pipeline lancée, architecture cible vs réelle, connexion client, commande, paiement réussi, récupération mobile, GPS, livraison, Saga terminée, Minikube/Grafana/pipeline verts, Mailjet si bonus disponible.
+- GF-83 — 4 scénarios rejouables : paiement refusé avec le Mock, pipeline bloquée par un test ou le Quality Gate, redémarrage d'un pod, redelivery RabbitMQ sans doublon.
+- GF-84 — captures Jira, historique Git + PR, résultats Sonar, résultats des scans, résultats de tests, dashboard Grafana, HPA avant/pendant/après, architecture cible et réelle, liste des écarts vs PowerPoint, axes d'amélioration, vidéo/captures de secours.
+- GF-85 — parole répartie, présentation chronométrée (majorité du temps sur la démo), toutes les machines et connexions testées, scénarios d'échec répétés, plan de secours prêt, questions techniques probables préparées.
 
 ### 7.17 Répartition par sprint (rappel)
 
 | Sprint | Contenu backlog |
 |---|---|
-| Sprint 0 | EP-00 (tout), GF-101, GF-1001-1003, GF-1006, GF-1101-1103, GF-600, GF-800 |
-| Sprint 1 | GF-201-203, GF-301-304, GF-501-502, GF-102-104, GF-701 (démarrage) |
-| Sprint 2 | GF-401-404, GF-504-505, GF-601-602, GF-606, GF-105, GF-801 (démarrage) |
-| Sprint 3 | GF-503, GF-603-604, GF-702, GF-802, GF-901-903, GF-1104-1106, GF-1201-1203 |
-| Sprint 4 | GF-106, GF-1004-1005, GF-1107, GF-1204-1205, GF-1301-1304 |
+| Sprint 0 | EP-00 (tout), GF-28, GF-64-66, GF-69, GF-70-72, GF-50, GF-58 |
+| Sprint 1 | GF-34-36, GF-37-40, GF-45-46, GF-29-31, GF-56 (démarrage) |
+| Sprint 2 | GF-41-44, GF-48-49, GF-51-52, GF-55, GF-32, GF-59 (démarrage) |
+| Sprint 3 | GF-47, GF-53-54, GF-57, GF-60, GF-61-63, GF-73-75, GF-77-79 |
+| Sprint 4 | GF-33, GF-67-68, GF-76, GF-80-81, GF-82-85 |
 
 ### 7.18 Hors POC (label `hors-poc`)
 
