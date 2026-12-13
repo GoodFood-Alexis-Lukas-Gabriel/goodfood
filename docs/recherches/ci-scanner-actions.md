@@ -1,0 +1,32 @@
+# Actions de scan de la CI (Trivy, Gitleaks) et PR Dependabot
+
+## Question
+
+13/12/2026. Les 5 PR ouvertes par Dependabot le 10/09/2026 ont des jobs de CI en échec. Est-ce normal, et est-ce que nos propres PR auront le même problème ? Les journaux des jobs n'ont pas été lus (`gh` n'a pas accès au dépôt) : la réponse vient des fichiers, des dépôts des actions et de la documentation.
+
+## Réponse
+
+- **Les 5 PR Dependabot** mettent à jour une action GitHub chacune, d'une version majeure : `actions/download-artifact` v4 → v8 (`sonar.yml`), `actions/setup-dotnet` v4 → v6 et `actions/setup-java` v4 → v5 (`ci.yml`), `docker/setup-buildx-action` v3 → v4 (`cd.yml`), `gitleaks/gitleaks-action` v2 → v3 (`security.yml`). Elles partent du commit `b35f55f` (10/09/2026) et visent `main`, branche par défaut à cette date.
+- **`aquasecurity/trivy-action@0.36.0` n'existe pas.** Le dépôt de l'action n'a que le tag `v0.36.0` (vérifié avec `git ls-remote`). Les jobs qui l'utilisent (`dependencies` dans `security.yml`, scan d'image dans `cd.yml`) ne peuvent donc pas démarrer, sur toutes les branches (DÉDUIT : journaux non lus). Les PR Dependabot utilisent `0.28.0`, absent lui aussi (seul `v0.28.0` existe). Toutes les autres actions des workflows existent à la version indiquée (vérifié le 13/12/2026).
+- **Pourquoi ces tags ont disparu** : le 19/03/2026, un attaquant a déplacé 76 des 77 tags de `trivy-action` vers un code qui volait les secrets, pendant environ 12 heures (CVE-2026-33634). Les tags d'origine ont été supprimés puis republiés avec un préfixe `v`. Les versions `0.0.1` à `0.34.2` étaient touchées ; `0.35.0` et suivantes sont protégées par les releases immuables de GitHub. Le dépôt GoodFood a été créé le 10/09/2026, après cette fenêtre.
+- **Gitleaks** : le README de `gitleaks-action` dit que `GITLEAKS_LICENSE` est « required for organizations, not required for user accounts » (licence gratuite). Le dépôt appartient à une organisation (vérifié : type `Organization`) et `security.yml` ne passe pas cette variable. Ce qui se passe sans elle (échec ou avertissement) n'est pas écrit dans le README.
+- **PR Dependabot** : les workflows qu'elles lancent ont un `GITHUB_TOKEN` en lecture seule par défaut et n'ont pas accès aux secrets Actions, seulement aux secrets Dependabot. La clé `permissions` peut élargir le jeton.
+
+## Sources
+
+- `git ls-remote --tags https://github.com/aquasecurity/trivy-action` et `git ls-remote` de chaque action citée dans `.github/workflows/` (13/12/2026).
+- GitHub Advisory GHSA-69fq-xp46-6x23 / CVE-2026-33634, « Trivy ecosystem supply chain was briefly compromised » (24/03/2026) : « force-push 76 of 77 version tags in aquasecurity/trivy-action to credential-stealing malware » ; fenêtre « 2026-03-19 ~17:43 » à « 2026-03-20 ~05:40 » UTC ; « 0.35.0 is protected by GitHub's immutable releases feature ». Lu par un sous-agent.
+- README de https://github.com/gitleaks/gitleaks-action : « GITLEAKS_LICENSE (required for organizations, not required for user accounts) ». Lu par un sous-agent ; la page `v2.md` n'a pas été lue.
+- GitHub Docs, « Troubleshooting Dependabot on GitHub Actions » : « they receive a read-only GITHUB_TOKEN and do not have access to any secrets that are normally available ». Lu via Context7 (`/github/docs`).
+- `gh api users/GoodFood-Alexis-Lukas-Gabriel` : `type` = `Organization`.
+
+## Limites
+
+- Aucun journal de job n'a été lu : les causes d'échec sont déduites, pas observées.
+- Le comportement de `gitleaks-action` sans licence n'est pas documenté dans le README.
+- Les tags `v0.36.0` et `v0.28.0` n'ont pas été comparés aux commits que l'avis de sécurité dit légitimes.
+
+## Pourra resservir pour
+
+- GF-66 (pipeline GitHub Actions) et GF-75 (politique de sécurité : scans) ; les contrôles obligatoires `secrets` et `dependencies` des rulesets (`docs/ci-cd.md` §3).
+- Le choix entre un tag et un SHA complet pour référencer une action (l'avis de sécurité conseille le SHA).
