@@ -1,7 +1,9 @@
 name: Security
 
 # docs/qualite-exploitation.md SS2 "Appliquer la politique de securite":
-#   - scanner les dependances       -> Trivy fs (vuln) + Dependabot + dependency-review
+#   - scanner les dependances       -> Trivy fs (vuln) + Dependabot
+#     (no dependency-review: it needs GitHub Code Security on a private repo,
+#     see docs/recherches/ci-scanner-actions.md)
 #   - scanner les images Docker     -> Trivy image (see cd.yml)
 #   - scanner les secrets           -> Gitleaks + Trivy secret scanner
 #   - limiter les permissions CI    -> permissions: least privilege below
@@ -81,14 +83,3 @@ jobs:
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
-
-  dependency-review:
-    name: dependency-review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
-          comment-summary-in-pr: on-failure
