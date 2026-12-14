@@ -187,13 +187,15 @@ panneau *Development* de chaque issue.
 | Pull request created | `In Review` |
 | Pull request merged | `In Test` |
 
-*Smart commits* activés : `GF-23 #comment …`, `#time 2h`, `#transition "In Review"`.
+*Smart commits* désactivés : seules les automatisations ci-dessus changent un statut,
+et `Done` reste manuel, après les preuves de la DoD.
 
 **Garde-fous dans le dépôt** :
 
-- Hooks locaux — à activer une fois par clone : `git config core.hooksPath .githooks`
-  (voir [.githooks/README.md](../.githooks/README.md)). `commit-msg` bloque un message
-  sans clé Jira ; `prepare-commit-msg` préfixe automatiquement depuis le nom de branche.
+- Hooks locaux, lancés par prek — à activer une fois par clone (voir
+  [.githooks/README.md](../.githooks/README.md)). `commit-msg` bloque un message
+  sans clé Jira ; `prepare-commit-msg` préfixe automatiquement depuis le nom de branche ;
+  gitleaks bloque un secret avant le commit.
 - Job CI `jira-key` ([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) :
   échoue si ni la branche ni le titre de PR ne portent de clé. Check requis dans le
   ruleset `main`.

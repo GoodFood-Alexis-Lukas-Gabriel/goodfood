@@ -10,9 +10,21 @@ Hooks versionnés qui rattachent chaque commit à une story Jira
 
 ## Activation (une fois par clone)
 
+Les hooks sont lancés par [prek](https://github.com/j178/prek), d'après
+[`.pre-commit-config.yaml`](../.pre-commit-config.yaml) à la racine. prek lance aussi
+gitleaks, qui bloque un secret dans les changements indexés.
+
+1. Installer prek (voir la section *Installation* de sa page).
+2. Si `core.hooksPath` a été réglé avant : `git config --unset core.hooksPath`.
+3. Lancer :
+
 ```bash
-git config core.hooksPath .githooks
+prek install --allow-missing-config
 ```
+
+`--allow-missing-config` laisse commiter sur une branche créée avant ce fichier.
+Essayé avec Git 2.56 sous Linux et Git 2.39 sous macOS ; pas encore essayé sous Windows.
+Dans un worktree, avec Git avant 2.54, ajouter `--scope repo` (hooks posés pour tous les worktrees).
 
 Sous macOS/Linux, rendre les hooks exécutables si besoin : `chmod +x .githooks/*`.
 Git Bash sous Windows les exécute sans changement de droits.
