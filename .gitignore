@@ -434,6 +434,7 @@ CLAUDE.local.md
 
 # Fichiers de secrets locaux (*.env est plus haut). Les mêmes noms sont
 # interdits en lecture à Claude dans .claude/settings.json : changer les deux.
+# Un modèle sans secret s'appelle env.example (sans point au début), pas .env.example.
 .env
 .env.*
 *.pem
