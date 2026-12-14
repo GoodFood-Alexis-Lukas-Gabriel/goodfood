@@ -52,7 +52,7 @@ jobs:
 
       - name: SonarQube scan (waits for Quality Gate)
         if: steps.guard.outputs.run == 'true'
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}  # unset => SonarCloud (https://sonarcloud.io)
