@@ -36,9 +36,7 @@ jobs:
             >> "$GITHUB_STEP_SUMMARY" || echo "_none yet_" >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    # Fixed name: a skipped job has no matrix, so `${{ matrix.module.name }}` was
-    # shown as raw text while no module exists. GitHub appends the matrix values.
-    name: build
+    name: build (${{ matrix.module.name }})
     needs: detect
     if: needs.detect.outputs.count != '0'
     runs-on: ubuntu-latest
