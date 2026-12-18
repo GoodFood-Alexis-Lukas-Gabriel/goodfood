@@ -16,6 +16,8 @@ Solution retenue : **GitHub Actions**.
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
 | `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. |
 
+Sonar (un projet par module, branche principale `dev`, outil d'analyse par langage, extension dans l'IDE) : voir [sonar.md](sonar.md).
+
 ### Scénario de réussite et scénario d'échec
 
 - **Réussite** : ouvrir une PR → `ci-gate`, `secrets`, `dependencies` verts → merge autorisé.
