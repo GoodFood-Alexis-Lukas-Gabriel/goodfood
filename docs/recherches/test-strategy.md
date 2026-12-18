@@ -46,7 +46,7 @@ Cours (relatifs au dossier de cours) :
 - `BLOC_3/Cours/strategie-de-test/Slides.pdf` (47 pages, texte lu en entier ; numéros = pied de page).
 - `BLOC_3/Cours/strategie-de-test/ticketrush/` : `docs/*.html` (contexte, matin, trame, lab-1, lab-2, ci, fiche-memo), `docs/double-reservation.md`, `notes.md`, `README.md`, `.github/workflows/ci.yml`, `k6/*.js` (seuils), noms des tests d'intégration.
 
-Dépôt : `docs/qualite-exploitation.md` §1 à §3, `docs/cadrage-poc.md` §4, §7.14, §7.18, `docs/livret-scrum.md` §7, §7 bis, §8 ; `Consigne_Bloc3/` (consignes §2, chaînes de la grille). Citations de la diapo 37, de la trame §10 et des consignes §2 revérifiées dans les sources le 2026-12-16.
+Dépôt : `docs/qualite-exploitation.md` §1 à §3, `docs/cadrage-poc.md` §4, §7.14, §7.18, `docs/livret-scrum.md` §7, §7 bis, §8 ; `docs/consigne/` (consignes §2, chaînes de la grille). Citations de la diapo 37, de la trame §10 et des consignes §2 revérifiées dans les sources le 2026-12-16.
 
 ## Limites
 - Images des diapos non lues (schémas pyramide, trophée, honeycomb) ; code du TP lu en partie ; rien n'a été exécuté.
