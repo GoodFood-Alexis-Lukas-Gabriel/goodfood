@@ -26,6 +26,48 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   `event.type`. La signature (`Stripe-Signature`) se vérifie avec la fonction
   des bibliothèques officielles (`constructEvent()`) : elle ne se fait que si
   notre code l'appelle.
+- Webhooks sans adresse publique (vérifié le 18/12, pour APP-17) : `stripe
+  listen --forward-to <adresse locale>` ouvre une connexion directe avec Stripe
+  et renvoie les événements vers un service local, sans endpoint à déclarer
+  dans le tableau de bord. Il affiche un secret de signature (`whsec_…`) à
+  donner à l'application. `--events` limite les types d'événements reçus, mais
+  « You will receive events for all interactions on your Stripe account; there
+  is currently no way to limit events to only those that a specific user
+  created » : deux lancements sur le même compte de test reçoivent les
+  événements l'un de l'autre.
+- Ce que prouve la signature (vérifié le 18/12) : Stripe signe chaque webhook
+  avec le secret de l'endpoint (`whsec_…`, donné par `stripe listen` en local)
+  et met un horodatage dans `Stripe-Signature`, couvert par la signature. Les
+  bibliothèques refusent par défaut un webhook signé il y a plus de 5 minutes :
+  un webhook intercepté ne peut pas être rejoué plus tard. La doc ne décrit pas
+  d'autre moyen d'authentifier un webhook (jeton ou en-tête à nous) : non
+  vérifié qu'il n'en existe pas. Source : https://docs.stripe.com/webhooks
+  (« Preventing replay attacks ») et https://docs.stripe.com/events/set-up-events.
+- Un webhook peut-il porter un jeton Keycloak ? (vérifié le 18/12) : un
+  endpoint de webhook Stripe n'a que son adresse (`url`), ses événements
+  (`enabled_events`), `connect`, une description, des métadonnées, une version
+  d'API et son secret de signature (`secret`, « used to generate webhook
+  signatures ») : aucun champ pour un en-tête ni un jeton
+  (https://docs.stripe.com/api/webhook_endpoints/create). Côté Keycloak, un
+  compte de service obtient son jeton en appelant lui-même le token endpoint
+  (`grant_type=client_credentials`, avec son identifiant et son secret), et ce
+  jeton expire (`expires_in`, 60 s dans l'exemple de la doc) : doc Keycloak via
+  Context7 (`/websites/keycloak`, `server_admin`, « service account »). Stripe
+  ne fait pas cet appel, donc ne peut pas présenter de JWT Keycloak (`DÉDUIT`).
+- Pourquoi Stripe conseille les webhooks (vérifié le 18/12) : écouter
+  `payment_intent.succeeded` plutôt qu'attendre la réponse du navigateur, car
+  « the customer could close the browser window or quit the app before the
+  callback executes, and malicious clients could manipulate the response ».
+  Sans webhook, le serveur doit relire lui-même le statut du PaymentIntent.
+- Bacs à sable (« sandboxes », vérifié le 18/12) : un sandbox est un
+  environnement de test isolé, avec ses propres clés d'API et ses propres
+  objets. Un compte peut en avoir jusqu'à cinq, et Stripe conseille « separate
+  general sandboxes for local development and continuous integration (CI) so
+  automated tests don't affect your settings or data ». Ils remplacent l'ancien
+  mode Test (« legacy test mode »). La Stripe CLI y accède, et prend sa clé par
+  `--api-key` ou la variable `STRIPE_API_KEY` (utile en conteneur). Un sandbox
+  isole les données et les événements, pas le réseau : Stripe ne joint toujours
+  pas une machine sans adresse publique, d'où `stripe listen` (`DÉDUIT`).
 
 ## Sources
 
@@ -37,6 +79,15 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   - https://docs.stripe.com/refunds : section « Cancel a payment ».
   - https://docs.stripe.com/events/manage-webhook-endpoints : événements en
     double, vérification de la signature.
+- Documentation Stripe, via Context7 (`/websites/stripe`), le 18/12/2026 :
+  https://docs.stripe.com/payments/finalize-payments-on-the-server,
+  https://docs.stripe.com/payments/payment-intents/verifying-status,
+  https://docs.stripe.com/testing/overview, https://docs.stripe.com/keys et
+  https://docs.stripe.com/testing-use-cases.
+- Stripe CLI, wiki « Using Stripe API Keys » et « Using with Docker », le
+  18/12/2026.
+- Stripe CLI, via Context7 (`/stripe/stripe-cli`), le 18/12/2026 : wiki
+  « Listen command » (https://github.com/stripe/stripe-cli/wiki/Listen-command).
 
 ## Limites
 

@@ -38,6 +38,16 @@ Cas fil rouge : TicketRush, 35 tests unitaires verts et une CI verte, mais 229 r
 - Kubernetes : un Service sans `type` est en `ClusterIP`, joignable seulement depuis le cluster ; l'exposer demande `NodePort`, `LoadBalancer`, un Ingress ou une Gateway. Source : doc Kubernetes via Context7 (`/websites/kubernetes_io`, `concepts/services-networking/service`). Valeurs par défaut des charts RabbitMQ et Keycloak : non vérifiées.
 - Spring Security et ASP.NET Core : comportement par défaut non vérifié ici.
 
+### Les trois scans tout faits de ZAP (pour RES-4, 18/12)
+- Scan de base (`zap-baseline.py`) : il parcourt la cible une minute (spider), puis lit les réponses reçues (scan passif). Il envoie donc des requêtes normales et repère, par exemple, un en-tête de sécurité manquant, mais il « doesn't perform any actual 'attacks' ». Il est fait pour la CI.
+- Scan complet (`zap-full-scan.py`) : parcours puis scan actif, qui « does perform actual 'attacks' » et peut durer longtemps.
+- Scan d'API (`zap-api-scan.py`) : il importe un contrat OpenAPI, SOAP ou GraphQL, puis lance un scan actif réglé pour les API (pas de recherche de XSS) sur les URL du contrat. Ses règles comptent l'injection SQL (dont PostgreSQL, règle 40022) et les en-têtes manquants (règle passive 10021). L'option `-S` saute le scan actif.
+- Source : doc ZAP via Context7 (`/websites/zaproxy`, pages `docker/about`, `docker/baseline-scan`, `docker/full-scan`, `docker/api-scan`).
+- `DÉDUIT` : le parcours suit les liens des pages ; une API qui renvoie du JSON n'en a pas, donc le scan de base ne voit guère que les URL qu'on lui donne.
+- Le scan d'API dépend des contrats OpenAPI, que le cadrage demande déjà (GF-1102 : « chaque API exposée a son contrat OpenAPI sous `apis/openapi/` »). Le 18/12, `apis/openapi/` ne contient qu'un README.
+- Prix et usage : ZAP est « free, open-source » (guide de démarrage 2.17). Depuis le 24/09/2024 il s'appelle « ZAP by Checkmarx », mais il reste piloté par son équipe, open source et sous licence Apache v2 (blog ZAP de ce jour). Il tourne en local, dans une image Docker (`ghcr.io/zaproxy/zaproxy:stable`), sans compte ni quota du côté de ZAP. Des actions GitHub officielles emballent les trois scans. Source : Context7 (`/zaproxy/zaproxy-website`, `/websites/zaproxy`, page `docker/about`).
+- Jeton : la variable `ZAP_AUTH_HEADER_VALUE`, posée avant le démarrage, ajoute un en-tête (`Authorization` par défaut) à toutes les requêtes de ZAP, scan actif compris. Source : `/websites/zaproxy`, pages `getting-further/authentication/handling-auth-yourself` et `desktop/start/features/authentication`. Ce que le rapport garde des requêtes, donc du jeton : non vérifié.
+
 ### Ce que les consignes changent
 Consignes du bloc 3, §2 : « Il ne vous est pas demandé de présenter les outils et frameworks permettant de les mettre en œuvre. » La trame du cours (§7) demande de justifier les outils : pour le rendu, les consignes priment. La grille n'a pas de critère « risques acceptés » ; le plus proche : « Les différents types de tests sont correctement positionnés dans le pipeline CI/CD proposé. Leur présentation met en avant la validation des exigences de qualité logicielle de l'application. »
 
