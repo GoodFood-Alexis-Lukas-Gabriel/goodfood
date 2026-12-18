@@ -7,7 +7,7 @@ Répondre en français et garder les identifiants techniques tels quels.
 - Projet d'école CESI (formation en 2 ans, en 4 blocs). Le bloc 3, en cours, consiste à réaliser le POC de la plateforme GoodFood. Rendu et soutenance le 8 janvier 2027 : aller à l'essentiel.
 - Équipe : Alexis, Lukas et Gabriel. Gabriel est le « développeur Spring Boot » de `docs/plan-realisation.md` (§1, avec l'infra et la CI) et s'occupe aussi de l'outillage IA. Le §2 reste à répartir entre Alexis et Lukas.
 - Cas d'étude : une franchise de 150 restaurants (France, Belgique, Luxembourg) qui fait 80 % de son chiffre en ligne. Son appli de commande est ancienne et n'a pas de mobile ; elle est à refaire et doit tenir les pics de charge.
-- Ce qui est noté : les consignes et la grille d'évaluation du bloc 3, dans `Consigne_Bloc3/`. La grille (`.xlsx`) fait foi sur les attendus et leur poids. Le cours (TP, exemples) donne des pistes, pas des exigences : une proposition qui s'appuie dessus le présente comme une piste du cours. Pour la lire sans tableur, dézipper le fichier et lire `xl/sharedStrings.xml` et `xl/worksheets/`.
+- Ce qui est noté : les consignes et la grille d'évaluation du bloc 3, dans `docs/consigne/`. La grille (`.xlsx`) fait foi sur les attendus et leur poids. Le cours (TP, exemples) donne des pistes, pas des exigences : une proposition qui s'appuie dessus le présente comme une piste du cours. Pour la lire sans tableur, dézipper le fichier et lire `xl/sharedStrings.xml` et `xl/worksheets/`.
 - `docs/` fait foi sur les choix du POC, sauf `docs/recherches/`, qui ne garde que des pistes. Le travail du bloc 1 (dossier `GoodFood_BLOCK1/`, hors Git) n'est qu'un historique : ses choix ont été remplacés.
 
 ## Fichiers d'instructions
@@ -26,7 +26,7 @@ Répondre en français et garder les identifiants techniques tels quels.
 | CI/CD | `docs/ci-cd.md`, `.github/workflows/` |
 | Nommer une branche, écrire un message de commit ou un titre de PR | `docs/git-conventions.md` |
 | Jira, DoR, DoD, preuves, soutenance | `docs/pilotage-soutenance.md` |
-| Attendus notés | `Consigne_Bloc3/` |
+| Attendus notés | `docs/consigne/` |
 | Accès à Git, GitHub, Jira et aux outils IA | `docs/connexion-git-jira.md`, `docs/installation-ia.md` |
 
 ## Façon de travailler

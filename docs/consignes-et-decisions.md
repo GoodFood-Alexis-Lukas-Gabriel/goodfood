@@ -5,16 +5,15 @@ elle ne constitue ni une dispense de consigne ni une nouvelle décision techniqu
 
 ## Sources consultées
 
-- `Consigne_Bloc3/Consignes Projet Développement des applications logicielles.pdf` :
+- `docs/consigne/Consignes Projet Développement des applications logicielles.pdf` :
   4 pages, consignes écrites.
-- `Consigne_Bloc3/grille dévaluation Projet collaboratif superviser dev apps logicielles.xlsx` :
+- `docs/consigne/grille dévaluation Projet collaboratif superviser dev apps logicielles.xlsx` :
   feuille `Grille à points`.
 - Les six documents de cadrage, architecture, réalisation, qualité, CI/CD et
   pilotage présents dans `docs/`, ainsi que les README des modules.
 
-Les originaux sont versionnés dans `Consigne_Bloc3/`, à la racine du dépôt,
-depuis le 13/12/2026. Avant, ils étaient dans un dossier `Consignes/`, hors du
-dépôt.
+Les originaux sont versionnés dans `docs/consigne/` depuis le 13/12/2026.
+Avant, ils étaient dans un dossier `Consignes/`, hors du dépôt.
 
 L'utilisateur a depuis ajouté le travail du bloc 1 : d'abord `Ancienne_Archi/`,
 dans le dossier parent, aujourd'hui `GoodFood_BLOCK1/`, à la racine du clone et
@@ -63,7 +62,7 @@ proviennent de `cadrage-poc.md` et `architecture-technique.md`.
 Les points communs, comme React ou MongoDB pour Delivery, peuvent éclairer les
 justifications. Une archive ne comble pas automatiquement une décision actuelle
 manquante. Ses anciennes consignes d'évaluation concernent un autre travail et
-ne remplacent pas celles de `Consigne_Bloc3/`.
+ne remplacent pas celles de `docs/consigne/`.
 
 ## Exigences d'évaluation à préserver
 

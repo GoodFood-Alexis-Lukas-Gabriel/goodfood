@@ -47,7 +47,7 @@ Cours (relatifs au dossier des cours) :
 - `B2_Cours/Management/Plan de Management de projet.pptx` : diapos 9, 67, 73-76, 81-83, 106, 173 (rôle du chef de projet, parties prenantes, communication, ateliers).
 - `B1_Cours/Agilité/Initiation Agilité - MAALSI.pptx` : rétrospective (diapo 92), vélocité, burnup, diapos 106 à 108.
 
-Dépôt : `docs/pilotage-soutenance.md` (§2, §5), `docs/livret-scrum.md` (§1, §6, §7, §9, §10). Attendus : consignes du bloc 3 (§1, §4) et grille d'évaluation (`Consigne_Bloc3/`).
+Dépôt : `docs/pilotage-soutenance.md` (§2, §5), `docs/livret-scrum.md` (§1, §6, §7, §9, §10). Attendus : consignes du bloc 3 (§1, §4) et grille d'évaluation (`docs/consigne/`).
 
 ## Limites
 

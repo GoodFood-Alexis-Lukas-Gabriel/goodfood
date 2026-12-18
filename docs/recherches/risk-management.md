@@ -44,7 +44,7 @@ Cours (chemins relatifs au dossier de cours) :
 - `B2_Cours/Management/SUIVI, Clôture et capitalisation des projets.pptx` : diapos 13 à 17 (identification 14, qualification 15, matrice 16, atelier 17), diapos 18 à 21 (AMDEC, prévention, 5 pourquoi, Ishikawa).
 - `B2_Cours/Management/Travail/AMDEC_CESIBouffe_V3.pptx` et `PMP_CESIBouffe_V3.pptx` : exemple d'étudiants (G × F × D, seuils, plan d'action).
 
-Dépôt (lu) : `docs/pilotage-soutenance.md` §4, `docs/livret-scrum.md` §7, `Consigne_Bloc3/` (consignes §3 ; grille `.xlsx`, chaînes de texte).
+Dépôt (lu) : `docs/pilotage-soutenance.md` §4, `docs/livret-scrum.md` §7, `docs/consigne/` (consignes §3 ; grille `.xlsx`, chaînes de texte).
 
 ## Limites
 
