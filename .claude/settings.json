@@ -5,7 +5,8 @@
         "source": "github",
         "repo": "GoodFood-Alexis-Lukas-Gabriel/goodfood",
         "ref": "dev",
-        "sparsePaths": [".claude-plugin", "claude-plugins"]
+        "path": ".claude/marketplace/.claude-plugin/marketplace.json",
+        "sparsePaths": [".claude/marketplace"]
       }
     }
   },

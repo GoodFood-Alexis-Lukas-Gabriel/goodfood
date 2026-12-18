@@ -6,22 +6,22 @@
   "plugins": [
     {
       "name": "session",
-      "source": "./claude-plugins/session",
+      "source": "./plugins/session",
       "description": "Écrire une note de reprise avant un /clear (note). Copie du catalogue redlab-toolbox, sans ses hooks."
     },
     {
       "name": "learning",
-      "source": "./claude-plugins/learning",
+      "source": "./plugins/learning",
       "description": "Garder les leçons apprises en travaillant, avec accord (capture). Copie du catalogue redlab-toolbox, sans ses hooks."
     },
     {
       "name": "code",
-      "source": "./claude-plugins/code",
+      "source": "./plugins/code",
       "description": "Réfléchir au code avant et après l'avoir écrit : comprendre la demande, peser les options, voir les effets de bord, choisir les données, les patterns et les tests, relire le code écrit, mener un ticket. Copie du catalogue redlab-toolbox."
     },
     {
       "name": "thinking",
-      "source": "./claude-plugins/thinking",
+      "source": "./plugins/thinking",
       "description": "Mettre à plat un sujet flou (think-through), discuter une proposition (challenge), chercher des approches ailleurs (scout). Copie partielle du catalogue redlab-toolbox."
     }
   ]

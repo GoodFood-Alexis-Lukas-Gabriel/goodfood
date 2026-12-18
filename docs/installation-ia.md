@@ -60,15 +60,15 @@ seulement les données de démo et les providers Sandbox ou Mock.
 ## 4. Plugins du projet
 
 Le dépôt porte son propre catalogue de plugins, `goodfood` :
-[.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json), et les
-plugins dans `claude-plugins/`. Ce sont des copies de plugins du catalogue
+[.claude/marketplace/.claude-plugin/marketplace.json](../.claude/marketplace/.claude-plugin/marketplace.json),
+et les plugins dans `.claude/marketplace/plugins/`. Ce sont des copies de plugins du catalogue
 privé redlab-toolbox, pour que toute l'équipe les ait sans y avoir accès.
 [.claude/settings.json](../.claude/settings.json) déclare ce catalogue et
 active ses plugins.
 
 Après la confiance du dossier, Claude Code propose d'installer les plugins ;
 vérifier ensuite avec `/plugin`. Il les lit dans le dépôt GitHub, branche
-`dev`, et non dans la copie de travail : une modification de `claude-plugins/`
+`dev`, et non dans la copie de travail : une modification de `.claude/marketplace/`
 n'est vue qu'après sa fusion dans `dev` et un `/plugin marketplace update
 goodfood`.
 [Documentation](https://code.claude.com/docs/en/plugins/install#add-a-private-marketplace).

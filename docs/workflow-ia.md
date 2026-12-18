@@ -14,7 +14,7 @@ Ouvrir `goodfood/`, la racine du dépôt, comme projet.
 | `CLAUDE.md` | Contexte du projet et document à lire pour chaque besoin. |
 | `.claude/rules/` | Règles chargées au démarrage, dont celles du POC à ne jamais casser. |
 | `.claude/settings.json` | Interdit à Claude de lire les fichiers de secrets (`.env`, `.pem`, `.key`). Certaines commandes, comme `grep -r`, peuvent encore les lire. Déclare le catalogue de plugins du projet et active ses plugins. Interdit trois skills de `thinking` à qui a aussi le catalogue redlab-toolbox. |
-| `.claude-plugin/marketplace.json`, `claude-plugins/` | Catalogue de plugins du projet (`goodfood`) : skills et agents copiés du catalogue redlab-toolbox. Voir [l'installation](installation-ia.md#4-plugins-du-projet). |
+| `.claude/marketplace/` | Catalogue de plugins du projet (`goodfood`) : skills et agents copiés du catalogue redlab-toolbox. Voir [l'installation](installation-ia.md#4-plugins-du-projet). |
 | `.mcp.json` | Serveurs MCP partagés : Context7, Atlassian (Jira) et Playwright. Voir [l'installation](installation-ia.md). |
 | `CLAUDE.md` d'un module | Créé quand le module a du code : commandes de build et de test, conventions propres. Il se charge quand Claude lit un fichier du module. |
 
