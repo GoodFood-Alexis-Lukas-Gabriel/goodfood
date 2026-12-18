@@ -47,8 +47,8 @@ doc et contrats à jour · déployable dans Minikube · critères d'acceptation 
 ### 2.4 Conventions Git
 
 Clé Jira dans branche et commits · branches courtes · `main` protégée · ≥ 1 review ·
-CI verte obligatoire · squash merge. Exemples : `feature/GF-23-order-create`,
-`fix/GF-41-delivery-position`, commit `GF-23: create minimal order endpoint`.
+CI verte obligatoire · squash merge. Formes et exemples :
+[git-conventions.md](git-conventions.md).
 
 ### 2.5 Format du Daily
 

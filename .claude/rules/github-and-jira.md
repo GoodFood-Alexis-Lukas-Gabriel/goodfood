@@ -17,4 +17,4 @@ Une tâche remise à plus tard, ou une idée lancée en cours de route : créer 
 
 ## Git
 
-Les conventions de branche, de commit et de PR font foi dans `docs/pilotage-soutenance.md` (§3, avec des exemples) et `docs/ci-cd.md` (protection de `main`, squash merge). Les lire avant de créer une branche, un commit ou une PR ; ne pas les recopier ici.
+Les conventions de branche, de commit et de PR font foi dans `docs/git-conventions.md` (types, formes, exemples) et `docs/ci-cd.md` (protection de `main`, squash merge). Les lire avant de créer une branche, un commit ou une PR ; ne pas les recopier ici.

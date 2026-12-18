@@ -24,6 +24,7 @@ Répondre en français et garder les identifiants techniques tels quels.
 | Qui fait quoi, détail d'un module | `docs/plan-realisation.md` : §1 gateway, Keycloak, Notification, infra et CI ; §2.2 Catalog ; §2.3 Order ; §2.4 Saga ; §2.5 Payment ; §2.6 Delivery ; §2.7 web ; §2.8 mobile |
 | Données, tests, sécurité, exploitation | `docs/qualite-exploitation.md` |
 | CI/CD | `docs/ci-cd.md`, `.github/workflows/` |
+| Nommer une branche, écrire un message de commit ou un titre de PR | `docs/git-conventions.md` |
 | Jira, DoR, DoD, preuves, soutenance | `docs/pilotage-soutenance.md` |
 | Attendus notés | `Consigne_Bloc3/` |
 | Accès à Git, GitHub, Jira et aux outils IA | `docs/connexion-git-jira.md`, `docs/installation-ia.md` |

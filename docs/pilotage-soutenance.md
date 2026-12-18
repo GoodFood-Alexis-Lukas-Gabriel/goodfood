@@ -168,13 +168,8 @@ Sous-tâches :
 7. utiliser le squash merge ;
 8. conserver un historique permettant de démontrer la participation de chacun.
 
-Exemples de noms (numéros fictifs à remplacer par des tickets existants) :
-
-```text
-feature/GF-23-order-create
-fix/GF-41-delivery-position
-GF-23: create minimal order endpoint
-```
+Noms de branches, messages de commit et titres de PR, avec des exemples :
+[git-conventions.md](git-conventions.md).
 
 ## 4. Risques et arbitrages
 
