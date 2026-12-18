@@ -56,3 +56,43 @@ Ensuite, donner l'URL réelle de l'appli React démarrée et le parcours à
 vérifier. Le navigateur ne valide pas l'appli mobile native et ne remplace pas
 les tests automatisés du dépôt. Un parcours avec commande ou paiement utilise
 seulement les données de démo et les providers Sandbox ou Mock.
+
+## 4. Plugins du projet
+
+Le dépôt porte son propre catalogue de plugins, `goodfood` :
+[.claude-plugin/marketplace.json](../.claude-plugin/marketplace.json), et les
+plugins dans `claude-plugins/`. Ce sont des copies de plugins du catalogue
+privé redlab-toolbox, pour que toute l'équipe les ait sans y avoir accès.
+[.claude/settings.json](../.claude/settings.json) déclare ce catalogue et
+active ses plugins.
+
+Après la confiance du dossier, Claude Code propose d'installer les plugins ;
+vérifier ensuite avec `/plugin`. Il les lit dans le dépôt GitHub, branche
+`dev`, et non dans la copie de travail : une modification de `claude-plugins/`
+n'est vue qu'après sa fusion dans `dev` et un `/plugin marketplace update
+goodfood`.
+[Documentation](https://code.claude.com/docs/en/plugins/install#add-a-private-marketplace).
+
+Le dépôt est privé : Claude Code clone avec les accès Git du poste, sans rien
+demander. Pour vérifier le sien :
+
+```bash
+git -c core.askPass= ls-remote https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood.git HEAD
+```
+
+Si la commande demande un mot de passe ou échoue : `gh auth login`, puis
+`gh auth setup-git`. Une clé SSH sans phrase secrète marche aussi.
+
+Limites :
+- les copies ne suivent pas redlab-toolbox : une mise à jour se recopie à la
+  main (dette DL-03 de [livret-scrum.md](livret-scrum.md)) ;
+- les hooks de `session` et `learning` ne sont pas copiés : pas de rappel des
+  notes de reprise ni des leçons notées au démarrage ;
+- quelques renvois visent des skills non copiés (`thinking:diagnose`,
+  `visual:*`, `ui:design`, `skills:stuck`, `project:intent`) : Claude ne les
+  trouve pas.
+
+Qui a aussi redlab-toolbox installé a deux plugins de même nom : pour un skill
+de même nom, un seul s'affiche. Les copies étant identiques, c'est sans effet.
+Les règles `deny` `Skill(thinking:...)` lui interdisent les skills de
+`thinking` non retenus pour le projet.

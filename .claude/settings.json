@@ -1,11 +1,30 @@
 {
+  "extraKnownMarketplaces": {
+    "goodfood": {
+      "source": {
+        "source": "github",
+        "repo": "GoodFood-Alexis-Lukas-Gabriel/goodfood",
+        "ref": "dev",
+        "sparsePaths": [".claude-plugin", "claude-plugins"]
+      }
+    }
+  },
+  "enabledPlugins": {
+    "session@goodfood": true,
+    "learning@goodfood": true,
+    "code@goodfood": true,
+    "thinking@goodfood": true
+  },
   "permissions": {
     "deny": [
       "Read(/**/.env)",
       "Read(/**/.env.*)",
       "Read(/**/*.env)",
       "Read(/**/*.pem)",
-      "Read(/**/*.key)"
+      "Read(/**/*.key)",
+      "Skill(thinking:biases)",
+      "Skill(thinking:council)",
+      "Skill(thinking:diagnose)"
     ]
   }
 }

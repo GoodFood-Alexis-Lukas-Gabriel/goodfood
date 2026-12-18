@@ -1,0 +1,8 @@
+{
+  "name": "thinking",
+  "description": "Prendre du recul et mieux décider : mettre à plat un sujet encore flou (think-through), discuter une proposition au lieu de l'accepter (challenge), la faire juger par plusieurs écoles de pensée (council), repérer les biais (biases), chercher la vraie cause d'un problème qui résiste (diagnose, depuis le 09/11), chercher ailleurs que dans nos échanges des approches que ni l'un ni l'autre n'a citées (scout, depuis le 14/11). Challenge, council et biases existent depuis le 08/11.",
+  "version": "0.13.5",
+  "author": {
+    "name": "RedLab"
+  }
+}
