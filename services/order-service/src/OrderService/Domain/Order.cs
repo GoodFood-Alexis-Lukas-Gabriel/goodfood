@@ -1,8 +1,8 @@
 namespace OrderService.Domain;
 
 /// <summary>
-/// Commande d'un client dans un restaurant. Elle ne se crÃ©e que par <see cref="Place"/>,
-/// qui vÃ©rifie les rÃ¨gles et calcule le total : une commande enregistrÃ©e n'est jamais vide
+/// Commande d'un client dans un restaurant. Elle ne se crée que par <see cref="Place"/>,
+/// qui vérifie les règles et calcule le total : une commande enregistrée n'est jamais vide
 /// et son total est toujours la somme de ses lignes.
 /// </summary>
 public class Order
@@ -19,12 +19,12 @@ public class Order
     /// <summary>Identifiant Keycloak du client (claim <c>sub</c> du JWT, GF-38).</summary>
     public string CustomerId { get; private set; } = "";
 
-    /// <summary>Restaurant de Catalog Service. Pas de clÃ© Ã©trangÃ¨re : c'est une autre base.</summary>
+    /// <summary>Restaurant de Catalog Service. Pas de clé étrangère : c'est une autre base.</summary>
     public Guid RestaurantId { get; private set; }
 
     public OrderStatus Status { get; private set; }
 
-    /// <summary>Montant TTC en euros, calculÃ© Ã  la crÃ©ation Ã  partir des lignes.</summary>
+    /// <summary>Montant TTC en euros, calculé à la création à partir des lignes.</summary>
     public decimal TotalAmount { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -32,11 +32,11 @@ public class Order
     public IReadOnlyList<OrderItem> Items => _items;
 
     /// <summary>
-    /// CrÃ©e une commande en attente de paiement. Le total est calculÃ© ici, jamais repris
+    /// Crée une commande en attente de paiement. Le total est calculé ici, jamais repris
     /// du client. Si le client envoie le total qu'il a vu (<paramref name="expectedTotal"/>),
-    /// un Ã©cart refuse la commande : le client ne paie pas un montant qu'il n'a pas vu.
+    /// un écart refuse la commande : le client ne paie pas un montant qu'il n'a pas vu.
     /// </summary>
-    /// <exception cref="OrderRuleException">Une rÃ¨gle n'est pas respectÃ©e ; rien n'est crÃ©Ã©.</exception>
+    /// <exception cref="OrderRuleException">Une règle n'est pas respectée ; rien n'est créé.</exception>
     public static Order Place(
         string customerId,
         Guid restaurantId,
@@ -71,7 +71,7 @@ public class Order
 
         if (lines.Select(l => l.MenuItemId).Distinct().Count() != lines.Count)
         {
-            throw new OrderRuleException(OrderRuleViolation.DuplicateMenuItem, "Un mÃªme article apparaÃ®t sur deux lignes : regrouper les quantitÃ©s.");
+            throw new OrderRuleException(OrderRuleViolation.DuplicateMenuItem, "Un même article apparaît sur deux lignes : regrouper les quantités.");
         }
 
         var order = new Order
@@ -90,16 +90,16 @@ public class Order
         {
             throw new OrderRuleException(
                 OrderRuleViolation.TotalMismatch,
-                $"Le total affichÃ© ({expected}) ne correspond pas au total calculÃ© ({order.TotalAmount}).");
+                $"Le total affiché ({expected}) ne correspond pas au total calculé ({order.TotalAmount}).");
         }
 
         return order;
     }
 
-    /// <summary>Somme des lignes : prix unitaire Ã— quantitÃ©.</summary>
+    /// <summary>Somme des lignes : prix unitaire × quantité.</summary>
     public decimal ComputeTotal() => _items.Sum(item => item.LineTotal);
 
-    /// <summary>Vrai si le total enregistrÃ© est bien la somme des lignes (vÃ©rification aprÃ¨s relecture).</summary>
+    /// <summary>Vrai si le total enregistré est bien la somme des lignes (vérification après relecture).</summary>
     public bool HasConsistentTotal() => _items.Count > 0 && TotalAmount == ComputeTotal();
 
     private static void CheckLine(OrderLine line)
@@ -111,15 +111,15 @@ public class Order
 
         if (string.IsNullOrWhiteSpace(line.ProductName) || line.ProductName.Trim().Length > OrderLimits.MaxProductNameLength)
         {
-            throw new OrderRuleException(OrderRuleViolation.MissingProductName, $"LibellÃ© absent ou de plus de {OrderLimits.MaxProductNameLength} caractÃ¨res.");
+            throw new OrderRuleException(OrderRuleViolation.MissingProductName, $"Libellé absent ou de plus de {OrderLimits.MaxProductNameLength} caractères.");
         }
 
         if (line.Quantity is < 1 or > OrderLimits.MaxQuantity)
         {
-            throw new OrderRuleException(OrderRuleViolation.InvalidQuantity, $"La quantitÃ© va de 1 Ã  {OrderLimits.MaxQuantity}.");
+            throw new OrderRuleException(OrderRuleViolation.InvalidQuantity, $"La quantité va de 1 à {OrderLimits.MaxQuantity}.");
         }
 
-        // Un prix en centimes : 11.9 et 11.90 sont acceptÃ©s, 11.905 non (la base l'arrondirait sans le dire).
+        // Un prix en centimes : 11.9 et 11.90 sont acceptés, 11.905 non (la base l'arrondirait sans le dire).
         if (line.UnitPrice <= 0 || line.UnitPrice > OrderLimits.MaxUnitPrice
             || line.UnitPrice != Math.Round(line.UnitPrice, OrderLimits.PriceScale))
         {
