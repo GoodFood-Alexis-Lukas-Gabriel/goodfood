@@ -6,11 +6,28 @@ namespace OrderService.Domain;
 /// </summary>
 public record OrderLine(Guid MenuItemId, string ProductName, decimal UnitPrice, int Quantity);
 
+/// <summary>
+/// Clé d'idempotence d'une création de commande : le même client qui renvoie la même clé
+/// retrouve la même commande. L'empreinte résume la demande, pour repérer une clé réutilisée
+/// avec un autre panier.
+/// </summary>
+public record OrderIdempotency(string Key, string RequestFingerprint)
+{
+    /// <summary>Assez pour un UUID ou un identifiant généré par le client.</summary>
+    public const int MaxKeyLength = 100;
+
+    /// <summary>SHA-256 en hexadécimal.</summary>
+    public const int FingerprintLength = 64;
+}
+
 /// <summary>Raison pour laquelle une commande est refusée.</summary>
 public enum OrderRuleViolation
 {
     MissingCustomer,
     MissingRestaurant,
+    UnknownRestaurant,
+    UnknownMenuItem,
+    UnavailableMenuItem,
     EmptyOrder,
     TooManyLines,
     MissingMenuItem,
@@ -19,6 +36,7 @@ public enum OrderRuleViolation
     InvalidQuantity,
     InvalidUnitPrice,
     TotalMismatch,
+    InvalidIdempotencyKey,
 }
 
 /// <summary>Une règle de la commande n'est pas respectée : rien n'est créé.</summary>

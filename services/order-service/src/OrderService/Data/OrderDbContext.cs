@@ -5,6 +5,9 @@ namespace OrderService.Data;
 
 public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContext(options)
 {
+    /// <summary>Index unique (client, clé d'idempotence) : sa violation signale une création déjà faite.</summary>
+    public const string IdempotencyIndexName = "ux_orders_customer_id_idempotency_key";
+
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
@@ -26,6 +29,14 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
 
             // Les commandes d'un client, des plus récentes aux plus anciennes (GET /customers/{id}/orders, GF-38).
             order.HasIndex(o => new { o.CustomerId, o.CreatedAt });
+
+            // Une clé d'idempotence ne crée qu'une commande par client, même sous deux requêtes simultanées.
+            order.Property(o => o.IdempotencyKey).HasMaxLength(OrderIdempotency.MaxKeyLength);
+            order.Property(o => o.RequestFingerprint).HasMaxLength(OrderIdempotency.FingerprintLength).IsFixedLength();
+            order.HasIndex(o => new { o.CustomerId, o.IdempotencyKey })
+                .IsUnique()
+                .HasDatabaseName(IdempotencyIndexName)
+                .HasFilter("idempotency_key IS NOT NULL");
 
             order.HasMany(o => o.Items)
                 .WithOne()

@@ -31,6 +31,12 @@ public class Order
 
     public IReadOnlyList<OrderItem> Items => _items;
 
+    /// <summary>Clé d'idempotence envoyée par le client à la création, s'il en a envoyé une.</summary>
+    public string? IdempotencyKey { get; private set; }
+
+    /// <summary>Empreinte de la demande associée à <see cref="IdempotencyKey"/>.</summary>
+    public string? RequestFingerprint { get; private set; }
+
     /// <summary>
     /// Crée une commande en attente de paiement. Le total est calculé ici, jamais repris
     /// du client. Si le client envoie le total qu'il a vu (<paramref name="expectedTotal"/>),
@@ -42,7 +48,8 @@ public class Order
         Guid restaurantId,
         IReadOnlyCollection<OrderLine> lines,
         DateTimeOffset now,
-        decimal? expectedTotal = null)
+        decimal? expectedTotal = null,
+        OrderIdempotency? idempotency = null)
     {
         if (string.IsNullOrWhiteSpace(customerId) || customerId.Length > OrderLimits.MaxCustomerIdLength)
         {
@@ -69,6 +76,15 @@ public class Order
             CheckLine(line);
         }
 
+        if (idempotency is not null
+            && (string.IsNullOrWhiteSpace(idempotency.Key) || idempotency.Key.Length > OrderIdempotency.MaxKeyLength
+                || idempotency.RequestFingerprint.Length != OrderIdempotency.FingerprintLength))
+        {
+            throw new OrderRuleException(
+                OrderRuleViolation.InvalidIdempotencyKey,
+                $"La clé d'idempotence fait de 1 à {OrderIdempotency.MaxKeyLength} caractères.");
+        }
+
         if (lines.Select(l => l.MenuItemId).Distinct().Count() != lines.Count)
         {
             throw new OrderRuleException(OrderRuleViolation.DuplicateMenuItem, "Un même article apparaît sur deux lignes : regrouper les quantités.");
@@ -82,6 +98,8 @@ public class Order
             Status = OrderStatus.PendingPayment,
             // PostgreSQL (timestamptz) n'accepte que des dates UTC.
             CreatedAt = now.ToUniversalTime(),
+            IdempotencyKey = idempotency?.Key,
+            RequestFingerprint = idempotency?.RequestFingerprint,
         };
         order._items.AddRange(lines.Select(line => new OrderItem(order.Id, line)));
         order.TotalAmount = order.ComputeTotal();
