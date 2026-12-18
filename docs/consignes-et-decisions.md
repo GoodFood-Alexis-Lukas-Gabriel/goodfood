@@ -60,7 +60,7 @@ proviennent de `cadrage-poc.md` et `architecture-technique.md`.
 
 | Archive Option 3 | Référence pour le POC actuel |
 |---|---|
-| Delivery en Node.js/TypeScript | Stack à répartir entre Python (Django) et ASP.NET Core (Python remplace Jakarta EE depuis le 13/12/2026, décision D-09 du livret Scrum) ; ne pas la déduire de l'archive. |
+| Delivery en Node.js/TypeScript | Stack fixée par la décision D-01 du livret Scrum (18/12/2026) ; Python remplace Jakarta EE depuis le 13/12/2026 (décision D-09). Ne pas la déduire de l'archive. |
 | Adapter BNB/PSP | Stripe Sandbox/Test et Mock local. |
 | Application mobile client ajoutée à la cible | Web client React et mobile livreur dans le périmètre minimal. |
 | Trajectoire modulith puis extraction de microservices | POC actuel en microservices selon le cadrage. |
@@ -101,7 +101,7 @@ Cette observation datée doit être revérifiée lors des prochaines tâches.
 |---|---|
 | Niveau de chaque membre | Non précisé ; demander selon le besoin pédagogique de la séance. Les outils et profils d'intervention sont déjà confirmés ci-dessus. |
 | Éventuelles nouvelles consignes de l'intervenant | Aucune règle d'usage IA supplémentaire explicitement confirmée ; demander sa source si une tâche en dépend. L'archive ne vaut pas validation du POC actuel. |
-| Attribution et stack de Catalog, Order, Saga, Payment, Delivery | À répartir selon le cadrage ; demander avant de créer un squelette dépendant de la stack. |
+| Attribution et stack de la Saga | À répartir une fois les autres services développés ; Catalog, Order, Payment et Delivery sont attribués par la décision D-01 du livret Scrum (18/12/2026). Demander avant de créer un squelette dépendant de la stack de la Saga. |
 | Deuxième solution CI/CD et paire de solutions techniques à comparer | À préciser avant de préparer les démonstrations comparatives. GitHub Actions seul est documenté comme solution retenue. |
 | Calendrier réel | Le PDF prévoit 5 jours de travail et 1 jour d'oral ; le pilotage propose les sprints 0 à 4 sans dates. Demander le calendrier avant d'établir un planning. |
 | Répartition web/mobile, RabbitMQ/contrats, monitoring et charge | À préciser avant d'attribuer les tâches. |

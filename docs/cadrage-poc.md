@@ -44,20 +44,17 @@ La démonstration doit impérativement contenir :
 
 | Service | Fonctions minimales | Données principales | Stack | Attribution |
 |---|---|---|---|---|
-| Catalog Service | Lister restaurants, menus, produits, prix et disponibilités préchargés | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
-| Order Service | Gérer un panier minimal, créer une commande et exposer son statut | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
-| Saga Orchestrator | Coordonner paiement et livraison, conserver l'état de la Saga et déclencher les compensations | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
-| Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir |
-| Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Python (Django) ou ASP.NET Core | À répartir |
+| Catalog Service | Lister restaurants, menus, produits, prix et disponibilités préchargés | PostgreSQL | ASP.NET Core | Alexis |
+| Order Service | Gérer un panier minimal, créer une commande et exposer son statut | PostgreSQL | ASP.NET Core | Alexis |
+| Saga Orchestrator | Coordonner paiement et livraison, conserver l'état de la Saga et déclencher les compensations | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir, une fois les autres services développés |
+| Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Python (Django) | Lukas |
+| Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Python (Django) | Lukas |
 
 Les cinq services ci-dessus forment le cœur fonctionnel minimum.
 
-Les deux développeurs restants devront répartir ces services en utilisant les deux stacks encore disponibles :
-
-- Python (Django) ;
-- ASP.NET Core/C#.
-
-Aucune attribution individuelle n'est décidée dans ce document.
+La répartition entre les deux développeurs restants et leurs stacks, Python
+(Django) et ASP.NET Core/C#, est la décision D-01 du
+[livret Scrum](livret-scrum.md) (18/12/2026).
 
 ### 3.2 Service bonus
 
@@ -97,7 +94,7 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 
 ## 5. Points restant à décider en équipe
 
-1. Répartition des cinq services obligatoires entre les deux développeurs.
+1. Répartition des cinq services obligatoires : décidée le 18/12/2026, sauf la Saga, attribuée une fois les autres services développés (livret Scrum, D-01).
 2. Choix du runtime Jakarta EE : sans objet depuis le passage à Python (Django) (livret Scrum, D-09).
 3. Répartition des applications React Web et React Native.
 4. Technologie temps réel de Delivery Service.
@@ -130,7 +127,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 - **Types** : `Story` (valeur démontrable), `Task` (travail technique sans démo directe), `Spike` (décision à instruire, boîte de temps).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
 - **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `D2/D3` = à répartir entre les deux autres · `Équipe` = responsabilité partagée.
-- **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`. `django|dotnet` = stack backend encore à décider (point §5.1).
+- **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`. `django|dotnet` = stack backend encore à décider (la Saga, point §5.1).
 - **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service n'est `Done` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
 ### 7.2 Synthèse
@@ -139,11 +136,11 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 |---|---|---|---|---|
 | EP-00 | Pilotage et Scrum | Équipe | 6,5 | 0 → 4 |
 | EP-01 | Gateway et Auth | SB | 10 | 0 → 2 |
-| EP-02 | Catalog | D2/D3 | 7 | 1 |
-| EP-03 | Order | D2/D3 | 9,5 | 1 |
+| EP-02 | Catalog | Alexis | 7 | 1 |
+| EP-03 | Order | Alexis | 9,5 | 1 |
 | EP-04 | Saga | D2/D3 | 9,5 | 2 |
-| EP-05 | Payment | D2/D3 | 10 | 1 → 3 |
-| EP-06 | Delivery | D2/D3 | 13,5 | 0 → 3 |
+| EP-05 | Payment | Lukas | 10 | 1 → 3 |
+| EP-06 | Delivery | Lukas | 13,5 | 0 → 3 |
 | EP-07 | Web Client | D2/D3 | 7,5 | 1 → 3 |
 | EP-08 | Mobile Livreur | D2/D3 | 8,5 | 0 → 3 |
 | EP-09 | Notification bonus | SB | 4,5 | 3 |
@@ -203,12 +200,12 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.5 EP-02 — Catalog
 
 - **Objectif** : catalogue minimal préchargé permettant de composer une commande complète.
-- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : GF-72 (schéma/compte PostgreSQL), GF-28 (routage), GF-71 (OpenAPI).
+- **Resp.** : Alexis · **Stack** : `dotnet` · **Dépend de** : GF-72 (schéma/compte PostgreSQL), GF-28 (routage), GF-71 (OpenAPI).
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-34 | Story | Modèle minimal du catalogue (`Restaurant`, `Product`, `MenuItem`) | 2 | GF-72 | 1 | django\|dotnet |
-| GF-35 | Story | API Catalogue (REST + OpenAPI) | 3 | GF-34, GF-28 | 1 | django\|dotnet |
+| GF-34 | Story | Modèle minimal du catalogue (`Restaurant`, `Product`, `MenuItem`) | 2 | GF-72 | 1 | dotnet |
+| GF-35 | Story | API Catalogue (REST + OpenAPI) | 3 | GF-34, GF-28 | 1 | dotnet |
 | GF-36 | Task | Tester et conteneuriser Catalog Service | 2 | GF-35, GF-66 | 1 | infra |
 
 **Critères d'acceptation**
@@ -220,13 +217,13 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.6 EP-03 — Order
 
 - **Objectif** : créer une commande à partir du panier React, en figer le contenu et exposer son statut pendant toute la démo.
-- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : GF-70 (contrats RabbitMQ), GF-72, GF-28.
+- **Resp.** : Alexis · **Stack** : `dotnet` · **Dépend de** : GF-70 (contrats RabbitMQ), GF-72, GF-28.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-37 | Story | Modèle de commande minimale + statuts | 2 | GF-72 | 1 | django\|dotnet |
-| GF-38 | Story | API Commande (création, consultation, cloisonnement client) | 3 | GF-37, GF-28 | 1 | django\|dotnet |
-| GF-39 | Story | Intégration Order Service à RabbitMQ | 2,5 | GF-37, GF-70 | 1 | django\|dotnet |
+| GF-37 | Story | Modèle de commande minimale + statuts | 2 | GF-72 | 1 | dotnet |
+| GF-38 | Story | API Commande (création, consultation, cloisonnement client) | 3 | GF-37, GF-28 | 1 | dotnet |
+| GF-39 | Story | Intégration Order Service à RabbitMQ | 2,5 | GF-37, GF-70 | 1 | dotnet |
 | GF-40 | Task | Tester et conteneuriser Order Service | 2 | GF-38, GF-39, GF-66 | 1 | infra |
 
 **Critères d'acceptation**
@@ -257,14 +254,14 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.8 EP-05 — Payment
 
 - **Objectif** : paiement pilotable en démo — provider Mock local déterministe + Stripe Sandbox — piloté par la Saga.
-- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : GF-70, GF-72, GF-41, GF-67 (Secret Stripe).
+- **Resp.** : Lukas · **Stack** : `django` · **Dépend de** : GF-70, GF-72, GF-41, GF-67 (Secret Stripe).
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-45 | Story | Abstraction de paiement (`PaymentProvider`) | 1,5 | GF-72 | 1 | django\|dotnet |
-| GF-46 | Story | `MockPaymentProvider` (succès / refus / timeout déterministes) | 2 | GF-45 | 1 | django\|dotnet |
-| GF-47 | Story | `StripePaymentProvider` (Sandbox uniquement) | 3 | GF-45, GF-67 | 3 | django\|dotnet |
-| GF-48 | Story | Intégrer Payment Service à la Saga | 2 | GF-46, GF-41 | 2 | django\|dotnet |
+| GF-45 | Story | Abstraction de paiement (`PaymentProvider`) | 1,5 | GF-72 | 1 | django |
+| GF-46 | Story | `MockPaymentProvider` (succès / refus / timeout déterministes) | 2 | GF-45 | 1 | django |
+| GF-47 | Story | `StripePaymentProvider` (Sandbox uniquement) | 3 | GF-45, GF-67 | 3 | django |
+| GF-48 | Story | Intégrer Payment Service à la Saga | 2 | GF-46, GF-41 | 2 | django |
 | GF-49 | Task | Conteneuriser et superviser Payment Service | 1,5 | GF-48, GF-66 | 2 | infra |
 
 **Critères d'acceptation**
@@ -278,15 +275,15 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.9 EP-06 — Delivery
 
 - **Objectif** : missions de livraison, suivi GPS GeoJSON dans MongoDB, suivi temps réel côté client, itinéraire de démonstration simulé.
-- **Resp.** : D2/D3 · **Stack** : `django|dotnet` (+ MongoDB) · **Dépend de** : GF-41, GF-70, GF-28/GF-32.
+- **Resp.** : Lukas · **Stack** : `django` (+ MongoDB) · **Dépend de** : GF-41, GF-70, GF-28/GF-32.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
 | GF-50 | Spike | Choix de la techno temps réel (WebSocket / SSE / polling) | 0,5 | — | 0 | — |
-| GF-51 | Story | Gérer les missions de livraison | 3 | GF-70 | 2 | django\|dotnet |
-| GF-52 | Story | Suivi GPS dans MongoDB (GeoJSON, index `2dsphere`) | 3 | GF-51, GF-72 | 2 | django\|dotnet |
-| GF-53 | Story | Suivi temps réel de la livraison | 2,5 | GF-50, GF-52, GF-32 | 3 | django\|dotnet |
-| GF-54 | Story | Fournir un itinéraire de démonstration | 2 | GF-51 | 3 | django\|dotnet |
+| GF-51 | Story | Gérer les missions de livraison | 3 | GF-70 | 2 | django |
+| GF-52 | Story | Suivi GPS dans MongoDB (GeoJSON, index `2dsphere`) | 3 | GF-51, GF-72 | 2 | django |
+| GF-53 | Story | Suivi temps réel de la livraison | 2,5 | GF-50, GF-52, GF-32 | 3 | django |
+| GF-54 | Story | Fournir un itinéraire de démonstration | 2 | GF-51 | 3 | django |
 | GF-55 | Task | Tester et conteneuriser Delivery Service | 2,5 | GF-52, GF-66 | 2 | infra |
 
 **Critères d'acceptation**

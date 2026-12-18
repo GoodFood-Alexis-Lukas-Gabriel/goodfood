@@ -30,7 +30,8 @@ Le développeur Spring Boot prend en charge uniquement :
 ## 2. Travail restant à répartir entre les deux autres développeurs
 
 Cette section constitue la base du backlog Jira. Les responsables restent à
-désigner, sauf pour le lot Spring Boot défini dans la section précédente.
+désigner, sauf pour le lot Spring Boot défini dans la section précédente et
+pour les services déjà attribués par la décision D-01 (§2.1).
 
 Chaque tâche Jira doit contenir :
 
@@ -52,6 +53,10 @@ Une tâche ne peut être placée dans `Done` que si elle respecte la Definition 
 Done décrite plus bas.
 
 ### 2.1 Contraintes de répartition
+
+La répartition des services est la décision D-01 du
+[livret Scrum](livret-scrum.md) : la Saga, l'application web et l'application
+mobile restent à répartir.
 
 Les deux développeurs restants doivent se répartir :
 
