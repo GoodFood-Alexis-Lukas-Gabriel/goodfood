@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OrderService.Data;
+using OrderService.Observability;
 using RabbitMQ.Client;
 
 namespace OrderService.Messaging;
@@ -15,6 +16,7 @@ public class OutboxPublisher(
     RabbitMqConnection broker,
     RabbitMqOptions options,
     TimeProvider clock,
+    OrderMetrics metrics,
     ILogger<OutboxPublisher> logger) : BackgroundService
 {
     public const int BatchSize = 20;
@@ -78,6 +80,7 @@ public class OutboxPublisher(
                 envelope.ToUtf8Bytes(),
                 cancellationToken);
             message.MarkPublished(clock.GetUtcNow());
+            metrics.MessagePublished(envelope.EventType);
 
             logger.LogInformation(
                 "{EventType} publié : eventId {EventId}, commande {OrderId}, corrélation {CorrelationId}",

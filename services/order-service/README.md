@@ -11,14 +11,16 @@ order-service/
 ├── global.json                  version du SDK .NET, lue aussi par la CI
 ├── dotnet-tools.json            outil dotnet-ef, version figée
 ├── env.example                  modèle de configuration locale
+├── Dockerfile, .dockerignore    image du service (contexte de build : ce dossier)
 ├── src/OrderService/
 │   ├── Api/                     routes, création d'une commande, sécurité du document OpenAPI
 │   ├── Auth/                    validation des JWT Keycloak, rôles, accès aux commandes
 │   ├── Catalog/                 lecture de la carte dans Catalog Service
 │   ├── Messaging/               RabbitMQ : outbox, publication, consommation, retries, DLQ
+│   ├── Observability/           métriques OpenTelemetry au format Prometheus
 │   ├── Domain/                  Order, OrderItem, OrderStatus, règles d'une commande
-│   └── Data/                    DbContext, migrations EF Core (Data/Migrations)
-└── tests/OrderService.Tests/    tests xUnit (unitaires, API, contrat, intégration PostgreSQL)
+│   └── Data/                    DbContext, migrations EF Core, outbox et inbox
+└── tests/OrderService.Tests/    tests xUnit (unitaires, API, contrats, intégration PostgreSQL et RabbitMQ)
 ```
 
 Le contrat OpenAPI est hors du module, dans
@@ -201,15 +203,60 @@ dotnet ef migrations add <Nom> --project src/OrderService --output-dir Data/Migr
 ```
 
 Le service n'applique **pas** les migrations à son démarrage : avec plusieurs pods (HPA),
-chaque réplique le ferait. Le déploiement lancera `migrate` une seule fois, comme pour Catalog
-(GF-40). Les sondes `/health/live` et `/health/ready` existent déjà.
+chaque réplique le ferait. Le Job de migration du chart lance `migrate` une seule fois.
+
+Sur une base vierge, le premier `migrate` journalise un `fail:` d'EF Core sur
+`SELECT … FROM "__EFMigrationsHistory"`, parce que la table n'existe pas encore. EF Core la crée
+ensuite, et les migrations sont appliquées. Catalog fait de même ; le second lancement est propre.
+
+## Métriques
+
+Comme Catalog (décision D-15) : OpenTelemetry au format Prometheus, sur `/metrics`, **seulement
+sur le port de gestion** (8081, `Metrics__Port`). Sur le port de l'API (8080), `/metrics` répond
+`404`. En plus des compteurs HTTP, Kestrel et runtime de .NET, Order publie ses propres compteurs :
+
+| Métrique Prometheus | Sens |
+|---|---|
+| `goodfood_orders_placed_total` | Commandes créées |
+| `goodfood_messages_published_total{event_type}` | Messages publiés par l'outbox |
+| `goodfood_messages_handled_total{event_type, outcome}` | Messages reçus, par issue : `applied`, `already_done`, `retried`, `dead_lettered` |
+
+## Conteneur
+
+```bash
+docker build -t order-service .
+docker run --rm -e ConnectionStrings__Orders=... order-service migrate          # migrations
+docker run -p 8080:8080 -p 8081:8081 -e ConnectionStrings__Orders=... \
+  -e Auth__Authority=... -e Auth__RequireHttpsMetadata=false \
+  -e Catalog__BaseUrl=... -e RabbitMq__Uri=... order-service                     # API
+```
+
+Même image que Catalog : `aspnet:10.0-noble-chiseled`, utilisateur non-root (UID 1654), runtime
+10.0.16 ou plus, système de fichiers en lecture seule avec `/tmp` inscriptible. Au démarrage,
+ASP.NET Core signale que ses clés de protection des données ne sont pas conservées
+(`DataProtection`) : elles ne servent qu'aux cookies et aux formulaires, que l'API n'utilise pas.
+
+## Déploiement
+
+Le sous-chart [`infra/helm/charts/order-service`](../../infra/helm/charts/order-service)
+déploie le service :
+- les sondes `startup`, `liveness` (`/health/live`) et `readiness` (`/health/ready`) ;
+- les ressources nécessaires au HPA ;
+- un conteneur durci ;
+- un **Job de migration** avant chaque installation ou mise à jour.
+
+Il demande deux Secrets créés hors Git (GF-67) :
+- `order-db`, avec la chaîne de connexion PostgreSQL ;
+- `order-rabbitmq`, avec l'adresse `amqp://` du broker.
+
+L'adresse de Catalog (`catalog.baseUrl`) est celle du Service Kubernetes de Catalog.
 
 ## Tests
 
 | Groupe | Ce qu'il vérifie | Besoin |
 |---|---|---|
-| Unitaires | Total, prix et libellé figés, commande vide, bornes, doublons, total vu par le client, codes des statuts, rôles Keycloak, configuration de l'authentification | — |
-| API | Prix et libellés lus dans Catalog (faux Catalog en mémoire), prix du navigateur ignoré, jeton et `X-Correlation-Id` transmis à Catalog, refus `422`, Catalog en panne (`503`), idempotence, rôles, cloisonnement entre clients, liste d'un client, jeton absent des logs | — |
+| Unitaires | Calcul du total, prix et libellé figés, commande vide, bornes, doublons, total vu par le client, codes des statuts, transitions, rôles Keycloak, configuration de l'authentification | — |
+| API et autorisations | Prix et libellés lus dans Catalog (faux Catalog en mémoire), prix du navigateur ignoré, jeton et `X-Correlation-Id` transmis à Catalog, refus `422`, Catalog en panne (`503`), idempotence, outbox écrite avec la commande, `401` sans jeton, `403` selon le rôle et entre clients, liste d'un client, jeton absent des logs, métriques sur le seul port de gestion | — |
 | Contrat | Le document OpenAPI généré est identique à celui de `apis/openapi/` | — |
 | Contrats des messages (`EventContractTests`) | Les exemples de `apis/events/` respectent leurs schémas ; le `OrderPlaced` produit par Order aussi ; une enveloppe incomplète est refusée | — |
 | Intégration (`Category=Integration`) | Migrations sur base vierge, relecture d'une commande et de ses lignes, contraintes de la base, suppression en cascade, API sur la vraie base, 8 requêtes simultanées avec la même clé qui ne créent qu'une commande | Docker (Testcontainers, `postgres:17-alpine`) |
@@ -220,4 +267,4 @@ chaque réplique le ferait. Le déploiement lancera `migrate` une seule fois, co
 - À vérifier avec Keycloak (GF-30), la gateway (GF-28) et React : un vrai jeton du realm
   `goodfood` porte `sub` et ses rôles, et Catalog accepte le jeton qu'Order lui transmet.
 - Faire valider les contrats RabbitMQ (D-19, GF-70) et tester leur lecture depuis la Saga.
-- GF-40 : Dockerfile, métriques, chart Helm, et le Secret de `RabbitMq__Uri`.
+- Déployer dans Minikube avec l'umbrella (GF-65) et les Secrets `order-db` et `order-rabbitmq` (GF-67).

@@ -158,6 +158,11 @@ dotnet ef migrations add <Nom> --project src/CatalogService --output-dir Data/Mi
 Le service n'applique **pas** les migrations à son démarrage : avec plusieurs pods (HPA),
 chaque réplique le ferait. Le Job de migration du chart lance la commande `migrate` une seule fois.
 
+Sur une base vierge, le premier `migrate` journalise un `fail:` d'EF Core sur
+`SELECT … FROM "__EFMigrationsHistory"`, parce que la table n'existe pas encore. EF Core la crée
+ensuite, puis applique les migrations et le seed ; le second lancement est propre (constaté le
+18/12/2026, GF-40).
+
 ## Tests
 
 | Groupe | Ce qu'il vérifie | Besoin |

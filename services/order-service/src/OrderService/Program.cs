@@ -6,6 +6,7 @@ using OrderService.Auth;
 using OrderService.Catalog;
 using OrderService.Data;
 using OrderService.Messaging;
+using OrderService.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
 var migrateOnly = args.Contains("migrate");
@@ -29,6 +30,7 @@ if (!migrateOnly)
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<OrderPlacement>();
+builder.Services.AddOrderMetrics();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<OrderDbContext>(tags: ["ready"]);
 
@@ -46,6 +48,8 @@ if (migrateOnly)
 }
 
 app.UseExceptionHandler();
+// Avant l'authentification : Prometheus lit /metrics sans jeton, sur le port de gestion seulement.
+app.UseOrderMetricsEndpoint(OrderMetrics.Port(app.Configuration));
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,6 +1,7 @@
 using System.Text;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using OrderService.Observability;
 
 namespace OrderService.Messaging;
 
@@ -16,6 +17,7 @@ public class OrderCommandConsumer(
     IServiceScopeFactory scopes,
     RabbitMqConnection broker,
     RabbitMqOptions options,
+    OrderMetrics metrics,
     ILogger<OrderCommandConsumer> logger) : BackgroundService
 {
     private IChannel? _channel;
@@ -78,8 +80,9 @@ public class OrderCommandConsumer(
         {
             await using var handlerScope = scopes.CreateAsyncScope();
             var handler = handlerScope.ServiceProvider.GetRequiredService<IOrderCommandHandler>();
-            await handler.HandleAsync(envelope, cancellationToken);
+            var outcome = await handler.HandleAsync(envelope, cancellationToken);
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
+            metrics.MessageHandled(envelope.EventType, outcome == HandlingOutcome.Applied ? "applied" : "already_done");
         }
         catch (MessageRejectedException rejected)
         {
@@ -96,6 +99,7 @@ public class OrderCommandConsumer(
 
             logger.LogWarning(error, "Échec passager, essai {Attempt} sur {MaxRetries} dans {Delay} ms",
                 attempts, options.MaxRetries, options.RetryDelayMilliseconds);
+            metrics.MessageHandled(envelope.EventType, "retried");
             await RepublishAsync(channel, delivery, "", RabbitMqTopology.RetryQueue,
                 new Dictionary<string, object?> { [RabbitMqTopology.RetryCountHeader] = attempts }, cancellationToken);
         }
@@ -104,6 +108,7 @@ public class OrderCommandConsumer(
     private async Task DeadLetterAsync(IChannel channel, BasicDeliverEventArgs delivery, string reason, CancellationToken cancellationToken)
     {
         logger.LogError("Message mis en DLQ ({Queue}) : {Reason}", RabbitMqTopology.DeadLetterQueue, reason);
+        metrics.MessageHandled(delivery.BasicProperties.Type ?? "unknown", "dead_lettered");
         await RepublishAsync(channel, delivery, RabbitMqTopology.DeadLetterExchange, RabbitMqTopology.DeadLetterQueue,
             new Dictionary<string, object?> { [RabbitMqTopology.ErrorHeader] = reason }, cancellationToken);
     }

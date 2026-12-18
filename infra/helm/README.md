@@ -9,6 +9,7 @@ Charts Helm (umbrella + sous-charts par service).
 | Chart | Service | Ticket |
 |---|---|---|
 | [`charts/catalog-service`](charts/catalog-service) | Catalog Service (ASP.NET Core) | GF-36 |
+| [`charts/order-service`](charts/order-service) | Order Service (ASP.NET Core) | GF-40 |
 
 Le chart umbrella, qui réunit les sous-charts, reste à faire (GF-65).
 
@@ -34,6 +35,25 @@ helm lint --strict charts/catalog-service
 helm template catalog charts/catalog-service
 ```
 
+### order-service
+
+Même structure que `catalog-service` : `Deployment` (sondes, ressources, conteneur durci),
+`Service` limité au port de l'API, et `Job` de migration en hook `pre-install,pre-upgrade`.
+
+Prérequis, créés hors Git (GF-67) :
+- le Secret `order-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
+- le Secret `order-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
+  `rabbitmq.enabled: false` le rend inutile : le service démarre alors sans broker, et
+  `OrderPlaced` attend dans l'outbox.
+
+`catalog.baseUrl` est l'adresse du Service Kubernetes de Catalog (`http://catalog-service:8080/`
+par défaut, à aligner avec le nom de release de l'umbrella).
+
+```bash
+helm lint --strict charts/order-service
+helm template order charts/order-service
+```
+
 **Attention :** l'étape `deploy-minikube` de `cd.yml` prend le premier `Chart.yaml` trouvé
-sous `infra/helm`. Tant que l'umbrella (GF-65) n'existe pas, elle installerait ce sous-chart
-seul, sans le Secret `catalog-db`.
+sous `infra/helm`. Tant que l'umbrella (GF-65) n'existe pas, elle installerait un de ces
+sous-charts seul, sans ses Secrets.

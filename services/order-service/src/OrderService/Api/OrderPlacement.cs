@@ -8,6 +8,7 @@ using OrderService.Catalog;
 using OrderService.Data;
 using OrderService.Domain;
 using OrderService.Messaging;
+using OrderService.Observability;
 
 namespace OrderService.Api;
 
@@ -26,7 +27,7 @@ public record PlacementResult(Order Order, bool Replayed);
 /// et le prix de chaque article, applique les règles de la commande et l'enregistre.
 /// Avec une clé d'idempotence, une demande renvoyée retrouve la commande déjà créée.
 /// </summary>
-public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvider clock)
+public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvider clock, OrderMetrics metrics)
 {
     /// <exception cref="OrderRuleException">Panier refusé.</exception>
     /// <exception cref="IdempotencyConflictException">Clé déjà utilisée pour un autre panier.</exception>
@@ -80,6 +81,7 @@ public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvid
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            metrics.OrderPlaced();
             return new PlacementResult(order, Replayed: false);
         }
         catch (DbUpdateException error) when (idempotency is not null && IsIdempotencyViolation(error))
