@@ -7,6 +7,7 @@ using Npgsql;
 using OrderService.Catalog;
 using OrderService.Data;
 using OrderService.Domain;
+using OrderService.Messaging;
 
 namespace OrderService.Api;
 
@@ -39,6 +40,7 @@ public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvid
         CancellationToken cancellationToken)
     {
         var items = request.Items ?? [];
+        correlationId = CorrelationIds.OrNew(correlationId);
         if (idempotencyKey is not null
             && (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length > OrderIdempotency.MaxKeyLength))
         {
@@ -72,7 +74,9 @@ public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvid
         var lines = items.Select(item => ToLine(item, menuById)).ToList();
         var order = Order.Place(customerId, request.RestaurantId, lines, clock.GetUtcNow(), request.ExpectedTotal, idempotency);
 
+        // Même transaction que la commande : pas de commande sans son OrderPlaced, ni l'inverse (outbox).
         db.Orders.Add(order);
+        db.OutboxMessages.Add(OutboxMessage.OrderPlaced(order, correlationId));
         try
         {
             await db.SaveChangesAsync(cancellationToken);

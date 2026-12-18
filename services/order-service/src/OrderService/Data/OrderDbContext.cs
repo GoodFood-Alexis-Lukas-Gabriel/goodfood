@@ -1,4 +1,5 @@
 using OrderService.Domain;
+using OrderService.Messaging;
 using Microsoft.EntityFrameworkCore;
 
 namespace OrderService.Data;
@@ -11,6 +12,10 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
     public DbSet<Order> Orders => Set<Order>();
 
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -65,6 +70,30 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 t.HasCheckConstraint("ck_order_items_unit_price_positive", "unit_price > 0");
                 t.HasCheckConstraint("ck_order_items_quantity_range", $"quantity BETWEEN 1 AND {OrderLimits.MaxQuantity}");
             });
+        });
+
+        modelBuilder.Entity<OutboxMessage>(outbox =>
+        {
+            outbox.ToTable("outbox_messages");
+            outbox.Property(m => m.Id).ValueGeneratedNever();
+            outbox.Property(m => m.Exchange).HasMaxLength(100);
+            outbox.Property(m => m.RoutingKey).HasMaxLength(100);
+            outbox.Property(m => m.EventType).HasMaxLength(100);
+            outbox.Property(m => m.Body).HasColumnType("jsonb");
+
+            // Le publieur ne lit que les messages pas encore partis, du plus ancien au plus récent.
+            outbox.HasIndex(m => m.OccurredAt)
+                .HasDatabaseName("ix_outbox_messages_unpublished")
+                .HasFilter("published_at IS NULL");
+        });
+
+        modelBuilder.Entity<ProcessedMessage>(processed =>
+        {
+            processed.ToTable("processed_messages");
+            // La clé primaire sur eventId empêche de traiter deux fois le même message, même en parallèle.
+            processed.HasKey(m => m.EventId);
+            processed.Property(m => m.EventId).ValueGeneratedNever();
+            processed.Property(m => m.EventType).HasMaxLength(100);
         });
     }
 }

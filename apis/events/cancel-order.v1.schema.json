@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:goodfood:events:cancel-order:v1",
+  "title": "CancelOrder v1",
+  "description": "Commande envoyée par la Saga à Order Service pour annuler une commande (paiement refusé, compensation).",
+  "allOf": [
+    { "$ref": "urn:goodfood:events:envelope:v1" },
+    {
+      "properties": {
+        "eventType": { "const": "CancelOrder" },
+        "eventVersion": { "const": 1 },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reason"],
+          "properties": {
+            "reason": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Raison de l'annulation, pour les logs : PAYMENT_FAILED…" }
+          }
+        }
+      }
+    }
+  ]
+}

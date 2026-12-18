@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:goodfood:events:complete-order:v1",
+  "title": "CompleteOrder v1",
+  "description": "Commande envoyée par la Saga à Order Service quand la livraison est confirmée : la commande passe en DELIVERED.",
+  "allOf": [
+    { "$ref": "urn:goodfood:events:envelope:v1" },
+    {
+      "properties": {
+        "eventType": { "const": "CompleteOrder" },
+        "eventVersion": { "const": 1 },
+        "payload": { "type": "object", "additionalProperties": false }
+      }
+    }
+  ]
+}

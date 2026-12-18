@@ -5,6 +5,7 @@ using OrderService.Api;
 using OrderService.Auth;
 using OrderService.Catalog;
 using OrderService.Data;
+using OrderService.Messaging;
 
 var builder = WebApplication.CreateBuilder(args);
 var migrateOnly = args.Contains("migrate");
@@ -20,9 +21,10 @@ builder.Services.AddOpenApi(OpenApiSecurity.Configure);
 builder.Services.AddOrderDatabase(builder.Configuration);
 if (!migrateOnly)
 {
-    // La commande « migrate » ne sert aucune requête : elle n'a besoin ni de Keycloak ni de Catalog.
+    // La commande « migrate » ne sert aucune requête : elle n'a besoin ni de Keycloak, ni de Catalog, ni de RabbitMQ.
     builder.Services.AddOrderAuth(builder.Configuration);
     builder.Services.AddCatalogClient(builder.Configuration);
+    builder.Services.AddOrderMessaging(builder.Configuration);
 }
 
 builder.Services.AddSingleton(TimeProvider.System);

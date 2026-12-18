@@ -45,6 +45,10 @@ public class OrderRuleException(OrderRuleViolation violation, string message) : 
     public OrderRuleViolation Violation { get; } = violation;
 }
 
+/// <summary>Changement de statut impossible : la demande ne peut pas être appliquée.</summary>
+public class OrderTransitionException(Guid orderId, OrderStatus from, OrderStatus to)
+    : Exception($"La commande {orderId} est {OrderStatusCodes.ToCode(from)} : elle ne peut pas passer en {OrderStatusCodes.ToCode(to)}.");
+
 /// <summary>Limites d'une commande. Les tailles de colonnes du DbContext s'appuient sur elles.</summary>
 public static class OrderLimits
 {

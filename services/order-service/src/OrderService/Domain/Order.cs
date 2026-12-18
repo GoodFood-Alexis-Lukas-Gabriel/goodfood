@@ -114,6 +114,48 @@ public class Order
         return order;
     }
 
+    /// <summary>
+    /// Annule la commande (demande CancelOrder de la Saga). Une commande déjà annulée reste
+    /// annulée : renvoie faux, sans erreur.
+    /// </summary>
+    /// <exception cref="OrderTransitionException">La commande est déjà livrée.</exception>
+    public bool Cancel()
+    {
+        if (Status == OrderStatus.Cancelled)
+        {
+            return false;
+        }
+
+        if (Status == OrderStatus.Delivered)
+        {
+            throw new OrderTransitionException(Id, Status, OrderStatus.Cancelled);
+        }
+
+        Status = OrderStatus.Cancelled;
+        return true;
+    }
+
+    /// <summary>
+    /// Clôture la commande livrée (demande CompleteOrder de la Saga). Une commande déjà livrée
+    /// le reste : renvoie faux, sans erreur.
+    /// </summary>
+    /// <exception cref="OrderTransitionException">La commande est annulée.</exception>
+    public bool Complete()
+    {
+        if (Status == OrderStatus.Delivered)
+        {
+            return false;
+        }
+
+        if (Status == OrderStatus.Cancelled)
+        {
+            throw new OrderTransitionException(Id, Status, OrderStatus.Delivered);
+        }
+
+        Status = OrderStatus.Delivered;
+        return true;
+    }
+
     /// <summary>Somme des lignes : prix unitaire × quantité.</summary>
     public decimal ComputeTotal() => _items.Sum(item => item.LineTotal);
 

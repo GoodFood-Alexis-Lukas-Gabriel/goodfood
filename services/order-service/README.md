@@ -15,6 +15,7 @@ order-service/
 │   ├── Api/                     routes, création d'une commande, sécurité du document OpenAPI
 │   ├── Auth/                    validation des JWT Keycloak, rôles, accès aux commandes
 │   ├── Catalog/                 lecture de la carte dans Catalog Service
+│   ├── Messaging/               RabbitMQ : outbox, publication, consommation, retries, DLQ
 │   ├── Domain/                  Order, OrderItem, OrderStatus, règles d'une commande
 │   └── Data/                    DbContext, migrations EF Core (Data/Migrations)
 └── tests/OrderService.Tests/    tests xUnit (unitaires, API, contrat, intégration PostgreSQL)
@@ -74,8 +75,50 @@ que par le domaine : PostgreSQL ne sait pas l'exprimer sans trigger.
 Le statut est stocké en clair (`PENDING_PAYMENT`…). `OrderStatusCodes` est le seul endroit qui
 définit ces codes : la contrainte de la base est générée à partir de lui.
 
-Une commande naît en `PENDING_PAYMENT`. Les changements de statut arrivent avec GF-39 : ils
-suivront la machine d'état de la Saga (GF-41).
+Une commande naît en `PENDING_PAYMENT`. La Saga la fait ensuite changer de statut par
+RabbitMQ (voir [Messages](#messages-rabbitmq)) :
+- `CancelOrder` passe en `CANCELLED` une commande pas encore livrée ;
+- `CompleteOrder` passe en `DELIVERED` une commande non annulée.
+
+Une demande déjà appliquée est sans effet, et une demande impossible part en DLQ (décision D-21).
+`PAID`, `DELIVERY_PENDING` et `IN_DELIVERY` ne sont posés par aucun message pour l'instant : ils
+sont à brancher avec la machine d'état de la Saga (GF-41).
+
+## Messages RabbitMQ
+
+Contrats : [`apis/asyncapi/order-service.v1.yaml`](../../apis/asyncapi/order-service.v1.yaml) et
+les schémas de [`apis/events/`](../../apis/events). Ils sont **proposés**, à valider dans le cadre
+de GF-70 (décision D-19). Le code est dans `src/OrderService/Messaging/` et suit la décision D-20.
+
+| Message | Sens | Exchange, routing key | Effet |
+|---|---|---|---|
+| `OrderPlaced` | publié | `goodfood.events`, `order.placed` | Commande créée : la Saga lance le paiement |
+| `CancelOrder` | reçu (file `order-service.commands`) | `goodfood.commands`, `order.cancel` | Commande annulée |
+| `CompleteOrder` | reçu (même file) | `goodfood.commands`, `order.complete` | Commande livrée |
+
+- **Enveloppe** : `eventId`, `eventType`, `eventVersion`, `correlationId`, `orderId`,
+  `occurredAt`, `payload`, recopiés dans les propriétés AMQP (`message_id`, `type`,
+  `correlation_id`). Le `correlationId` de `OrderPlaced` est l'en-tête `X-Correlation-Id` de
+  `POST /orders` ; sans cet en-tête, le service en crée un.
+- **Outbox** : `OrderPlaced` est écrit dans la table `outbox_messages`, dans la même transaction
+  que la commande. Une tâche de fond le publie, attend la confirmation du broker, puis le marque
+  publié. Si RabbitMQ est arrêté, la commande est quand même créée et son message part au retour
+  du broker. Avec plusieurs pods, `FOR UPDATE SKIP LOCKED` empêche deux pods de publier le même
+  message. Un doublon reste possible si un pod tombe entre la confirmation et le marquage.
+- **Idempotence** : chaque message reçu est enregistré dans `processed_messages` (clé : `eventId`),
+  dans la même transaction que le changement de statut. Un message revu, doublon ou redelivery,
+  est reconnu et ignoré.
+- **Erreurs** :
+  - un message non traitable part tout de suite dans `order-service.commands.dlq`, avec la raison
+    dans l'en-tête `x-error` : JSON illisible, type ou version inconnus, commande inconnue,
+    transition impossible ;
+  - une erreur passagère (base injoignable…) renvoie le message dans `order-service.commands.retry`,
+    qui le rend à la file après `RabbitMq__RetryDelayMilliseconds` (5 s par défaut) ; après
+    `RabbitMq__MaxRetries` nouveaux essais (3 par défaut), il part en DLQ, avec `x-retry-count`.
+- **Accusés manuels** : un message n'est retiré de la file qu'une fois traité, recopié dans
+  `.retry` ou recopié dans `.dlq` (copie confirmée par le broker).
+- Sans broker (`RabbitMq__Enabled=false`), le service démarre, et les messages restent dans
+  l'outbox. `/health/ready` ne dépend pas de RabbitMQ.
 
 ## API
 
@@ -147,7 +190,7 @@ dotnet test -c Release --filter "Category!=Integration"  # sans Docker
 
 # Base locale : définir les variables d'env.example, puis
 dotnet run --project src/OrderService -- migrate         # applique les migrations et s'arrête
-dotnet run --project src/OrderService                    # API (Keycloak et Catalog requis)
+dotnet run --project src/OrderService                    # API (Keycloak, Catalog et RabbitMQ requis)
 
 # Après un changement voulu de l'API : régénérer le contrat, puis relire son diff
 UPDATE_OPENAPI_CONTRACT=1 dotnet test -c Release
@@ -168,11 +211,13 @@ chaque réplique le ferait. Le déploiement lancera `migrate` une seule fois, co
 | Unitaires | Total, prix et libellé figés, commande vide, bornes, doublons, total vu par le client, codes des statuts, rôles Keycloak, configuration de l'authentification | — |
 | API | Prix et libellés lus dans Catalog (faux Catalog en mémoire), prix du navigateur ignoré, jeton et `X-Correlation-Id` transmis à Catalog, refus `422`, Catalog en panne (`503`), idempotence, rôles, cloisonnement entre clients, liste d'un client, jeton absent des logs | — |
 | Contrat | Le document OpenAPI généré est identique à celui de `apis/openapi/` | — |
+| Contrats des messages (`EventContractTests`) | Les exemples de `apis/events/` respectent leurs schémas ; le `OrderPlaced` produit par Order aussi ; une enveloppe incomplète est refusée | — |
 | Intégration (`Category=Integration`) | Migrations sur base vierge, relecture d'une commande et de ses lignes, contraintes de la base, suppression en cascade, API sur la vraie base, 8 requêtes simultanées avec la même clé qui ne créent qu'une commande | Docker (Testcontainers, `postgres:17-alpine`) |
+| Messages (`MessagingTests`, `Category=Integration`) | `OrderPlaced` publié avec son enveloppe et sa corrélation ; `CancelOrder` et `CompleteOrder` appliqués ; doublon traité une fois ; message revu après un crash avant l'accusé, non réappliqué ; DLQ pour un message illisible, une commande inconnue, une version inconnue, une transition impossible ; DLQ après 3 nouveaux essais | Docker (PostgreSQL et `rabbitmq:4-management-alpine`) |
 
 ## Suite
 
 - À vérifier avec Keycloak (GF-30), la gateway (GF-28) et React : un vrai jeton du realm
   `goodfood` porte `sub` et ses rôles, et Catalog accepte le jeton qu'Order lui transmet.
-- GF-39 : `OrderPlaced`, `CancelOrder`, `CompleteOrder` et les changements de statut.
-- GF-40 : Dockerfile, métriques, chart Helm.
+- Faire valider les contrats RabbitMQ (D-19, GF-70) et tester leur lecture depuis la Saga.
+- GF-40 : Dockerfile, métriques, chart Helm, et le Secret de `RabbitMq__Uri`.

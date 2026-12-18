@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:goodfood:events:order-placed:v1",
+  "title": "OrderPlaced v1",
+  "description": "Événement publié par Order Service quand une commande est créée. Lu par la Saga, qui lance le paiement.",
+  "allOf": [
+    { "$ref": "urn:goodfood:events:envelope:v1" },
+    {
+      "properties": {
+        "eventType": { "const": "OrderPlaced" },
+        "eventVersion": { "const": 1 },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["customerId", "restaurantId", "totalAmount", "currency", "items"],
+          "properties": {
+            "customerId": { "type": "string", "minLength": 1, "description": "Identifiant Keycloak du client (claim sub)." },
+            "restaurantId": { "type": "string", "format": "uuid" },
+            "totalAmount": { "type": "number", "exclusiveMinimum": 0, "description": "Montant TTC, en euros, deux décimales." },
+            "currency": { "const": "EUR" },
+            "items": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["menuItemId", "productName", "unitPrice", "quantity"],
+                "properties": {
+                  "menuItemId": { "type": "string", "format": "uuid" },
+                  "productName": { "type": "string", "minLength": 1 },
+                  "unitPrice": { "type": "number", "exclusiveMinimum": 0 },
+                  "quantity": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
