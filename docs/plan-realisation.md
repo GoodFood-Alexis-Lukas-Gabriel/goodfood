@@ -55,7 +55,7 @@ Done décrite plus bas.
 
 Les deux développeurs restants doivent se répartir :
 
-- Jakarta EE ;
+- Python (Django) ;
 - ASP.NET Core/C# ;
 - les cinq microservices obligatoires ;
 - l'application web React ;
@@ -65,7 +65,7 @@ Les deux développeurs restants doivent se répartir :
 
 La répartition doit garantir :
 
-- au moins un microservice Jakarta EE fonctionnel ;
+- au moins un microservice Python (Django) fonctionnel ;
 - au moins un microservice ASP.NET Core fonctionnel ;
 - la présence des deux stacks dans le parcours de commande démontré ;
 - une charge de travail équilibrée ;

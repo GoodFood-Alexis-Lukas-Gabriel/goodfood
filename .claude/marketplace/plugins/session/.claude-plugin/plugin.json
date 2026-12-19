@@ -1,0 +1,5 @@
+{
+  "name": "session",
+  "description": "Écrire une note de reprise avant un /clear, pour repartir d'une séance vide sans perdre le fil (note).",
+  "version": "0.6.7"
+}

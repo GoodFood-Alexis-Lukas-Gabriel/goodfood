@@ -1,0 +1,28 @@
+{
+  "name": "goodfood",
+  "owner": {
+    "name": "GoodFood"
+  },
+  "plugins": [
+    {
+      "name": "session",
+      "source": "./.claude/marketplace/plugins/session",
+      "description": "Écrire une note de reprise avant un /clear (note)."
+    },
+    {
+      "name": "learning",
+      "source": "./.claude/marketplace/plugins/learning",
+      "description": "Garder les leçons apprises en travaillant, avec accord (capture)."
+    },
+    {
+      "name": "code",
+      "source": "./.claude/marketplace/plugins/code",
+      "description": "Réfléchir au code avant et après l'avoir écrit : comprendre la demande, peser les options, voir les effets de bord, choisir les données, les patterns et les tests, relire le code écrit, mener un ticket."
+    },
+    {
+      "name": "thinking",
+      "source": "./.claude/marketplace/plugins/thinking",
+      "description": "Mettre à plat un sujet flou (think-through), discuter une proposition (challenge), chercher des approches ailleurs (scout)."
+    }
+  ]
+}
