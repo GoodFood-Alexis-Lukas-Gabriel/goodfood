@@ -1,7 +1,8 @@
 # CI/CD GoodFood
 
 Chaîne CI/CD du POC, conforme au [cadrage](cadrage-poc.md), aux
-[exigences de qualité](qualite-exploitation.md) et aux règles de
+[exigences de qualité](qualite-exploitation.md), à la
+[stratégie de tests](test-strategy.md) et aux règles de
 [pilotage du projet](pilotage-soutenance.md).
 Solution retenue : **GitHub Actions**.
 
