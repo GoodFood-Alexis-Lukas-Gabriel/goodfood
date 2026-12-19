@@ -44,7 +44,12 @@ L'action GitHub n'analyse pas le C#, et Sonar la déconseille pour un projet Mav
 1. Dans SonarQube Cloud, créer le projet du module, lié au dépôt GitHub
    ([monorepo, étape 1](https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/monorepo-support)).
    Il faut la permission *Create Projects* dans l'organisation Sonar.
-2. Dans le projet, page *Branches* : vérifier que la branche principale est `dev`.
+2. Dans le projet, page *Branches* : vérifier que la branche principale est `dev`,
+   sinon la renommer. Le projet `goodfood-poc` a été créé avec `master` : tant
+   qu'elle n'était pas renommée, l'analyse de `dev` échouait (« Organization is
+   not allowed to access data from non main branches »). La première analyse
+   après le renommage échoue aussi (Quality Gate « not computed ») ; la suivante
+   passe.
 3. Dans *Administration > Analysis Method* : vérifier que l'analyse automatique est **désactivée**.
 4. Écrire la clé du projet dans la configuration Sonar du module, et nulle part ailleurs.
 5. Ajouter l'analyse du module à la CI, avec l'outil de son langage (GF-74).

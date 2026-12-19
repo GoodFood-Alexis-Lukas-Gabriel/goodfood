@@ -76,15 +76,15 @@ Le 14/12/2026, pour GF-74 : peut-on avoir Sonar gratuitement, hors essai limité
 ## Limites
 
 - Les pages ont été lues par un sous-agent, sans essai réel.
+- **Vérifié le 19/12** : `sonar.qualitygate.wait=true` marche sur SonarQube Cloud. Le scanner écrit « QUALITY GATE STATUS » et fait échouer le job quand la gate ne passe pas, même quand elle n'est pas calculée : run 50546790543, où Sonar affichait sur GitHub « Quality Gate not computed » et le scanner « FAILED ».
 - **Non vérifié** :
-  - `sonar.qualitygate.wait=true` sur SonarQube Cloud (seulement la doc de SonarQube Server et le forum) ;
   - l'analyse des PR dans Free OSS ;
   - la gate bloquante de Qlty et de Semgrep ;
   - les langages de Qlty ;
   - avec l'offre Free : plusieurs projets liés au même dépôt, et le mode connecté sur un projet privé (la doc ne cite aucune offre) ;
   - analyse sans secret : le jeton OIDC pour une PR Dependabot, et `dotnet-sonarscanner` qui lirait `SONAR_TOKEN` sans `/d:sonar.token` ;
   - le nom et le format du fichier de liaison de `.sonarlint/` (seul un blog tiers cite `connectedMode.json`).
-- **Déduit, à tester avec une PR d'essai** : avec l'offre Free, si la branche principale de Sonar était `main`, le résultat d'une PR vers `dev` ne serait pas consultable. Ça ne nous concerne plus : `dev` est la branche par défaut du dépôt, donc la branche principale côté Sonar (vérifié le 15/12).
+- **Déduit, à tester avec une PR d'essai** : avec l'offre Free, si la branche principale de Sonar était `main`, le résultat d'une PR vers `dev` ne serait pas consultable. Ça ne nous concerne plus : la branche principale côté Sonar est `dev`. Le projet a été créé avec `master`, pas avec la branche par défaut du dépôt : elle a été renommée `dev` le 19/12, après l'échec de l'analyse de `dev` (« Organization is not allowed to access data from non main branches »).
 - Les offres changent souvent : relire les pages de prix avant de choisir.
 
 ## Pourra resservir pour
