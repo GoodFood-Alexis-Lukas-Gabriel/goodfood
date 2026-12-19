@@ -910,5 +910,5 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Impact 1 : ne pas pouvoir suivre la commande ne touche aucun client en soi ;
   cela ralentit la réparation d'un autre incident, dont le tort se cote avec
   son propre risque. L'enveloppe porte aussi l'`orderId`
-  (`apis/AGENTS.md`) : un log qui l'affiche permet de suivre la commande même
-  sans `correlationId`.
+  ([architecture](architecture-technique.md)) : un log qui l'affiche permet de
+  suivre la commande même sans `correlationId`.
