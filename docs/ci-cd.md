@@ -10,7 +10,7 @@ Solution retenue : **GitHub Actions**.
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
 | `.github/workflows/ci.yml` | push `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
-| `.github/workflows/security.yml` | push `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. **`dependency-review`** : diff de dépendances sur PR. |
+| `.github/workflows/security.yml` | push `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. Pas de `dependency-review` : il demande GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
 | `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
@@ -32,6 +32,7 @@ Sonar (un projet par module, branche principale `dev`, outil d'analyse par langa
 | `SONAR_TOKEN` | secret | pour la Quality Gate | Auth Sonar. Sans lui, `sonar.yml` se met en warning. |
 | `SONAR_HOST_URL` | variable | si SonarQube auto-hébergé | Vide ⇒ SonarCloud. |
 | `GITHUB_TOKEN` | fourni | — | Push GHCR, commentaires PR (aucune action requise). |
+| `GITLEAKS_LICENSE` | secret | oui (le dépôt appartient à une organisation) | Licence gratuite de `gitleaks-action` (gitleaks.io), lue par le job `secrets`. Sans elle, le job échoue. La créer aussi dans *Secrets and variables → Dependabot* : les PR de Dependabot ne voient pas les secrets Actions ([recherche](recherches/ci-scanner-actions.md)). |
 
 Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés vivront dans des Secrets Kubernetes gérés dans l'infrastructure.
 
@@ -40,6 +41,10 @@ Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés
 Settings → Actions → General :
 - *Workflow permissions* : **Read repository contents and packages permissions** (les jobs élèvent `packages: write` localement quand ils poussent une image).
 - Packages : le premier push crée `ghcr.io/<owner>/goodfood/<service>` ; le rendre *Internal/Private* selon le besoin.
+
+Settings → Advanced Security :
+- *Dependabot alerts* et *Dependabot security updates* : **activés** depuis le 13/12/2026. Les alertes signalent une faille publiée après la fusion, que Trivy ne verrait qu'au passage suivant ; les correctifs ouvrent une PR vers la branche par défaut (`dev`).
+- *Dependency graph → Automatic dependency submission* : **désactivé** depuis le 13/12/2026. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build, mais il échoue (contrôle `submit-nuget` rouge) tant qu'aucun module n'existe. À réactiver quand le premier module .NET ou Java existe ([recherche](recherches/ci-scanner-actions.md)).
 
 ### 3. Protection de `main`
 
@@ -78,4 +83,4 @@ Pour la seconde, au choix de l'équipe :
 
 ## Références d'actions à surveiller
 
-`aquasecurity/trivy-action@0.36.0`, `medyagh/setup-minikube@latest`, `SonarSource/sonarqube-scan-action@v5`, `mikepenz/action-junit-report@v4` — vérifier/épingler les versions lors de la mise en place (Dependabot `github-actions` s'en charge ensuite).
+`aquasecurity/trivy-action@v0.36.0` (avec le `v` : les tags sans `v` ont été supprimés après l'attaque de mars 2026, voir [recherche](recherches/ci-scanner-actions.md)), `medyagh/setup-minikube@latest`, `SonarSource/sonarqube-scan-action@v6` (la v5 a une faille d'injection par `args`, GHSA-5xq9-5g24-4g6f), `mikepenz/action-junit-report@v4` — vérifier/épingler les versions lors de la mise en place (Dependabot `github-actions` s'en charge ensuite).
