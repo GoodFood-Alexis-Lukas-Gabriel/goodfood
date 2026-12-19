@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the tab choice of browser.mjs, with a fake debugging port: no browser is started.
-Run: python3 -m unittest discover -s plugins/thinking/skills/scout/scripts"""
+Run: python3 -m unittest discover -s .claude/marketplace/plugins/thinking/skills/scout/scripts"""
 import json
 import shutil
 import subprocess

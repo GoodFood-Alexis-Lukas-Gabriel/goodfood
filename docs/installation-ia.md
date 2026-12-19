@@ -61,8 +61,7 @@ seulement les données de démo et les providers Sandbox ou Mock.
 
 Le dépôt porte son propre catalogue de plugins, `goodfood` :
 [.claude/marketplace/.claude-plugin/marketplace.json](../.claude/marketplace/.claude-plugin/marketplace.json),
-et les plugins dans `.claude/marketplace/plugins/`. Ce sont des copies de plugins du catalogue
-privé redlab-toolbox, pour que toute l'équipe les ait sans y avoir accès.
+et les plugins dans `.claude/marketplace/plugins/`.
 [.claude/settings.json](../.claude/settings.json) déclare ce catalogue et
 active ses plugins.
 
@@ -84,15 +83,5 @@ Si la commande demande un mot de passe ou échoue : `gh auth login`, puis
 `gh auth setup-git`. Une clé SSH sans phrase secrète marche aussi.
 
 Limites :
-- les copies ne suivent pas redlab-toolbox : une mise à jour se recopie à la
-  main (dette DL-03 de [livret-scrum.md](livret-scrum.md)) ;
-- les hooks de `session` et `learning` ne sont pas copiés : pas de rappel des
-  notes de reprise ni des leçons notées au démarrage ;
-- quelques renvois visent des skills non copiés (`thinking:diagnose`,
-  `visual:*`, `ui:design`, `skills:stuck`, `project:intent`) : Claude ne les
-  trouve pas.
-
-Qui a aussi redlab-toolbox installé a deux plugins de même nom : pour un skill
-de même nom, un seul s'affiche. Les copies étant identiques, c'est sans effet.
-Les règles `deny` `Skill(thinking:...)` lui interdisent les skills de
-`thinking` non retenus pour le projet.
+- `session` et `learning` n'ont pas de hook : pas de rappel des notes de
+  reprise ni des leçons notées au démarrage.

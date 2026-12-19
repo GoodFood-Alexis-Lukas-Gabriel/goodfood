@@ -1,8 +1,5 @@
 {
   "name": "session",
-  "description": "La vie d'une séance : écrire une note de reprise avant un /clear pour repartir d'une séance vide sans perdre le fil, surveiller le coût de la séance (alerte aux paliers de contexte), et rappeler au début de la séance les avertissements laissés par les scripts.",
-  "version": "0.6.6",
-  "author": {
-    "name": "RedLab"
-  }
+  "description": "Écrire une note de reprise avant un /clear, pour repartir d'une séance vide sans perdre le fil (note).",
+  "version": "0.6.7"
 }

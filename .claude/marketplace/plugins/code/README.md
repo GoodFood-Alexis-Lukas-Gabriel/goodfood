@@ -4,7 +4,7 @@ Réfléchir au code avant et après l'avoir écrit : comprendre la demande, pese
 
 ## En clair : ce qu'il t'apporte
 
-**État** : en service ; son efficacité est en cours de mesure.
+**État** : en service.
 
 Il fait travailler Claude comme un développeur rigoureux : comprendre la demande avant de coder, peser les options, voir ce que le changement risque de casser, écrire les tests, relire le code. Il peut aussi mener un ticket (une demande de travail écrite, par exemple dans Jira) de bout en bout.
 
@@ -20,22 +20,13 @@ Il fait travailler Claude comme un développeur rigoureux : comprendre la demand
 - Une relecture indépendante, avant et après le code.
 - Rien n'est codé avant que le développeur ait accepté le plan.
 
-**Ce qu'on peut en attendre.**
-- Il ne se lance pas toujours seul. Sur la demande « fais le ticket suivant », il ne s'est lancé dans aucun des 6 essais : mieux vaut le demander par son nom.
-- Sa place définitive dans le catalogue sera décidée après des essais comparatifs en cours.
-- Son skill `tests` est encore un prototype.
-
-**Cas réel (9 et 10 novembre 2026).** En 16 séances pour créer 4 petits outils de bureau, le plugin ne s'est jamais lancé. Les mêmes fichiers ont été recopiés d'un outil à l'autre sans que personne propose de les mettre en commun, et il a fallu regrouper 28 copies à la main. Le skill a été réparé. Sur 20 essais suivants, aucun n'a recopié avant de proposer la mise en commun.
-
-**Cas réel (1ᵉʳ décembre 2026).** Sur un ticket du catalogue, la relecture du plan a trouvé 7 manques avant qu'une ligne de code soit écrite, dont deux qui rendaient le plan impossible.
-
-**Cas réel (7 et 8 décembre 2026).** La relecture finale d'un autre ticket a trouvé un vrai défaut avant livraison : un fichier dont le nom contenait un accent échappait à un contrôle. Il a été corrigé avant d'arriver chez quiconque.
+**Ce qu'on peut en attendre.** Pour être sûr qu'un skill se lance, le demander par son nom (par exemple `/code:orchestrate`).
 
 **Exemple, fonctionnel.** Un fonctionnel écrit le ticket : « Les clients disent que l'export plante depuis la mise à jour. » Le développeur lance le plugin. Claude trie ce qui est su, ce qui est supposé et ce qui manque, puis renvoie deux questions : quel export, et depuis quelle version ? Chacune a une réponse par défaut. Le fonctionnel répond en deux lignes, et le développeur part sur la bonne cause au lieu de deviner.
 
 ## Pourquoi ce plugin existe
 
-Dans le travail passé, certains gestes voulaient dire que la conception ou la correction partait dans la mauvaise direction. Le plugin les appelle des red flags et les fait vérifier à chaque skill. Ceux propres au code :
+Certains gestes indiquent que la conception ou la correction part dans la mauvaise direction. Le plugin les appelle des red flags et les fait vérifier à chaque skill. Ceux propres au code :
 
 - **Un mécanisme plus lourd que le besoin** : une abstraction sans deuxième appelant, un cache ou un lock « au cas où ça grossit », 15 cas de test pour un petit changement.
 - **Des options pas argumentées** : une seule option sans dire pourquoi, une habitude du projet rejetée sans raison, ou au contraire réutilisée alors qu'elle ne colle pas.
@@ -51,7 +42,7 @@ Les skills se lancent tout seuls quand la demande leur correspond, ou à la main
 
 Les skills proposent ; la décision reste à toi. Chaque choix qu'ils ne tranchent pas va sous « À décider par toi », avec une valeur par défaut.
 
-Le plugin n'a pas de hook : rien à régler après l'installation. Pour le couper dans un projet qui n'est pas du code, mettre dans `.claude/settings.local.json` du projet : `{"enabledPlugins": {"code@redlab-toolbox": false}}`, puis relancer Claude ou taper `/reload-plugins`.
+Le plugin n'a pas de hook : rien à régler après l'installation. Pour le couper dans un projet qui n'est pas du code, mettre dans `.claude/settings.local.json` du projet : `{"enabledPlugins": {"code@goodfood": false}}`, puis relancer Claude ou taper `/reload-plugins`.
 
 ## Comment il marche
 
@@ -103,7 +94,7 @@ Il suit d'abord trois tests existants du projet. Un fichier de test par fonction
 
 ### `standards` : garder le code au plus simple
 
-Se lance quand un changement copie des fichiers d'un module dans un autre (« fais le même widget que celui de l'audio »), quand une conception grossit au-delà de la demande, ou pour relire le code écrit.
+Se lance quand un changement copie des fichiers d'un module dans un autre (« reprends les mêmes fichiers que le service Catalog »), quand une conception grossit au-delà de la demande, ou pour relire le code écrit.
 
 Il garde la plus petite conception qui livre toute la demande : réutiliser l'existant, puis le langage ou une dépendance déjà là, et seulement alors du code nouveau. Certains points ne sont jamais coupés : la validation des entrées, la sécurité, l'accessibilité, ce que la demande dit. Pour un fichier copié, il compte les versions : à la 2ᵉ, il copie et signale en une ligne qu'une mise en commun est possible ; dès la 3ᵉ, il propose la mise en commun avant de copier, sans l'imposer. Sur le code écrit, il contrôle les noms, les commentaires et le comportement caché. Il rend la conception, ce qui est laissé de côté, les contrôles à lancer et le comptage des copies.
 
@@ -111,7 +102,7 @@ Il garde la plus petite conception qui livre toute la demande : réutiliser l'ex
 
 Se lance quand tu commences un ticket, un bug ou un refactoring et qu'il faut le mener : « go sur PROJ-45 », un ticket collé, un incident en prod à corriger. Même avec la seule clé du ticket.
 
-Il lit le ticket (avec une clé seule : le script Jira du projet `.claude/outils/jira-ro.sh` s'il existe, puis le connecteur Atlassian, sinon il te demande de coller le texte). Il le trie en 7 lignes (type, clarté, code voisin à copier, options, document produit, risques, urgence), puis choisit un chemin, de A (express, un fichier) à H (refactoring), plus X (question seule). Le chemin dit quels skills lancer, lesquels sauter et pourquoi, et si le travail part aux agents. Rien n'est codé avant que tu aies accepté une proposition, puis choisi de coder tout de suite ; sinon il s'arrête au plan enregistré dans `.claude/claude-reports/<clé du ticket>/plan.md`. Les chemins sont détaillés dans `references/paths.md`.
+Il lit le ticket (avec une clé seule : le connecteur Atlassian, sinon il te demande de coller le texte). Il le trie en 7 lignes (type, clarté, code voisin à copier, options, document produit, risques, urgence), puis choisit un chemin, de A (express, un fichier) à H (refactoring), plus X (question seule). Le chemin dit quels skills lancer, lesquels sauter et pourquoi, et si le travail part aux agents. Rien n'est codé avant que tu aies accepté une proposition, puis choisi de coder tout de suite ; sinon il s'arrête au plan enregistré dans `.claude/claude-reports/<clé du ticket>/plan.md`. Les chemins sont détaillés dans `references/paths.md`.
 
 ### Les agents : concevoir, implémenter, relire un ticket
 
@@ -120,8 +111,3 @@ Trois agents travaillent sur un ticket moyen ou grand, chacun à part, pour ne p
 - **`feature-designer`** lance les skills utiles au ticket et rend seulement la note de conception (besoin, preuves, options, recommandation, plan, effets, décisions laissées au développeur). Il ne modifie aucun fichier.
 - **`feature-implementer`** code ce que la note acceptée décide, dans un seul dépôt, puis rend compte par rapport à la note. Il refuse de partir d'une note qui a encore des décisions ouvertes, s'arrête dès qu'il faudrait toucher quelque chose que le plan ne nomme pas, et ne commite jamais.
 - **`change-reviewer`** relit, sans rien modifier, soit la note avant ta décision, soit le diff une fois le code écrit. Il lit lui-même le code et le diff au lieu de croire le résumé des autres agents.
-
-## Limites
-
-- Le skill `tests` est encore un prototype : son `SKILL.md` dit qu'il n'a pas été testé.
-- Les agents suivent les « chemins » de ticket notés par une lettre, que choisit `orchestrate`. Pour les tickets qui touchent plusieurs modules, `feature-designer` utilise des skills de cet outil (`backend-patterns`, `frontend-patterns`) qui ne sont pas dans ce catalogue ; il ne les lance que s'ils sont présents.

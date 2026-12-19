@@ -17,7 +17,7 @@ Le 13/12/2026 aussi : pourquoi la règle `allow` `Edit(/CLAUDE.local.md)`, mise 
 - Le mode `auto` ne lève pas une règle `ask`.
 - Un hook PreToolUse qui renvoie `allow` ne la lève pas non plus.
 - Aucun moyen documenté ne permet à un projet de lever une règle `ask` posée dans `~/.claude/settings.json`.
-- Cas du 13/12 : `~/.claude/settings.json` contient `"ask": ["Edit(**/CLAUDE.local.md)"]`, ajouté par l'installeur du catalogue redlab-toolbox (`RECOMMENDED_ASK` dans `plugins/setup/scripts/install.py`). C'est elle qui fait demander.
+- Cas du 13/12 : `~/.claude/settings.json` contient `"ask": ["Edit(**/CLAUDE.local.md)"]`, ajouté par un installeur de plugins du poste de Gabriel. C'est elle qui fait demander.
 
 **Chemins dans une règle**
 - `/chemin` part de la racine de la session (le dossier ouvert), pas de la racine du disque : `Edit(/CLAUDE.local.md)` vise bien `CLAUDE.local.md` à la racine du projet.
@@ -64,7 +64,7 @@ Le 13/12/2026 aussi : pourquoi la règle `allow` `Edit(/CLAUDE.local.md)`, mise 
 
 ## Réponse (plugins partagés, 18/12/2026)
 
-Question : activer pour l'équipe les plugins `session`, `code` et `thinking` de redlab-toolbox, avec seulement 3 skills de `thinking`.
+Question : activer pour l'équipe les plugins `session`, `code` et `thinking`, avec seulement 3 skills de `thinking`.
 
 - `extraKnownMarketplaces` et `enabledPlugins` dans `.claude/settings.json` déclarent le catalogue et les plugins. Le catalogue n'est pris en compte qu'après la confiance du dossier.
 - `skillOverrides` ne s'applique pas aux skills d'un plugin. Le seul moyen côté projet est une règle `deny` `Skill(plugin:skill)`.
@@ -76,10 +76,8 @@ Sources (Context7, 18/12/2026) :
 - skills, « Allow or deny specific skills with permission rules » : « `Skill(name)` matches exactly » ;
 - settings-reference, « extraKnownMarketplaces » : « Claude Code honors entries in a repository's `.claude/settings.json` [...] only after you accept the workspace trust dialog ».
 
-Non vérifié : ce que voit un membre sans accès au dépôt privé `REDLab-Team/redlab-toolbox` quand Claude Code essaie d'installer le catalogue.
-
 **Catalogue de plugins rangé dans le dépôt (essai du 18/12/2026)**
-- Deux plugins de même nom (`code`) venant de deux catalogues s'installent et se chargent ensemble, sous le même préfixe `code:`. Quand ils ont un skill de même nom, un seul est visible, sans message ; en coupant l'un des deux plugins (`--settings '{"enabledPlugins":{"code@redlab-toolbox":false}}'`), c'est l'autre qui apparaît. Essai avec un faux catalogue en portée `local`, dans un dossier jetable, retiré ensuite.
+- Deux plugins de même nom (`code`) venant de deux catalogues s'installent et se chargent ensemble, sous le même préfixe `code:`. Quand ils ont un skill de même nom, un seul est visible, sans message ; en coupant l'un des deux plugins (`--settings '{"enabledPlugins":{"code@<autre catalogue>":false}}'`), c'est l'autre qui apparaît. Essai avec un faux catalogue en portée `local`, dans un dossier jetable, retiré ensuite.
 - Dépôt privé : Claude Code clone avec les accès Git déjà en place, sans rien demander (SSH sans phrase secrète, ou `gh auth login` puis `gh auth setup-git`). Sur le poste de Gabriel, `claude plugin marketplace add GoodFood-Alexis-Lukas-Gabriel/goodfood@<branche>` clone par SSH. Pour tester un poste : `git -c core.askPass= ls-remote <url>`.
 - Les chemins relatifs du catalogue partent de sa racine : `./claude-plugins/code` se résout depuis la racine, même si le fichier est dans `.claude-plugin/`. Essayé avec une source « dossier ». Une source `file://` est refusée par `marketplace add`.
 - Une source `github` se limite à quelques dossiers avec `sparsePaths`, et suit la branche par défaut si `ref` est absent.

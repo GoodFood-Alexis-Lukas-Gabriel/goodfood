@@ -10,7 +10,7 @@ Un problème écrit en mots généraux, un angle, la date du jour, un chemin de 
 2. Requêtes courtes (moins de cinq mots). Cherche aussi en anglais : la plupart des articles y sont. Ne répète jamais la même requête : change les mots. Si peu de résultats, élargis.
 3. Ouvre les pages qui paraissent utiles : un extrait de recherche est facile à sortir de son contexte. Lance les recherches et les ouvertures en parallèle.
 4. Pour un article de recherche : lis au moins le résumé et la méthode, et écris ce que tu as lu (« résumé seulement » ou « texte complet »). Donne l'adresse (DOI, arXiv ou page).
-5. Environ 15 appels d'outil par chercheur : c'est un budget de temps (chiffre repris de la consigne de `deep-research`, non mesuré ici), pas un nombre d'approches. Arrête-toi avant si plus rien de neuf n'apparaît. Si tu t'arrêtes sur la limite alors qu'il restait du neuf à voir, écris-le dans « Arrêté parce que ».
+5. Environ 15 appels d'outil par chercheur : c'est un budget de temps (chiffre non mesuré), pas un nombre d'approches. Arrête-toi avant si plus rien de neuf n'apparaît. Si tu t'arrêtes sur la limite alors qu'il restait du neuf à voir, écris-le dans « Arrêté parce que ».
 6. **Ne limite pas le nombre d'approches.** Note toutes celles que tu trouves, même celles qui te paraissent moins bonnes ou éloignées. Ne trie pas pour l'utilisateur.
 
 ## Quand une source est bloquée

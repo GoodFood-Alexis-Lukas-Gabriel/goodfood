@@ -1,9 +1,8 @@
 ---
 name: scout
-description: "Utiliser pour s'inspirer du monde plutôt que de rester enfermés sur nous-mêmes et nos idées : explorer les solutions que d'autres ont trouvées, en théorie (recherche, articles) ou en pratique (autres métiers, retours d'échec, la solution la plus simple connue). Par exemple : « cherche ailleurs », « d'autres solutions », « des alternatives », « un état de l'art », « comment d'autres métiers gèrent ça ? », « on ne parle qu'entre nous », « cherche comment des gens ont fait plus simple ». Te la proposer, sans la lancer, quand toutes les options viennent de nous : refus répétés de variantes, décisions qui s'empilent, gros morceau neuf. Pas pour : une question de fait, la doc d'un outil précis, un bug ou un problème technique qui résiste (diagnose), une idée de moi à discuter (challenge), un réglage, un choix entre variantes montrées, une décision tranchée, une façon de travailler qui coince (/skills:stuck), un rapport de culture (deep-research)."
+description: "Utiliser pour s'inspirer du monde plutôt que de rester enfermés sur nous-mêmes et nos idées : explorer les solutions que d'autres ont trouvées, en théorie (recherche, articles) ou en pratique (autres métiers, retours d'échec, la solution la plus simple connue). Par exemple : « cherche ailleurs », « d'autres solutions », « des alternatives », « un état de l'art », « comment d'autres métiers gèrent ça ? », « on ne parle qu'entre nous », « cherche comment des gens ont fait plus simple ». Te la proposer, sans la lancer, quand toutes les options viennent de nous : refus répétés de variantes, décisions qui s'empilent, gros morceau neuf. Pas pour : une question de fait, la doc d'un outil précis, un bug ou un problème technique qui résiste, une idée de moi à discuter (challenge), un réglage, un choix entre variantes montrées, une décision tranchée, une façon de travailler qui coince, un rapport de culture."
 metadata:
   version: 0.4.2
-  sources: "Origine et choix : voir HISTORY.md (26/11/2026)."
 allowed-tools: Read(/${CLAUDE_SKILL_DIR}/**)
 ---
 

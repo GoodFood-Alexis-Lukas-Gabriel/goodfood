@@ -1,8 +1,5 @@
 {
   "name": "learning",
   "description": "Garder les leçons apprises en travaillant, avec mon accord, et les faire servir à tous mes projets.",
-  "version": "0.20.0",
-  "author": {
-    "name": "RedLab"
-  }
+  "version": "0.20.1"
 }

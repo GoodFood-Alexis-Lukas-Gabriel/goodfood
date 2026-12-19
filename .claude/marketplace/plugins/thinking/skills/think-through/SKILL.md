@@ -1,9 +1,8 @@
 ---
 name: think-through
-description: "Utiliser quand j'ai une idée, un besoin ou un point encore flou et que je veux le mettre à plat avant de me lancer : « éclaircir », « cadrer », « brainstormer », « on creuse ça ensemble ? », « on remet tout à plat », « aide-moi à tout mettre à plat : besoins, risques acceptés, hors de question », « je ne sais pas trop ce que ça doit contenir ». Tout type de projet (appli, événement, déménagement, chaîne vidéo…), au début comme en cours de route (fonctionnalité floue, point complexe qui revient). Même en une phrase. Pas pour : un ticket déjà précis à faire (code:orchestrate), comparer deux options connues (code:tradeoffs), redemander le but du projet (project:intent), chercher la cause d'un bug (diagnose), discuter une idée que je viens de donner (challenge), chercher ce que font les autres (scout)."
+description: "Utiliser quand j'ai une idée, un besoin ou un point encore flou et que je veux le mettre à plat avant de me lancer : « éclaircir », « cadrer », « brainstormer », « on creuse ça ensemble ? », « on remet tout à plat », « aide-moi à tout mettre à plat : besoins, risques acceptés, hors de question », « je ne sais pas trop ce que ça doit contenir ». Tout type de projet (appli, événement, déménagement, chaîne vidéo…), au début comme en cours de route (fonctionnalité floue, point complexe qui revient). Même en une phrase. Pas pour : un ticket déjà précis à faire (code:orchestrate), comparer deux options connues (code:tradeoffs), redemander le but du projet, chercher la cause d'un bug, discuter une idée que je viens de donner (challenge), chercher ce que font les autres (scout)."
 metadata:
   version: 0.3.0
-  sources: "Méthodes tirées de la bibliothèque interne du 23/11/2026 (fiches lues : écoute, reformulation, agenda du patient, Key Assumptions Check, pré-mortem, avocat du diable, groupe nominal, triage actif/en attente/mort, appétit et pitch de Shape Up, règle de Cockburn, journal des hypothèses, étiquettes de confiance). Aucune n'est prouvée pour ce travail. Origine et choix : voir HISTORY.md (26/11/2026)."
 ---
 
 # Mettre un sujet à plat avant de construire

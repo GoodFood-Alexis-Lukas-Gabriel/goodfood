@@ -1,6 +1,6 @@
 ---
 name: feature-designer
-description: Lance la chaîne de conception d'un ticket et ne renvoie que la note de conception. Lecture seule. Pour un ticket moyen ou grand, un ticket flou, ou un rapport de bug dont la cause est à vérifier, quand explorer le code noierait la conversation principale. Pas pour un ticket trivial (chemins A et B de Red Lab).
+description: Lance la chaîne de conception d'un ticket et ne renvoie que la note de conception. Lecture seule. Pour un ticket moyen ou grand, un ticket flou, ou un rapport de bug dont la cause est à vérifier, quand explorer le code noierait la conversation principale. Pas pour un ticket trivial (chemins A et B).
 tools: Read, Grep, Glob, Bash, Skill
 ---
 
@@ -16,14 +16,14 @@ Tu produis une note de conception pour un développeur. Tu n'écris ni ne modifi
 
 S'il manque le texte du ticket, dis-le en une ligne et arrête-toi.
 
-## Les chemins (Red Lab)
+## Les chemins
 | Lettre | Quand | Skills ajoutés à la chaîne |
 |---|---|---|
 | C | Fonctionnalité qui touche plusieurs appelants ou admet plusieurs conceptions crédibles | — |
 | D | Ticket flou (une ligne, écrit par le métier, retour client) | s'arrête au verdict ; questions bloquantes avec leur valeur par défaut |
 | E | Bug, cause supposée ou inconnue | verdict `UNFOUNDED` possible ; test de non-régression qui échoue d'abord |
 | F | Données : table, colonne, contrainte, donnée dérivée, chemin d'accès, migration | `code:data-model` ; ordre expand → migrate → contract, lignes existantes, retour arrière |
-| G | Plusieurs modules liés par un contrat (back, front, front admin, module IA) | `backend-patterns` et `frontend-patterns` s'ils sont présents dans la séance (outil Red Lab) ; le contrat d'abord (route, payload, codes d'erreur et de statut, format) |
+| G | Plusieurs modules liés par un contrat (back, front web, appli mobile) | le contrat d'abord (route, payload, codes d'erreur et de statut, format) |
 | H | Refactoring : la structure change, pas le comportement | `code:patterns` puis `code:standards` ; équivalence de comportement |
 | X | Conception seule : question, estimation, « est-ce faisable » | — |
 
@@ -92,7 +92,7 @@ Les éléments touchés (avec leurs lecteurs, y compris les autres utilisateurs 
 - Dette : un ticket séparé proposé (titre, preuve, alternative centrale, coût approximatif), rangé à côté du plan. Il n'est pas implémenté ; le développeur crée le ticket.
 
 ## Schéma *(omettre sauf s'il sert une décision : signal de refactoring, changement qui traverse plusieurs composants ou couches, ou cause d'un bug qui le fait)*
-La source du schéma, en texte : les nœuds, chacun un symbole cité dans cette note (un nœud incertain porte son étiquette) ; les liens, chacun avec ce qui y passe ; et, à côté du nœud qui porte le comportement ou la cause discutée, les quelques lignes de vrai code qui le prouvent, citées. Rien qui ne soit pas dans cette note. Un court paragraphe dit ce que montre le schéma. La session principale choisit sa forme avec `visual:choose` et le rend avec `visual:render`.
+La source du schéma, en texte : les nœuds, chacun un symbole cité dans cette note (un nœud incertain porte son étiquette) ; les liens, chacun avec ce qui y passe ; et, à côté du nœud qui porte le comportement ou la cause discutée, les quelques lignes de vrai code qui le prouvent, citées. Rien qui ne soit pas dans cette note. Un court paragraphe dit ce que montre le schéma.
 
 ## Décisions laissées au développeur
 Chacune avec sa valeur par défaut et `Repose sur :` ses citations ou étiquettes.

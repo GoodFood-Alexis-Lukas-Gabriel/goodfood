@@ -1,9 +1,8 @@
 ---
 name: note
-description: "Utiliser quand je veux garder de quoi reprendre le travail dans une autre conversation : une note de reprise (ou « passation ») avant un /clear, « fais la note avant que je clear », « de quoi repartir de zéro sans perdre le fil », « j'arrête là, note où on en est », « mets ça de côté pour demain », contexte devenu trop gros. Aussi quand un rappel automatique est là, que la tâche est finie et qu'une décision en attente ou une étape suivante doit rester après le /clear. Même sans les mots « note » ni « clear ». Pas pour un résumé dans le chat, une question ou un ordre sur /clear ou /compact, un CHANGELOG, un README, un document pour une autre personne, une note dans un fichier que je nomme, ni une leçon (learning:capture)."
+description: "Utiliser quand je veux garder de quoi reprendre le travail dans une autre conversation : une note de reprise (ou « passation ») avant un /clear, « fais la note avant que je clear », « de quoi repartir de zéro sans perdre le fil », « j'arrête là, note où on en est », « mets ça de côté pour demain », contexte devenu trop gros. Même sans les mots « note » ni « clear ». Pas pour un résumé dans le chat, une question ou un ordre sur /clear ou /compact, un CHANGELOG, un README, un document pour une autre personne, une note dans un fichier que je nomme, ni une leçon (learning:capture)."
 metadata:
   version: 0.1.2
-  sources: "Origine et choix : voir HISTORY.md (26/11/2026)."
 ---
 
 # Note de reprise
@@ -12,7 +11,7 @@ metadata:
 Écrire un petit fichier qui permet de reprendre le travail après un `/clear`, dans une autre conversation, sans relire celle-ci. Plusieurs conversations peuvent tourner en même temps dans un projet : la note d'une conversation n'écrase jamais celle d'une autre.
 
 ## Quand
-Voir la description. Si l'utilisateur demande la note, fais-la, même si la tâche n'est pas finie. Si seul un rappel automatique en parle, que la tâche continue et que la suite a besoin du contexte actuel : pas de note.
+Voir la description. Si l'utilisateur demande la note, fais-la, même si la tâche n'est pas finie.
 
 ## Étapes
 1. **Choisir le fichier.** Regarde avec Glob ce qu'il y a dans `.claude/reprises/`, à la racine du projet (là où est le dossier `.claude/`, pas un sous-dossier : le dossier de travail a pu changer avec un `cd`).
@@ -26,7 +25,6 @@ Voir la description. Si l'utilisateur demande la note, fais-la, même si la tâc
 ## Modèle
 ```
 # Note de reprise : <projet> : <sujet> (<jj/mm/aaaa>)
-Statut : à reprendre
 
 But : <la demande de départ, en une phrase, avec les mots de l'utilisateur>
 

@@ -4,7 +4,6 @@ description: "Utiliser quand je commence, fais ou implémente un ticket, un bug 
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/orchestrate/references/**)
 metadata:
   version: 0.1.0
-  sources: "Origine et choix : voir HISTORY.md (26/11/2026)."
 ---
 
 # Mener un ticket
@@ -22,13 +21,11 @@ Choisir le chemin le plus léger qui couvre encore le vrai risque du ticket, lan
 
 ## Étape 0 : lire le ticket (seulement pour une clé sans son texte)
 Le texte collé par le développeur passe avant tout : sauter cette étape. Pour une clé comme `PROJ-123`, essayer dans cet ordre et s'arrêter au premier qui rend le ticket :
-1. **Script Jira du projet :** si `.claude/outils/jira-ro.sh` existe dans le projet ouvert, `.claude/outils/jira-ro.sh issue <KEY>`.
-2. **Connecteur Atlassian**, s'il est autorisé dans la séance.
-3. **Demander** au développeur de coller la description et les critères d'acceptation.
+1. **Connecteur Atlassian**, s'il est autorisé dans la séance.
+2. **Demander** au développeur de coller la description et les critères d'acceptation.
 
 Règles :
-- Dire quelles sources ont été essayées et ce que chacune a rendu. « Impossible de lire le ticket » ne se dit qu'après les trois.
-- Ne jamais lire `.claude/outils/.jira.env`.
+- Dire quelles sources ont été essayées et ce que chacune a rendu. « Impossible de lire le ticket » ne se dit qu'après les deux.
 - En attendant la réponse, continuer avec le titre seul : le trier (souvent chemin D) et lire le code. Rien n'est écrit avant de connaître la description.
 
 ## Étape 1 : trier (7 lignes, avant tout skill)
@@ -38,7 +35,7 @@ Lire le ticket et faire une recherche au plus. Écrire :
 - **Analogue :** une mise en œuvre semblable vue dans le dépôt, oui / non. L'élément que le ticket dit insuffisant n'est jamais l'analogue (RF5)
 - **Options :** les approches crédibles, au moins 2, ou pourquoi une seule, condensé (RF5)
 - **Résultat visible :** le changement crée ou modifie un document produit (PDF, image, mail, export, rapport), oui / non (RF7)
-- **Risques** (lister ceux qui tiennent) : données en base ou schéma · composant ou endpoint partagé par plusieurs appelants · contrat public ou code d'erreur · authentification ou droits · plusieurs modules liés par un contrat qui changent ensemble (back, fronts, modules IA)
+- **Risques** (lister ceux qui tiennent) : données en base ou schéma · composant ou endpoint partagé par plusieurs appelants · contrat public ou code d'erreur · authentification ou droits · plusieurs modules liés par un contrat qui changent ensemble (back, front web, appli mobile)
 - **Urgence :** incident en production, oui / non
 
 ## Étape 2 : chemin (la première ligne vraie gagne)
@@ -79,7 +76,7 @@ Les agents du plugin s'appellent `code:feature-designer`, `code:feature-implemen
 **Relecture de la note** (C, F, G, H) : la note est enregistrée, puis `change-reviewer` la lit. `READY` (rien ne manque) : passer à l'étape 4. `GAPS` (des manques) : trancher chaque affirmation non vérifiée qu'il nomme par un petit contrôle jetable (un agent qui ne laisse rien dans le dépôt), puis envoyer son rapport complet et les résultats en un message au **même** designer (`SendMessage`). Il corrige, ou conteste avec une preuve : un manque contesté va au développeur comme désaccord à trancher. Les affirmations du relecteur suivent les mêmes règles de preuve que celles du designer. Enregistrer la nouvelle version ; le même relecteur ne contrôle que ce qui a changé. Un seul tour : les manques restants vont en tête du rapport court, et le développeur décide d'un autre tour. Une affirmation porteuse `NON VÉRIFIÉ` qu'aucun contrôle n'a tranchée reste sous « Décisions laissées au développeur », comme une hypothèse qu'il accepte. Écrire dans le fichier de plan la ligne `Relecture : <libellé du relecteur>, READY | GAPS`, et la citer dans le rapport court.
 
 ## Étape 4 : arrêt pour décision (tous les chemins, A et B compris)
-- **C, F, G, H, et D, E ou X quand le designer a écrit une note :** la note complète est dans le fichier de plan. Le terminal reçoit le rapport court : ce qui change, les décisions à prendre, ce que la relecture a changé, les manques restants, les risques, puis le chemin du fichier et la première question. Si la note a une section « Schéma », lancer `visual:choose` puis `visual:render`, qui écrit `.claude/claude-reports/<KEY>/diagram.html` et ne dessine que ce que liste cette section.
+- **C, F, G, H, et D, E ou X quand le designer a écrit une note :** la note complète est dans le fichier de plan. Le terminal reçoit le rapport court : ce qui change, les décisions à prendre, ce que la relecture a changé, les manques restants, les risques, puis le chemin du fichier et la première question.
 - **A, B, E traité dans la séance, voie rapide :** la proposition dans le terminal : les options (une seule demande la ligne qui dit pourquoi), la recommandée avec sa raison, chaque fichier créé ou modifié, chaque nouvelle classe avec son comportement et son nom, tout élément partagé touché avec ses autres utilisateurs, le contrôle prévu, et les red flags déclenchés avec leur justification.
 - **Appui fragile :** une décision qui repose sur une affirmation `DÉDUIT`, `NON VÉRIFIÉ` ou `INCONNU` le dit là où elle est posée, condensé.
 - **Comment demander :** une question à la fois, un sujet chacune, la recommandée en premier. `AskUserQuestion` (recommandée marquée `(Recommandé)`, aperçu du code quand les options diffèrent dans le code) seulement si la question et ses options se lisent seules : le texte écrit avant la boîte peut ne pas s'afficher. Sinon en texte, le contexte d'abord. Sans `AskUserQuestion`, demander en texte et s'arrêter. Noter chaque réponse dans le fichier de plan dès qu'elle arrive. Une décision qui demande plus de contexte que quelques lignes retourne au designer.
@@ -104,4 +101,4 @@ Après le code et la relecture, le compte rendu final va dans `.claude/claude-re
 | Coder après un « vas-y » sans proposition acceptée | Étape 4, même en A ; sauter seulement sur demande explicite |
 | Donner au relecteur ou à l'implémenteur un résumé du plan | Le chemin du fichier de plan |
 | Répondre soi-même à un arrêt de l'implémenteur | Le développeur choisit : rouvrir la conception ou sa solution |
-| Dire « impossible de lire le ticket » après une seule source | Les trois sources de l'étape 0, dites dans la réponse |
+| Dire « impossible de lire le ticket » après une seule source | Les deux sources de l'étape 0, dites dans la réponse |

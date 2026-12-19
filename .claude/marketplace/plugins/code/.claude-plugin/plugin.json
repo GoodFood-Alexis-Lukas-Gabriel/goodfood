@@ -1,8 +1,5 @@
 {
   "name": "code",
   "description": "Réfléchir au code avant et après l'avoir écrit : comprendre la demande, peser les options, voir les effets de bord, choisir les données, les patterns et les tests, relire le code écrit, mener un ticket du tri au compte rendu. Trois agents : concevoir un ticket, l'implémenter d'après la note acceptée, relire la note ou le diff.",
-  "version": "0.7.2",
-  "author": {
-    "name": "RedLab"
-  }
+  "version": "0.7.3"
 }

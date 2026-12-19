@@ -4,7 +4,7 @@ description: Utiliser pour écrire, compléter, ranger ou relire les tests d'un 
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**)
 metadata:
   version: 0.1.1
-  sources: "Clean Code ch. 9 (une idée par test, noms, F.I.R.S.T., limites). Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "Clean Code ch. 9 (une idée par test, noms, F.I.R.S.T., limites)."
 ---
 
 # Écrire les tests d'un changement

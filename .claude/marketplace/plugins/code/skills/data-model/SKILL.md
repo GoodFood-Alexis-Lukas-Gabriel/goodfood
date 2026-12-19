@@ -4,7 +4,7 @@ description: Utiliser quand une demande range, agrège ou interroge des données
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/data-model/references/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/tradeoffs/references/**)
 metadata:
   version: 0.1.1
-  sources: "wshobson/agents postgresql-table-design (+ references/details.md) ; patterns de persistance de Fowler (PoEAA) ; compromis d'architecture des données de DDIA (Kleppmann et Riccomini, 2ᵉ éd.). Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "wshobson/agents postgresql-table-design (+ references/details.md) ; patterns de persistance de Fowler (PoEAA) ; compromis d'architecture des données de DDIA (Kleppmann et Riccomini, 2ᵉ éd.)."
 ---
 
 # Modéliser les données

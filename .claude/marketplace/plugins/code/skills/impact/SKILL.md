@@ -4,7 +4,7 @@ description: Utiliser quand un changement prévu doit être vérifié pour ses e
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**)
 metadata:
   version: 0.1.1
-  sources: "ECC (affaan-m/everything-claude-code) verification-loop (catégories de vérification) ; levnikolaevich/claude-code-skills ln-26-architecture-migration-planner (inventaire, compatibilité, sûreté des données, retour arrière, observabilité). Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "ECC (affaan-m/everything-claude-code) verification-loop (catégories de vérification) ; levnikolaevich/claude-code-skills ln-26-architecture-migration-planner (inventaire, compatibilité, sûreté des données, retour arrière, observabilité)."
 ---
 
 # Voir les effets d'un changement

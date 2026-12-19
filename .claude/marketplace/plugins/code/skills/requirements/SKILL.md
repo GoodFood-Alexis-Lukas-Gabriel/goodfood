@@ -4,7 +4,7 @@ description: Utiliser quand une demande, une spec ou un rapport de bug doit êtr
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**)
 metadata:
   version: 0.1.1
-  sources: "ECC (affaan-m/everything-claude-code) agents/planner.md (Requirements Analysis) ; levnikolaevich/claude-code-skills ln-12-product-requirements-builder. Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "ECC (affaan-m/everything-claude-code) agents/planner.md (Requirements Analysis) ; levnikolaevich/claude-code-skills ln-12-product-requirements-builder."
 ---
 
 # Comprendre la demande

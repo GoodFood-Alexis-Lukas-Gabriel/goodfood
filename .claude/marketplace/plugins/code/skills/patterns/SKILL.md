@@ -4,7 +4,7 @@ description: Utiliser quand un changement dans une fonctionnalité ou un module 
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/patterns/references/**)
 metadata:
   version: 0.1.1
-  sources: "GoF (23 patterns) rangés comme Refactoring.Guru ; Patterns.dev (formes JavaScript) ; Game Programming Patterns (découplage, comportement porté par les données) ; Fowler PoEAA (Repository, Special Case, Value Object, Separated Interface) ; EIP et Azure pipes and filters. Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "GoF (23 patterns) rangés comme Refactoring.Guru ; Patterns.dev (formes JavaScript) ; Game Programming Patterns (découplage, comportement porté par les données) ; Fowler PoEAA (Repository, Special Case, Value Object, Separated Interface) ; EIP et Azure pipes and filters."
 ---
 
 # Choisir un pattern local

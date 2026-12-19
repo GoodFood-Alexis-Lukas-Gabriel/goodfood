@@ -39,7 +39,7 @@ Légende : ▶ dans la séance · 🤖D `feature-designer` · 🤖I `feature-imp
 
 ## C. Fonctionnalité standard
 **Convient :** le ticket se comprend mais touche plusieurs appelants, ou admet plusieurs conceptions crédibles.
-**Chaîne :** `code:requirements` → lire le code → `code:tradeoffs` (dès qu'un choix de conception est ouvert) avec `code:patterns`, `code:data-structures`, et `backend-patterns` / `frontend-patterns` s'ils sont présents dans la séance, selon le déclencheur → `code:impact` → note → relecture de la note → ⛔ → coder → relire.
+**Chaîne :** `code:requirements` → lire le code → `code:tradeoffs` (dès qu'un choix de conception est ouvert) avec `code:patterns` et `code:data-structures`, selon le déclencheur → `code:impact` → note → relecture de la note → ⛔ → coder → relire.
 **Sauté :** rien par défaut ; `code:tradeoffs` seulement quand aucun choix n'est ouvert (une option, avec la ligne qui dit pourquoi).
 **Qui :** 🤖D écrit la note · 🤖R-note · ⛔ · 🤖I code · 🤖R relit.
 **Arrêt :** le rapport court de l'étape 4, puis les décisions une à une, chacune avec une valeur par défaut. Accepter, changer ou refuser.
@@ -79,12 +79,12 @@ Légende : ▶ dans la séance · 🤖D `feature-designer` · 🤖I `feature-imp
 **Exemple :** enregistrer un nouveau type d'événement (marche 2 : réutiliser l'entité existante) plutôt qu'une nouvelle table agrégée.
 
 ## G. Plusieurs modules
-**Convient :** plusieurs modules liés par un contrat (route, message, format de fichier) changent ensemble : back, un ou plusieurs fronts, un module IA.
-**Chaîne :** la chaîne de C, avec `backend-patterns` pour le back et `frontend-patterns` pour les fronts s'ils sont présents dans la séance (sinon le dire dans `Sauté`). La note fixe **le contrat d'abord** (route, contenu, codes d'erreur et de statut, format du message ou du fichier).
+**Convient :** plusieurs modules liés par un contrat (route, message, format de fichier) changent ensemble : back, front web, appli mobile.
+**Chaîne :** la chaîne de C. La note fixe **le contrat d'abord** (route, contenu, codes d'erreur et de statut, format du message ou du fichier).
 **Qui :** 🤖D · 🤖R-note · ⛔ (le contrat est accepté) · puis en parallèle un 🤖I par dépôt, chacun avec le même fichier de plan et seulement son dépôt · 🤖R sur chaque diff, puis un dernier contrôle que tous les côtés s'accordent sur le contrat.
 **Sauté :** rien ; le travail en parallèle n'est permis que parce que les dépôts sont séparés.
 **Vérifier :** chaque côté par rapport au contrat ; le chemin d'intégration (route, contenu, erreur) en lisant chaque côté, `NON VÉRIFIÉ` tant qu'il n'a pas tourné.
-**Exemple :** un nouvel écran d'administration appuyé sur un nouvel endpoint ; une route du back dont un module IA lit le contenu.
+**Exemple :** un nouvel écran du front web appuyé sur un nouvel endpoint ; une route du back dont l'appli mobile lit le contenu.
 
 ## H. Refactoring
 **Convient :** la structure change, le comportement non.

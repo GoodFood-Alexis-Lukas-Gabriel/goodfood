@@ -4,7 +4,7 @@ description: Utiliser quand le code d'une demande doit regrouper, trier, classer
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/data-structures/references/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/data-model/references/**)
 metadata:
   version: 0.1.1
-  sources: "CP-Algorithms (structures de données) ; Data-Oriented Design (Fabian) ; patterns d'optimisation de Game Programming Patterns ; moteurs de stockage de DDIA. Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "CP-Algorithms (structures de données) ; Data-Oriented Design (Fabian) ; patterns d'optimisation de Game Programming Patterns ; moteurs de stockage de DDIA."
 ---
 
 # Choisir une structure de données

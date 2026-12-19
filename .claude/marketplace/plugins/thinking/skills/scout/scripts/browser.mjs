@@ -26,17 +26,22 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-// modules communs : copie ./_shared/ à côté du script, faite par script, jamais modifiée à la main ; contract/ et browser/
+const PROJECT = 'goodfood';
+// modules communs : dossier ./_shared/ à côté du script ; contract/ et browser/
 let contract, findChrome;
 try {
   contract = await import(new URL('./_shared/contract/exit_code_contract.mjs', import.meta.url).href);
   ({ findChrome } = await import(new URL('./_shared/browser/find_chrome.mjs', import.meta.url).href));
 } catch {
-  console.log('{"ok": false, "code": 21, "name": "device-setting-missing", "project": "redlab-toolbox", "message": "module commun introuvable (contrat ou find_chrome.mjs) : copie _shared/ absente", "hint": "mettre le plugin à jour (claude plugin update thinking@redlab-toolbox)"}');
+  const sharedCopyMissing = {
+    ok: false, code: 21, name: 'device-setting-missing', project: PROJECT,
+    message: 'module commun introuvable (contrat ou find_chrome.mjs) : dossier _shared/ absent',
+    hint: 'mettre le plugin à jour (claude plugin update thinking@goodfood)',
+  };
+  console.log(JSON.stringify(sharedCopyMissing));
   process.exit(21);
 }
 
-const PROJECT = 'redlab-toolbox';
 const ERROR_NAMES = { 10: 'usage-unknown-option', 11: 'usage-missing-argument', 20: 'device-tool-missing', 32: 'data-write-failed', 41: 'external-process-failed' };
 // Command-line options -> key in `options`.
 const OPTIONS = { profile: 'profile', port: 'port', out: 'output' };
@@ -238,4 +243,4 @@ async function main(argv) {
   });
 }
 
-process.exit(await contract.run(main, { project: PROJECT, script: 'browser.mjs', mode: 'open', timeout: 180 }));
+process.exit(await contract.run(main, { project: PROJECT, mode: 'open', timeout: 180 }));

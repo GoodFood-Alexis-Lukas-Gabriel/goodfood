@@ -4,7 +4,7 @@ description: Utiliser quand une demande admet plus d'une conception crédible, p
 allowed-tools: Read(/${CLAUDE_PLUGIN_ROOT}/shared/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/tradeoffs/references/**), Read(/${CLAUDE_PLUGIN_ROOT}/skills/patterns/references/**)
 metadata:
   version: 0.1.1
-  sources: "ECC (affaan-m/everything-claude-code) agents/architect.md (Trade-Off Analysis, Red Flags) ; levnikolaevich/claude-code-skills ln-23-system-design-proposal-builder. Origine et choix : voir HISTORY.md (26/11/2026)."
+  sources: "ECC (affaan-m/everything-claude-code) agents/architect.md (Trade-Off Analysis, Red Flags) ; levnikolaevich/claude-code-skills ln-23-system-design-proposal-builder."
 ---
 
 # Peser les options

@@ -22,10 +22,7 @@
       "Read(/**/.env.*)",
       "Read(/**/*.env)",
       "Read(/**/*.pem)",
-      "Read(/**/*.key)",
-      "Skill(thinking:biases)",
-      "Skill(thinking:council)",
-      "Skill(thinking:diagnose)"
+      "Read(/**/*.key)"
     ]
   }
 }

@@ -3,13 +3,12 @@
 //   findChrome()   CHROME_PATH s'il désigne un fichier, sinon Chromium puis Chrome installés sur le système.
 //                  Rend le chemin, ou undefined. La même recherche pour tous, avec ou sans fenêtre.
 // Les navigateurs téléchargés par Playwright ou Puppeteer ne sont pas cherchés : leurs dossiers changent de nom d'une
-// version à l'autre (décision du 07/12/2026). Pour en utiliser un, ou un autre navigateur, régler CHROME_PATH.
+// version à l'autre. Pour en utiliser un, ou un autre navigateur, régler CHROME_PATH.
 //
-// Import par un script : par la copie ./_shared/browser/find_chrome.mjs, à côté du script (faite par script, jamais
-// modifiée à la main ; ce fichier importe le contrat par ../contract/, copié à côté)
+// Import par un script : par ./_shared/browser/find_chrome.mjs, à côté du script (ce fichier importe le contrat par ../contract/)
 //   const { findChrome } = await import(new URL('./_shared/browser/find_chrome.mjs', import.meta.url).href);
 //
-// Lancé seul (par l'installateur, plugins/setup/scripts/install.py) : node find_chrome.mjs
+// Lancé seul : node find_chrome.mjs
 //   0  {"ok": true, "result": {"path": "..."}}
 //   10 usage-unknown-option ; 20 device-tool-missing (aucun navigateur trouvé)
 import { realpathSync, statSync } from 'node:fs';
@@ -54,5 +53,5 @@ async function main(argv) {
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { run } = await import(CONTRACT_MODULE);
-  process.exit(await run(main, { script: 'find_chrome.mjs' }));
+  process.exit(await run(main));
 }
