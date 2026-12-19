@@ -26,6 +26,10 @@ _Obligatoire : test, capture ou resultat de pipeline._
 - Depend de :
 - Bloque :
 
+## Relecture
+
+- [ ] Un membre qui n'a pas écrit le code comprend ce qu'il fait, et pourquoi, sans demander à son auteur (règle d'or de lisibilité, importée par le `CLAUDE.md` de la racine).
+
 ## Definition of Done (docs/pilotage-soutenance.md SS2)
 
 - [ ] Code pousse, PR revue (>= 1 review, squash merge)

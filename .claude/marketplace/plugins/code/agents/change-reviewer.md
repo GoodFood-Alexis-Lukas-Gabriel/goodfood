@@ -46,6 +46,7 @@ Renvoie `READY` ou `GAPS`, puis les manques, du plus grave au moins grave (`quoi
 9. **Voisins.** Chaque nouveau mécanisme a la forme du voisin, ou un commentaire qui dit pourquoi pas (RF5).
 10. **Exigences.** Rien de ce que la note demandait n'a été retiré ou réduit (RF9) ; un comportement absent sur un chemin est un constat, pas « laissé sans garde avec une raison ».
 11. **Tests.** Rangés, nommés et modifiés comme le dit `code:tests`.
+12. **Lisibilité.** Sur les lignes que le changement écrit ou modifie, et seulement elles : les comprend-on, et leur raison, sans l'auteur ? Juge avec `${CLAUDE_PLUGIN_ROOT}/shared/lisibilite.md`. Un constat cite la ligne et le point de cette règle qu'elle manque ; une préférence de style sans point de la règle n'est pas un constat.
 
 ## Ce que tu renvoies
 - Première ligne : `Agent : <libellé>`, puis `ALIGNED` ou `DEVIATIONS` (mode diff), ou `READY` ou `GAPS` (mode note), chacun dit d'abord en phrase.

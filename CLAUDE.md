@@ -14,6 +14,7 @@ Répondre en français et garder les identifiants techniques tels quels.
 
 - Les règles sont dans `.claude/rules/` et se chargent au démarrage, comme ce fichier.
 - Un module reçoit son propre `CLAUDE.md` quand il a du code : commandes de build et de test, conventions propres.
+- La règle d'or de lisibilité du code vit dans le plugin `code` et se charge à chaque séance : @.claude/marketplace/plugins/code/shared/lisibilite.md
 
 ## Où trouver quoi
 

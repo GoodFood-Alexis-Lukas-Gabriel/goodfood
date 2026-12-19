@@ -11,7 +11,7 @@ Ouvrir `goodfood/`, la racine du dépôt, comme projet.
 
 | Fichier | Contenu |
 |---|---|
-| `CLAUDE.md` | Contexte du projet et document à lire pour chaque besoin. |
+| `CLAUDE.md` | Contexte du projet et document à lire pour chaque besoin. Importe la règle d'or de lisibilité du code, rangée dans le plugin `code`. |
 | `.claude/rules/` | Règles chargées au démarrage, dont celles du POC à ne jamais casser. |
 | `.claude/settings.json` | Interdit à Claude de lire les fichiers de secrets (`.env`, `.pem`, `.key`). Certaines commandes, comme `grep -r`, peuvent encore les lire. Déclare le catalogue de plugins du projet et active ses plugins. |
 | `.claude/marketplace/` | Catalogue de plugins du projet (`goodfood`) : skills et agents partagés par l'équipe. Voir [l'installation](installation-ia.md#4-plugins-du-projet). |
