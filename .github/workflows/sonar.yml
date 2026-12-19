@@ -8,10 +8,13 @@ name: Sonar
 # so `main` stays green. Once the token is configured, add "sonar" to the list of
 # required status checks in .github/rulesets/main-branch-ruleset.json.
 
+# SonarQube Cloud Free analyses only the main branch (`dev`) and the PRs
+# that target it (docs/sonar.md).
 on:
   push:
-    branches: [main]
+    branches: [dev]
   pull_request:
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
@@ -55,4 +58,8 @@ jobs:
         uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}  # unset => SonarCloud (https://sonarcloud.io)
+          # An unset variable reads as an empty string, which the scanner rejects:
+          # fall back to SonarQube Cloud.
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+        with:
+          args: -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
