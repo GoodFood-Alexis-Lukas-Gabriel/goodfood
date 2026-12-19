@@ -25,7 +25,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
-    labels: [dependencies, jakarta, spring]
+    labels: [dependencies, spring]
 
   - package-ecosystem: nuget
     directories:

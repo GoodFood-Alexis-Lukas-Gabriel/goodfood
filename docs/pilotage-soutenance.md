@@ -2,6 +2,10 @@
 
 ## 1. Gestion du projet dans Jira
 
+Site fourni par l'équipe : `https://goodfoodalexisgabriellukas.atlassian.net`.
+Projet : clé `GF`, board : `1`. La présence du lien ne valide pas les réglages
+du board, les rôles ou l'état du backlog. Voir [connexion Git/GitHub/Jira](connexion-git-jira.md).
+
 ### Tâche : créer et configurer le projet Jira
 
 Sous-tâches :
@@ -12,7 +16,7 @@ Sous-tâches :
 4. créer les versions ou jalons ;
 5. créer les composants par service et par application ;
 6. donner accès aux trois développeurs ;
-7. définir les labels de stack : `spring`, `jakarta`, `dotnet`, `react`,
+7. définir les labels de stack : `spring`, `django`, `dotnet`, `react`,
    `mobile` et `infra`.
 
 Livrable :
@@ -164,13 +168,8 @@ Sous-tâches :
 7. utiliser le squash merge ;
 8. conserver un historique permettant de démontrer la participation de chacun.
 
-Exemples :
-
-```text
-feature/GF-23-order-create
-fix/GF-41-delivery-position
-GF-23: create minimal order endpoint
-```
+Noms de branches, messages de commit et titres de PR, avec des exemples :
+[git-conventions.md](git-conventions.md).
 
 ### Mise en œuvre
 

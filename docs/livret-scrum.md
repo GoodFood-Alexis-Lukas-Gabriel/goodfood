@@ -18,8 +18,8 @@ Le Scrum Master est garant de la tenue du livret ; chaque développeur y contrib
 | _à désigner_ | Référent technique | Cohérence des contrats OpenAPI/AsyncAPI et des décisions | — |
 | _à désigner_ | Référent qualité / sécurité | Suivi Sonar, scans, Quality Gate | — |
 | Dév. Spring Boot | — | Gateway, Keycloak, Notification, plateforme (EP-01, EP-09, EP-10) | `spring`, `infra` |
-| Dév. 2 (`D2`) | — | _à définir_ (§5.1 du cadrage) | `jakarta` \| `dotnet`, `react` \| `mobile` |
-| Dév. 3 (`D3`) | — | _à définir_ (§5.1 du cadrage) | `jakarta` \| `dotnet`, `react` \| `mobile` |
+| Dév. 2 (`D2`) | — | _à définir_ (§5.1 du cadrage) | `django` \| `dotnet`, `react` \| `mobile` |
+| Dév. 3 (`D3`) | — | _à définir_ (§5.1 du cadrage) | `django` \| `dotnet`, `react` \| `mobile` |
 
 Une personne peut tenir plusieurs rôles ; les responsabilités doivent rester écrites et visibles ici.
 
@@ -47,8 +47,8 @@ doc et contrats à jour · déployable dans Minikube · critères d'acceptation 
 ### 2.4 Conventions Git
 
 Clé Jira dans branche et commits · branches courtes · `main` protégée · ≥ 1 review ·
-CI verte obligatoire · squash merge. Exemples : `feature/GF-23-order-create`,
-`fix/GF-41-delivery-position`, commit `GF-23: create minimal order endpoint`.
+CI verte obligatoire · squash merge. Formes et exemples :
+[git-conventions.md](git-conventions.md).
 
 ### 2.5 Format du Daily
 
@@ -224,14 +224,15 @@ ouverts du [cadrage §5](cadrage-poc.md#5-points-restant-à-décider-en-équipe)
 
 | # | Date | Sujet | Décision | Alternatives écartées | Statut | Story liée |
 |---|---|---|---|---|---|---|
-| D-01 | _—_ | Répartition des 5 microservices obligatoires (D2 / D3) | _à décider_ | | Ouvert | GF-002 |
-| D-02 | _—_ | Runtime Jakarta EE (ex. WildFly, Payara, Open Liberty, Quarkus…) | _à décider_ | | Ouvert | — |
-| D-03 | _—_ | Répartition React Web / React Native | _à décider_ | | Ouvert | GF-701, GF-801 |
-| D-04 | _—_ | Techno temps réel Delivery Service (WebSocket / SSE / polling) | _à décider_ | | Ouvert | GF-600 |
-| D-05 | _—_ | Provider d'itinéraire simulé | _à décider_ | | Ouvert | GF-604 |
-| D-06 | _—_ | Responsable RabbitMQ + contrats AsyncAPI | _à décider_ | | Ouvert | GF-1101 |
-| D-07 | _—_ | Responsable Prometheus/Grafana + test de charge | _à décider_ | | Ouvert | GF-1204 |
-| D-08 | _—_ | Deuxième solution CI/CD (GitLab CI / Jenkins / validation intervenant) | _à décider_ | | Ouvert | GF-1006 |
+| D-01 | _—_ | Répartition des 5 microservices obligatoires (D2 / D3) | _à décider_ | | Ouvert | GF-20 |
+| D-02 | _—_ | Runtime Jakarta EE (ex. WildFly, Payara, Open Liberty, Quarkus…) | Sans objet : Jakarta EE est remplacé par Python (Django), voir D-09 | | Caduc | — |
+| D-03 | _—_ | Répartition React Web / React Native | _à décider_ | | Ouvert | GF-56, GF-59 |
+| D-04 | _—_ | Techno temps réel Delivery Service (WebSocket / SSE / polling) | _à décider_ | | Ouvert | GF-50 |
+| D-05 | _—_ | Provider d'itinéraire simulé | _à décider_ | | Ouvert | GF-54 |
+| D-06 | _—_ | Responsable RabbitMQ + contrats AsyncAPI | _à décider_ | | Ouvert | GF-70 |
+| D-07 | _—_ | Responsable Prometheus/Grafana + test de charge | _à décider_ | | Ouvert | GF-80 |
+| D-08 | _—_ | Deuxième solution CI/CD (GitLab CI / Jenkins / validation intervenant) | _à décider_ | | Ouvert | GF-69 |
+| D-09 | 2026-12-13 | Stack du développeur Jakarta EE | Revirement : il passe de Jakarta EE à Python (Django). Raison : _à compléter par ce développeur_ | Jakarta EE | Décidé | GF-87 |
 
 ---
 
@@ -259,6 +260,17 @@ Chaque risque : probabilité (F/M/É), impact (F/M/É), responsable, mesure pré
 | R-07 | Application mobile non prête | M | É | _—_ | Priorité haute, validation sur appareil tôt | Émulateur de secours, captures vidéo | Ouvert |
 | R-08 | Pipeline trop longue | M | M | _—_ | La lancer au début de la soutenance | Montrer un run précédent réussi | Ouvert |
 | R-09 | Démonstration réseau instable | M | É | _—_ | Données et providers locaux de secours | Vidéo/captures de secours | Ouvert |
+
+---
+
+## 7 bis. Dettes et limites acceptées
+
+Ce que le POC fait, en le sachant, moins bien qu'il ne le devrait. Une dette est déjà là : un chemin, un nom ou une valeur écrits à plusieurs endroits faute de pouvoir faire autrement (`.claude/rules/single-source-of-truth.md`). Une limite est un manque accepté au moment d'une décision. Ni l'une ni l'autre ne devient un ticket Jira ; ce qui peut arriver est un risque et va au §7. À relire avec le registre des risques à chaque rétrospective.
+
+| # | Type | Description | Pourquoi on l'accepte | Si on ne fait rien | Ce qui la supprimerait | Notée le | Statut |
+|---|---|---|---|---|---|---|---|
+| DL-01 | Dette | Les noms des fichiers de secrets (`.env`, `.env.*`, `*.env`, `*.pem`, `*.key`) sont écrits dans `.gitignore` et dans les règles `deny` de `.claude/settings.json` | Pour Claude Code, le `.gitignore` ne cache un fichier que dans le sélecteur `@` ; seule une règle `deny` bloque sa lecture ([recherche](recherches/claude-code-shared-settings.md)) | Un nom ajouté au seul `.gitignore` reste lisible par Claude | Un réglage de Claude Code qui reprend le `.gitignore` | 2026-12-13 | Ouverte |
+| DL-02 | Dette | `.claude/rules/poc-rules.md` résume des règles de `docs/cadrage-poc.md` et `docs/architecture-technique.md` | Claude doit avoir ces règles en tête dès le démarrage : un fichier de `.claude/rules/` se charge au lancement, pas `docs/` | Une règle changée dans `docs/` et pas dans le résumé : Claude suit l'ancienne | Rien de connu ; en attendant, relire `poc-rules.md` quand ces deux documents changent | 2026-12-12 | Ouverte |
 
 ---
 
