@@ -46,10 +46,10 @@ doc et contrats à jour · déployable dans Minikube · critères d'acceptation 
 
 ### 2.4 Conventions Git
 
-Clé Jira dans branche et commits · branches courtes, créées depuis `dev` · `dev` et
-`main` protégées · ≥ 1 review · CI verte obligatoire · squash merge vers `dev`,
-commit de fusion de `dev` vers `main` à la Sprint Review (D-10). Formes et exemples :
-[git-conventions.md](git-conventions.md).
+Clé Jira dans branche et commits · branches courtes, créées depuis `dev` · ≥ 1 review ·
+CI verte · squash merge vers `dev`, commit de fusion de `dev` vers `main` à la Sprint
+Review (D-10) · rulesets de `dev` et `main` qui exigent tout cela, mais que l'offre
+GitHub n'applique pas (DL-06). Formes et exemples : [git-conventions.md](git-conventions.md).
 
 ### 2.5 Format du Daily
 
@@ -234,7 +234,7 @@ ouverts du [cadrage §5](cadrage-poc.md#5-points-restant-à-décider-en-équipe)
 | D-07 | _—_ | Responsable Prometheus/Grafana + test de charge | _à décider_ | | Ouvert | GF-80 |
 | D-08 | _—_ | Deuxième solution CI/CD (GitLab CI / Jenkins / validation intervenant) | _à décider_ | | Ouvert | GF-69 |
 | D-09 | 2026-12-13 | Stack du développeur Jakarta EE | Revirement : il passe de Jakarta EE à Python (Django). Raison : _à compléter par ce développeur_ | Jakarta EE | Décidé | GF-87 |
-| D-10 | 2026-12-13 | Branches et recette | Les PR des stories vont dans `dev`, avec la CI (build, tests unitaires, lint) comme premier filtre. Un autre membre que l'auteur teste `dev` sur son poste (recette). `dev` passe dans `main` à la Sprint Review, quand toutes ses stories sont validées : le Product Owner ouvre la PR `dev` → `main`, un autre membre la relit. `dev` est la branche par défaut du dépôt : les PR, Dependabot compris, la visent sans réglage. Fusion en squash vers `dev`, par commit de fusion de `dev` vers `main`, pour garder sur `main` les commits des stories et leurs auteurs ; chaque ruleset impose la méthode de sa branche ([recherche](recherches/github-merge-methods.md)) | `main` seule, avec des tags `v*` pour les versions validées ; recette dans la PR, avant la fusion | Décidé | GF-26 |
+| D-10 | 2026-12-13 | Branches et recette | Les PR des stories vont dans `dev`, avec la CI (build, tests unitaires, lint) comme premier filtre. Un autre membre que l'auteur teste `dev` sur son poste (recette). `dev` passe dans `main` à la Sprint Review, quand toutes ses stories sont validées : le Product Owner ouvre la PR `dev` → `main`, un autre membre la relit. `dev` est la branche par défaut du dépôt : les PR, Dependabot compris, la visent sans réglage. Fusion en squash vers `dev`, par commit de fusion de `dev` vers `main`, pour garder sur `main` les commits des stories et leurs auteurs ; chaque ruleset donne la méthode de sa branche ([recherche](recherches/github-merge-methods.md)), sans l'imposer : DL-06 | `main` seule, avec des tags `v*` pour les versions validées ; recette dans la PR, avant la fusion | Décidé | GF-26 |
 | D-11 | 2026-12-13 | Environnement de recette | Minikube et Helm sur le poste de celui qui teste : un script de `infra/minikube/` fixe les versions, les ressources et les addons, puis le chart Helm déploie les images que la CI construit à partir de `dev` (GHCR). Tout le monde teste les mêmes images, déployées comme pour la soutenance | Images construites sur le poste ; Docker Compose | Décidé | GF-64, GF-65 |
 
 ---
@@ -276,6 +276,7 @@ Ce que le POC fait, en le sachant, moins bien qu'il ne le devrait. Une dette est
 | DL-02 | Dette | `.claude/rules/poc-rules.md` résume des règles de `docs/cadrage-poc.md` et `docs/architecture-technique.md` | Claude doit avoir ces règles en tête dès le démarrage : un fichier de `.claude/rules/` se charge au lancement, pas `docs/` | Une règle changée dans `docs/` et pas dans le résumé : Claude suit l'ancienne | Rien de connu ; en attendant, relire `poc-rules.md` quand ces deux documents changent | 2026-12-12 | Ouverte |
 | DL-03 | Limite | La recette de `dev` (D-10) se fait sur le poste du membre qui teste : il n'y a pas d'environnement de recette partagé | Le POC tourne sans cloud (`.claude/rules/poc-rules.md`) | Un résultat de recette dépend du poste : « ça marche chez moi » | L'environnement de recette de D-11, une fois GF-64 et GF-65 faits | 2026-12-13 | Ouverte |
 | DL-05 | Limite | Le chemin de la règle d'or de lisibilité, rangée dans le plugin `code`, est écrit dans le `CLAUDE.md` de la racine (import `@`) | Un import `@` n'accepte pas de variable, et la règle doit vivre dans le plugin `code` ([décision du 19/12](consignes-et-decisions.md#décisions-confirmées-avec-lutilisateur)) | Le fichier déplacé ou renommé dans le plugin : la règle n'est plus chargée tant que l'import n'est pas corrigé | Un moyen de charger la règle depuis le plugin lui-même, sans chemin dans le `CLAUDE.md` | 2026-12-19 | Ouverte |
+| DL-06 | Limite | Les rulesets de `.github/rulesets/` (pour `dev`, `main` et les tags `v*`) ne s'appliquent pas : sur un dépôt privé, rulesets, protection de branche et `CODEOWNERS` demandent l'offre Pro, Team ou Enterprise, et l'organisation est sur l'offre Free ([recherche](recherches/github-free-branch-protection.md)) | Projet pédagogique : les rulesets, créés sur GitHub comme si l'offre les appliquait, montrent la protection visée ; le dépôt reste privé et sur l'offre gratuite ([décision du 20/12](consignes-et-decisions.md#décisions-confirmées-avec-lutilisateur)) | Une PR se fusionne avec un contrôle rouge et sans relecture ; une branche peut être réécrite par un force-push, et `main` supprimée ; si l'offre changeait, la revue obligatoire bloquerait toute PR tant qu'aucun autre membre n'approuve | Un dépôt public, ou l'offre Pro, Team ou Enterprise | 2026-12-20 | Ouverte |
 
 ---
 

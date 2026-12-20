@@ -5,9 +5,8 @@ name: Sonar
 # Config lives in sonar-project.properties (sonar.qualitygate.wait=true).
 #
 # Bootstrap note: while SONAR_TOKEN is not set this job self-skips with a warning
-# so `dev` and `main` stay green. Once the token is configured, add "sonar" to the
-# required status checks in .github/rulesets/dev-branch-ruleset.json and
-# .github/rulesets/main-branch-ruleset.json.
+# so `dev` stays green. The dev ruleset requires "sonar"; the main ruleset does
+# not, because this workflow only runs for `dev` and the PRs that target it.
 
 # SonarQube Cloud Free analyses only the main branch (`dev`) and the PRs
 # that target it (docs/sonar.md).

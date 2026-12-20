@@ -202,12 +202,12 @@ et `Done` reste manuel, après les preuves de la DoD.
   gitleaks bloque un secret avant le commit.
 - Job CI `jira-key` ([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) :
   échoue si ni la branche ni le titre de PR ne portent de clé. Il signale sans
-  bloquer : l'offre GitHub Free de l'organisation ne permet ni ruleset ni
-  protection de branche, donc aucun contrôle n'est requis pour fusionner
-  ([recherche](recherches/github-free-branch-protection.md)).
-- Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) désigne les relecteurs
-  (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`) ; pour la même raison, GitHub ne
-  peut pas rendre leur approbation obligatoire.
+  bloquer : les rulesets de `dev` et `main` l'exigent, mais l'offre GitHub Free
+  ne les applique pas sur un dépôt privé ([ci-cd.md](ci-cd.md) §3).
+- Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) nomme les relecteurs
+  (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`). Pour la même raison, GitHub
+  n'applique pas ce fichier : il ne demande aucune relecture et ne rend aucune
+  approbation obligatoire.
 
 ## 4. Risques et arbitrages
 

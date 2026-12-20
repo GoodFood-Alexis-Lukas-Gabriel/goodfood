@@ -1,9 +1,9 @@
 # Revue croisée : sur un POC à trois, toute PR doit être approuvée par un autre
 # développeur (cf. docs/plan-realisation.md §2.1 « aucun service connu d'une seule
-# personne »). La règle catch-all ci-dessous désigne les relecteurs. L'offre
-# GitHub Free de l'organisation ne permet ni ruleset ni protection de branche :
-# GitHub ne peut donc pas rendre leur approbation obligatoire
-# (docs/recherches/github-free-branch-protection.md).
+# personne »). La règle catch-all ci-dessous nomme les relecteurs. Sur ce dépôt
+# privé, l'offre GitHub Free de l'organisation n'applique pas ce fichier : GitHub
+# ne demande aucune relecture et ne rend aucune approbation obligatoire, même si
+# les rulesets l'exigent (docs/ci-cd.md §3 et §4).
 #
 # Quand le développeur Spring Boot et la répartition Python/.NET seront figés
 # (§5 du cadrage), décommenter les lignes spécifiques pour orienter la

@@ -51,18 +51,25 @@ Settings → Advanced Security :
 
 Le rôle de chaque branche (`dev`, recette, passage dans `main`) est décrit dans [pilotage-soutenance.md](pilotage-soutenance.md) §3.
 
-Importer les deux rulesets : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/dev-branch-ruleset.json`, puis `.github/rulesets/main-branch-ruleset.json`.
-Les deux imposent : PR obligatoire, ≥ 1 review, review CODEOWNERS, pas de force-push/suppression, et les checks requis `ci-gate` + `secrets` + `dependencies`. Ils diffèrent sur la fusion : squash seul vers `dev` (historique linéaire), commit de fusion seul vers `main`, pour y garder les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)).
+**Ces rulesets ne bloquent rien.** Le dépôt est privé et l'organisation est sur l'offre GitHub Free : GitHub n'y applique ni ruleset, ni protection de branche, ni `CODEOWNERS` ([recherche](recherches/github-free-branch-protection.md)). L'équipe les crée quand même, réglés comme si l'offre les appliquait, pour montrer la protection visée. Une PR peut donc être fusionnée avec un contrôle rouge et sans relecture ([livret Scrum](livret-scrum.md), DL-06).
 
-Ajouter `sonar` à la liste `required_status_checks` des deux rulesets une fois `SONAR_TOKEN` configuré.
+Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset*.
 
-Settings → General :
+| Fichier | Cible | Ce qu'il exige |
+|---|---|---|
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies` et `sonar`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
+| `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
+| `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
+
+Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
+
+Settings → General, réglages que GitHub applique :
 - *Default branch* : `dev` ;
-- *Pull Requests* : cocher **Allow merge commits** et **Allow squash merging**, décocher **Allow rebase merging** ; cocher **Automatically delete head branches** (la règle `deletion` des rulesets empêche cette suppression pour `dev` et `main`).
+- *Pull Requests* : cocher **Allow merge commits** et **Allow squash merging**, décocher **Allow rebase merging** ; cocher **Automatically delete head branches**. Elle ne supprime pas `dev` après la PR `dev` → `main` : GitHub demande de choisir une autre branche par défaut avant de supprimer celle-ci.
 
 ### 4. CODEOWNERS
 
-`.github/CODEOWNERS` référence des équipes fictives (`@goodfood/*`). Les remplacer par de vrais `@utilisateurs` ou `@org/team`, sinon la règle *require code owner review* bloque toutes les PR.
+`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Sur notre offre, GitHub ne l'applique pas : il ne demande aucune relecture, et la revue `CODEOWNERS` exigée par les rulesets ne bloque rien (§3).
 
 ## Ajout d'un service dans la chaîne
 
