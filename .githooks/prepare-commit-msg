@@ -1,0 +1,25 @@
+#!/bin/sh
+# Prefixe automatiquement le message avec la cle Jira tiree du nom de branche
+# (ex. branche feature/GF-302-order-api -> "GF-302: ...") quand elle manque.
+# Confort uniquement : la verification stricte reste dans commit-msg.
+
+msg_file="$1"
+src="$2"   # "message", "template", "merge", "squash", "commit" (amend), ou vide
+
+case "$src" in
+  merge|squash|commit) exit 0 ;;
+esac
+
+branch="$(git symbolic-ref --short HEAD 2>/dev/null)" || exit 0
+key="$(echo "$branch" | grep -oE 'GF-[0-9]+' | head -n 1)"
+[ -z "$key" ] && exit 0
+
+# Deja une cle dans le message ? ne rien faire.
+if grep -qE '(^|[^A-Za-z])GF-[0-9]+([^A-Za-z0-9]|$)' "$msg_file"; then
+  exit 0
+fi
+
+tmp="$(mktemp)"
+printf '%s: ' "$key" > "$tmp"
+cat "$msg_file" >> "$tmp"
+mv "$tmp" "$msg_file"

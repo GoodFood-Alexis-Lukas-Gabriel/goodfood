@@ -1,17 +1,20 @@
-# Voir docs/plan-realisation.md (lot Spring Boot, contraintes de repartition) et
-# docs/pilotage-soutenance.md (tracabilite Git) - revue croisee, aucun service connu
-# d'une seule personne. Remplacer les equipes ci-dessous par de vrais @handles GitHub
-# (ou @org/team). Une PR touchant un chemin requiert la revue de son owner.
+# Revue croisée : sur un POC à trois, toute PR doit être approuvée par un autre
+# développeur (cf. docs/plan-realisation.md §2.1 « aucun service connu d'une seule
+# personne »). La règle catch-all ci-dessous désigne les relecteurs. L'offre
+# GitHub Free de l'organisation ne permet ni ruleset ni protection de branche :
+# GitHub ne peut donc pas rendre leur approbation obligatoire
+# (docs/recherches/github-free-branch-protection.md).
+#
+# Quand le développeur Spring Boot et la répartition Python/.NET seront figés
+# (§5 du cadrage), décommenter les lignes spécifiques pour orienter la
+# relecture vers la bonne personne.
 
-# --- Lot developpeur Spring Boot ---
-/.github/                          @goodfood/spring-dev
-/gateway/                          @goodfood/spring-dev
-/infra/                            @goodfood/spring-dev
-/services/notification-service/    @goodfood/spring-dev
+*   @Kizz4 @sogluk76 @AlexisMettendorff
 
-# --- A repartir entre les deux autres developpeurs (revue croisee) ---
-/services/                         @goodfood/backend
-/apis/                             @goodfood/backend
-/tests/                            @goodfood/backend
-/apps/customer-web/                @goodfood/frontend
-/apps/courier-mobile/              @goodfood/mobile
+# --- Spécialisation à activer plus tard ---
+# /.github/                       @<dev-spring-boot>
+# /gateway/                       @<dev-spring-boot>
+# /infra/                         @<dev-spring-boot>
+# /services/notification-service/ @<dev-spring-boot>
+# /apps/customer-web/             @<dev-web>
+# /apps/courier-mobile/           @<dev-mobile>

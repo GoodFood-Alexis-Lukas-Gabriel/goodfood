@@ -1,0 +1,27 @@
+#!/bin/sh
+# Rejette un commit dont le message ne contient pas de cle Jira (GF-<numero>).
+# Voir docs/pilotage-soutenance.md section 3.
+#
+# Contournements :
+#   - commits de merge / revert / fixup / squash : ignores
+#   - ponctuel : JIRA_SKIP=1 git commit ...
+
+msg_file="$1"
+first_line="$(head -n 1 "$msg_file")"
+
+case "$first_line" in
+  "Merge "*|"Revert "*|"fixup! "*|"squash! "*|"amend! "*) exit 0 ;;
+esac
+
+[ "${JIRA_SKIP:-}" = "1" ] && exit 0
+
+if echo "$first_line" | grep -qE '(^|[^A-Za-z])GF-[0-9]+([^A-Za-z0-9]|$)'; then
+  exit 0
+fi
+
+cat >&2 <<'EOF'
+x Message de commit sans cle Jira.
+  Attendu : "GF-<numero>: resume" -- ex. "GF-302: add POST /orders endpoint"
+  Contournement ponctuel : JIRA_SKIP=1 git commit ...
+EOF
+exit 1

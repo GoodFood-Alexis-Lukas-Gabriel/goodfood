@@ -1,0 +1,42 @@
+name: PR lint
+
+# Exige une clé Jira (GF-<n>) dans le nom de branche ou le titre de la PR.
+# Pendant de commit-msg côté Pull Request (docs/pilotage-soutenance.md §3).
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-lint-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  jira-key:
+    name: jira-key
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a Jira key
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          case "$HEAD_REF" in
+            dependabot/*|renovate/*)
+              echo "Branche automatisée ($HEAD_REF) - contrôle ignoré."
+              exit 0 ;;
+          esac
+
+          pattern='GF-[0-9]+'
+          if printf '%s' "$HEAD_REF" | grep -qE "$pattern" \
+             || printf '%s' "$PR_TITLE" | grep -qE "$pattern"; then
+            echo "OK - clé Jira détectée."
+            exit 0
+          fi
+
+          echo "::error::Aucune clé Jira 'GF-<n>' dans la branche ('$HEAD_REF') ni dans le titre de PR ('$PR_TITLE')."
+          echo "Renommer la branche (ex. feature/GF-302-order-api) ou corriger le titre (ex. 'GF-302: API Commande')."
+          exit 1

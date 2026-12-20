@@ -171,6 +171,39 @@ Sous-tâches :
 Noms de branches, messages de commit et titres de PR, avec des exemples :
 [git-conventions.md](git-conventions.md).
 
+### Mise en œuvre
+
+**Connexion Jira ↔ GitHub.** L'app *GitHub for Jira* est installée et l'organisation
+`GoodFood-Alexis-Lukas-Gabriel` (repo `goodfood`) est connectée. Jira détecte alors
+la clé `GF-…` dans les branches, commits et Pull Requests et l'affiche dans le
+panneau *Development* de chaque issue.
+
+**Automatisations Jira** (*Project settings → Automation*) :
+
+| Déclencheur GitHub | Transition de l'issue |
+|---|---|
+| Branch created | `In Progress` |
+| Pull request created | `In Review` |
+| Pull request merged | `In Test` |
+
+*Smart commits* désactivés : seules les automatisations ci-dessus changent un statut,
+et `Done` reste manuel, après les preuves de la DoD.
+
+**Garde-fous dans le dépôt** :
+
+- Hooks locaux, lancés par prek — à activer une fois par clone (voir
+  [.githooks/README.md](../.githooks/README.md)). `commit-msg` bloque un message
+  sans clé Jira ; `prepare-commit-msg` préfixe automatiquement depuis le nom de branche ;
+  gitleaks bloque un secret avant le commit.
+- Job CI `jira-key` ([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) :
+  échoue si ni la branche ni le titre de PR ne portent de clé. Il signale sans
+  bloquer : l'offre GitHub Free de l'organisation ne permet ni ruleset ni
+  protection de branche, donc aucun contrôle n'est requis pour fusionner
+  ([recherche](recherches/github-free-branch-protection.md)).
+- Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) désigne les relecteurs
+  (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`) ; pour la même raison, GitHub ne
+  peut pas rendre leur approbation obligatoire.
+
 ## 4. Risques et arbitrages
 
 ### Tâche : maintenir le registre des risques
