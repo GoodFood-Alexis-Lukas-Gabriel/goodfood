@@ -35,6 +35,7 @@ Sonar (un projet par module, branche principale `dev`, outil d'analyse par langa
 | `SONAR_HOST_URL` | variable | si SonarQube auto-hébergé | Vide ⇒ SonarCloud. |
 | `GITHUB_TOKEN` | fourni | — | Push GHCR, commentaires PR (aucune action requise). |
 | `GITLEAKS_LICENSE` | secret | oui (le dépôt appartient à une organisation) | Licence gratuite de `gitleaks-action` (gitleaks.io), lue par le job `secrets`. Sans elle, le job échoue. La créer aussi dans *Secrets and variables → Dependabot* : les PR de Dependabot ne voient pas les secrets Actions ([recherche](recherches/ci-scanner-actions.md)). |
+| `ACTIONS_LOCK_TOKEN` | secret | oui | Jeton personnel « fine-grained » limité aux dépôts publics, sans aucune permission, créé sur le compte de Gabriel. Le job `actions-lockfile` s'en sert pour vérifier en ligne le fichier de verrouillage : le jeton du job ne suffit pas, car l'organisation `aquasecurity` filtre les adresses IP et GitHub lui refuse la lecture de `trivy-action` ([recherche](recherches/github-actions-supply-chain.md)). Sans lui, le job échoue. Le renouveler avant son expiration. Le créer aussi dans *Secrets and variables → Dependabot*, comme `GITLEAKS_LICENSE`. |
 
 Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés vivront dans des Secrets Kubernetes gérés dans l'infrastructure.
 
