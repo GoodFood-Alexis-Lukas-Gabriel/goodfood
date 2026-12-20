@@ -25,7 +25,7 @@ jobs:
       modules: ${{ steps.scan.outputs.modules }}
       count: ${{ steps.scan.outputs.count }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
       - id: scan
         run: |
           modules="$(bash .github/scripts/detect-modules.sh)"
@@ -45,11 +45,11 @@ jobs:
       matrix:
         module: ${{ fromJson(needs.detect.outputs.modules) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
 
       - name: Set up JDK 21
         if: matrix.module.type == 'maven' || matrix.module.type == 'gradle'
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '21'
@@ -57,13 +57,13 @@ jobs:
 
       - name: Set up .NET 8
         if: matrix.module.type == 'dotnet'
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v6.1.0
         with:
           dotnet-version: '8.0.x'
 
       - name: Set up Node 20
         if: matrix.module.type == 'node'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v4.4.0
         with:
           node-version: '20'
 
@@ -89,7 +89,7 @@ jobs:
 
       - name: Publish test report
         if: always()
-        uses: mikepenz/action-junit-report@v4
+        uses: mikepenz/action-junit-report@v4.3.1
         with:
           check_name: tests (${{ matrix.module.name }})
           require_tests: false
@@ -101,7 +101,7 @@ jobs:
 
       - name: Upload test & coverage artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: test-output-${{ matrix.module.name }}
           path: |

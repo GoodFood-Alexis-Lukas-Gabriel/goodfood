@@ -29,7 +29,7 @@ jobs:
     name: sonar
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           fetch-depth: 0  # full history for accurate blame / new-code detection
 
@@ -48,14 +48,14 @@ jobs:
       - name: Download CI test artifacts (coverage)
         if: steps.guard.outputs.run == 'true'
         continue-on-error: true
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           pattern: test-output-*
           path: ci-artifacts
 
       - name: SonarQube scan (waits for Quality Gate)
         if: steps.guard.outputs.run == 'true'
-        uses: SonarSource/sonarqube-scan-action@v6
+        uses: SonarSource/sonarqube-scan-action@v6.0.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           # An unset variable reads as an empty string, which the scanner rejects:
