@@ -185,14 +185,20 @@ panneau *Development* de chaque issue.
 
 **Automatisations Jira** (*Project settings → Automation*) :
 
-| Déclencheur GitHub | Transition de l'issue |
+| Déclencheur GitHub | Statut visé |
 |---|---|
-| Branch created | `In Progress` |
-| Pull request created | `In Review` |
-| Pull request merged | `In Test` |
+| Branch created | `En dev` |
+| Pull request created | `En cours de revue` |
+| Pull request merged | `A tester` |
+
+Les trois règles visent les statuts du projet Jira, en français. Chacune agit sur
+le ticket dont la clé est dans la branche ou la Pull Request qui la déclenche.
+L'offre Jira Free limite l'automatisation à 150 étapes par mois pour tout le site ;
+une fois ce quota épuisé, les règles s'arrêtent jusqu'à sa remise à zéro
+([recherche](recherches/jira-smart-commits.md)).
 
 *Smart commits* désactivés : seules les automatisations ci-dessus changent un statut,
-et `Done` reste manuel, après les preuves de la DoD.
+et `Terminé` reste manuel, après les preuves de la DoD.
 
 **Garde-fous dans le dépôt** :
 
