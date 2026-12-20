@@ -96,6 +96,26 @@ Une Story est `Done` si :
 - le composant est déployable dans Minikube ;
 - les critères d'acceptation sont démontrés.
 
+La DoD vaut pour la Story, qui peut demander plusieurs Pull Requests : une PR
+n'a pas à rendre sa Story `Done` à elle seule. Dans la PR, chaque case des
+critères d'acceptation, de la relecture et de la DoD porte une de ces quatre
+marques :
+
+- `[x]` : prouvé, avec le lien vers la preuve ;
+- barré (`~~…~~`), avec la raison : sans objet pour cette Story, par exemple
+  les probes pour une Story sans service ;
+- `[ ]` suivi de « après fusion » ou de « dans GF-<n> », et de l'endroit où ce
+  sera vérifié, par exemple « après fusion : vérifié à la première fusion de
+  `dev` vers `main` » pour un workflow qui ne tourne que sur `main` ;
+- `[ ]` suivi de « aucune relecture », pour les seules cases de la relecture
+  et de la revue : la PR n'a été relue par personne, pas même par son auteur à
+  la fusion. Cette marque ne sert que tant que les relectures entre membres
+  sont suspendues ([décision du 19/12/2026](consignes-et-decisions.md#décisions-confirmées-avec-lutilisateur)) ;
+  la case reste non prouvée.
+
+La PR peut être fusionnée dans `dev` quand chaque case porte une marque. La
+Story passe `Done` dans Jira quand tout ce qui s'applique à elle est prouvé.
+
 ### Tâche : organiser les sprints
 
 Découpage initial proposé :
