@@ -11,7 +11,7 @@
 - Une ligne comme `uses: aquasecurity/trivy-action@v0.36.0` lance, à chaque run, le code vers lequel ce tag pointe ce jour-là, avec les droits et les secrets du job. Le tag appartient à l'auteur de l'action : s'il bouge, notre CI lance un autre code alors que notre dépôt n'a pas changé.
 - C'est arrivé à `trivy-action`, l'action de scan de notre CI. Le 19/03/2026, un attaquant a déplacé 76 de ses 77 tags vers un code qui lisait la mémoire du runner pour y prendre les secrets, puis les envoyait à `scan.aquasecurtiy.org`, un domaine qui imite celui de l'éditeur, Aqua. L'attaque a duré environ 12 heures.
 - L'attaquant avait volé, le 28/02/2026, un jeton du robot `aqua-bot` par un workflow d'Aqua (d'après Snyk). Aqua avait ensuite changé ses secrets, mais sans les révoquer tous en même temps (avis de sécurité). Avec le classement de l'OWASP ci-dessous, on y lit trois risques à la suite : une pipeline empoisonnée, des secrets mal gardés, puis une dépendance piégée pour tous les utilisateurs de l'action.
-- Notre réponse : le fichier de verrouillage fige chaque action, et les actions qu'elle appelle, sur un commit précis. Au lancement, GitHub refuse un commit qui n'existe que dans un fork. Dependabot met le fichier à jour dans ses PR.
+- Notre réponse : le fichier de verrouillage fige chaque action, et les actions qu'elle appelle, sur un commit précis. Au lancement, GitHub refuse un commit qui n'existe que dans un fork. Dependabot met le fichier à jour dans ses PR. Essayé chez nous le 20/12/2026 : une ligne `uses:` changée sans mettre le fichier à jour, et GitHub refuse de lancer le workflow.
 
 ### Les types d'attaques
 
@@ -54,6 +54,7 @@ Par rapport au SHA écrit à la main, le fichier garde un numéro de version dan
 - Aucun workflow n'utilise `pull_request_target` ni `workflow_run`. `pr-lint.yml` passe le titre de la PR et le nom de la branche par des variables d'environnement, comme GitHub le conseille.
 - Le dépôt a été créé le 10/09/2026, après l'attaque de `trivy-action` ([ci-scanner-actions.md](ci-scanner-actions.md)).
 - Le risque DEV-3 de la [stratégie de tests](../test-strategy.md) prévoit « Chaque action est épinglée par son empreinte (SHA) ; un contrôle en PR le vérifie », et note l'écart d'aujourd'hui : ce contrôle devient le fichier de verrouillage (GF-66).
+- Essai du 20/12/2026, sur une branche jetable tirée de celle de GF-66, qui ajoute le fichier : dans `security.yml`, une ligne passe de `actions/checkout@v4.4.0`, la version figée, à `@v4.3.0`, sans que le fichier soit mis à jour. Avant le push, `gh actions-lock --verify-local` signale l'écart (« ref-changed »). Sur GitHub, le lancement à la main est refusé (HTTP 422) et aucun run n'est créé : « failed to parse workflow: Invalid dependency lockfile ".github/workflows/actions.lock": workflow ".github/workflows/security.yml" references actions not present in the lockfile: actions/checkout@v4.3.0 ». Le fichier s'applique donc à notre dépôt privé, sur l'offre Free, malgré l'en-tête « GitHub Enterprise Cloud » de la page de mise en place.
 
 ## Sources
 
@@ -83,11 +84,11 @@ Par rapport au SHA écrit à la main, le fichier garde un numéro de version dan
 - GhostAction, https://blog.gitguardian.com/ghostaction-campaign-3-325-secrets-stolen/ : « affecting 327 GitHub users across 817 repositories … exfiltrated 3,325 secrets ».
 - Codecov, https://about.codecov.io/apr-2021-post-mortem/ : « A customer performing SHASUM checking on the Bash Uploader noticed a discrepancy between the SHA256 reported on GitHub and their own calculated SHA256 ».
 - Noms trompeurs ou repris : Orca, https://orca.security/resources/blog/typosquatting-in-github-actions/ ; Palo Alto Networks, https://www.paloaltonetworks.com/blog/cloud-security/github-actions-worm-dependencies/.
-- Notre dépôt, 20/12/2026 : `uses:`, `permissions:`, `secrets.` et déclencheurs relevés avec `grep` dans `.github/workflows/`.
+- Notre dépôt, 20/12/2026 : `uses:`, `permissions:`, `secrets.` et déclencheurs relevés avec `grep` dans `.github/workflows/` ; essai du fichier de verrouillage avec `gh actions-lock --verify-local` et `gh workflow run` (messages cités dans « Chez nous »).
 
 ## Limites
 
-- Le fichier de verrouillage n'a jamais été essayé ici. Les annonces de GitHub nomment l'offre Free sans parler des dépôts privés, et la page de mise en place porte « GitHub Enterprise Cloud » dans son en-tête : seul un essai dira s'il s'applique à notre dépôt.
+- Le fichier de verrouillage n'a été essayé que dans un sens : un lancement à la main refusé (« Chez nous »). Pas encore vus : un run qui passe avec le fichier, qui se verra dans la PR de GF-66, et la réponse de GitHub à un push ou à une PR dont un workflow ne correspond plus au fichier.
 - La doc ne dit pas quel message voit un job refusé par la liste des actions permises, ni si cette liste filtre aussi les actions appelées par une action permise.
 - Rien n'est écrit sur la disponibilité des releases immuables pour un dépôt privé.
 - Le billet d'Aqua sur l'attaque (aquasec.com) est resté bloqué par Cloudflare (403) le 20/12/2026 : les faits sur Trivy viennent de l'avis de sécurité, de Snyk et de StepSecurity. Le vol du jeton le 28/02/2026 par un workflow d'Aqua n'a que Snyk pour source.
