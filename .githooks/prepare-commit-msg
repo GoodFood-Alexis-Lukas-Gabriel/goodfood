@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prefixe automatiquement le message avec la cle Jira tiree du nom de branche
-# (ex. branche feature/GF-302-order-api -> "GF-302: ...") quand elle manque.
+# (ex. branche feat/GF-38-order-api -> "GF-38: ...") quand elle manque.
 # Confort uniquement : la verification stricte reste dans commit-msg.
 
 msg_file="$1"

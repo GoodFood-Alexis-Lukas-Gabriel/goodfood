@@ -38,5 +38,5 @@ jobs:
           fi
 
           echo "::error::Aucune clé Jira 'GF-<n>' dans la branche ('$HEAD_REF') ni dans le titre de PR ('$PR_TITLE')."
-          echo "Renommer la branche (ex. feature/GF-302-order-api) ou corriger le titre (ex. 'GF-302: API Commande')."
+          echo "Renommer la branche (ex. feat/GF-38-order-api) ou corriger le titre (ex. 'GF-38: API Commande')."
           exit 1
