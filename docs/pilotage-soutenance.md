@@ -31,11 +31,11 @@ Les Epics minimales sont :
 |---|---|---|
 | EP-00 Pilotage et Scrum | Organisation, sprints, risques et REX | À désigner |
 | EP-01 Gateway et Auth | Spring Cloud Gateway et Keycloak | Développeur Spring Boot |
-| EP-02 Catalog | Catalogue minimal | À répartir |
-| EP-03 Order | Commande et statuts | À répartir |
-| EP-04 Saga | Orchestration et compensations | À répartir |
-| EP-05 Payment | Stripe Sandbox et Mock | À répartir |
-| EP-06 Delivery | Mission, GPS, MongoDB et temps réel | À répartir |
+| EP-02 Catalog | Catalogue minimal | Alexis (D-01) |
+| EP-03 Order | Commande et statuts | Alexis (D-01) |
+| EP-04 Saga | Orchestration et compensations | À répartir, une fois les autres services développés (D-01) |
+| EP-05 Payment | Stripe Sandbox et Mock | Lukas (D-01) |
+| EP-06 Delivery | Mission, GPS, MongoDB et temps réel | Lukas (D-01) |
 | EP-07 Web Client | Parcours de commande React | À répartir |
 | EP-08 Mobile Livreur | Mission, itinéraire et livraison | À répartir |
 | EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |

@@ -37,7 +37,7 @@ La fin du cours ouvre sur « Et ensuite » : signature des images, contrôleur d
 1. **Schéma du cycle de vie en boucle, avec un contrôle de sécurité par phase** (code : secrets, lint, SAST ; build : SCA ; image : Trivy ; pré-prod : DAST ; exploitation : supervision, scan récurrent ; retour vers la planification). Sert : « cycle de vie ... tient compte de la démarche DevSecOps ».
 2. **Dire explicitement ce que le POC ne fait pas : SAST et DAST.** Le grep sur `docs/` et `.github/workflows/` ne trouve ni Semgrep, ni CodeQL, ni ZAP. Sonar fait de l'analyse de code mais le cours distingue SAST (code) de DAST (application lancée). Piste : les placer dans le schéma et la politique, avec le DAST en pré-production (Minikube) même s'il reste manuel ou décrit seulement. Sert : types de tests dans le pipeline ; attributs de qualité (sécurité).
 3. **Politique de sécurité = ces contrôles + boucle d'amélioration continue.** Le cours propose un scan récurrent hors déploiement (une faille sort sans redéploiement) et un outil central qui rassemble les rapports. Le cron hebdomadaire de `security.yml` en est une version simple, à présenter comme telle. Sert : « amélioration continue ».
-4. **Inventaire du parc applicatif** : le cours le fait par SCA (liste des composants et de leurs versions). Piste : lier l'inventaire des services du POC (5 services, 2 applis, images, dépendances) à la sortie du scan ; le cours ne parle pas de SBOM, ne pas l'affirmer. Sert : consignes §3, premier point.
+4. **Inventaire du parc applicatif** : le cours le fait par SCA (liste des composants et de leurs versions). Piste : lier l'inventaire des services du POC (5 services, 2 applis, images, dépendances) à la sortie du scan ; le cours ne parle pas de SBOM, ne pas l'affirmer. Sert : consignes §3, premier point. Vérifié le 18/12 dans la documentation de Trivy (pas dans le cours) : `trivy image --format cyclonedx --output <fichier> <image>` produit la liste des composants d'une image (SBOM) ; ce format coupe la recherche de failles, sauf avec `--scanners vuln`.
 5. **Place des incidents de sécurité dans la boucle** : une faille trouvée par un scan, ou un secret détecté, déclenche correction puis nouveau passage du pipeline (le cours le montre pour les secrets, le SCA et l'image : avant/après). Piste : réutiliser le scénario « secret détecté ou scan en échec » de `docs/qualite-exploitation.md` comme exemple de gestion d'incident. Sert : consignes §3, dernier point (la méthode de gestion des risques de projet est dans `risk-management.md`).
 6. **Supervision** : le cours n'en traite que comme « scan récurrent ». La supervision du POC (Prometheus, Grafana, journalisation) vient de `docs/`, pas du cours.
 7. Éléments « Et ensuite » (signature d'images, contrôleur d'admission, outil à l'exécution) : à citer au plus comme évolutions possibles, pas dans le POC.
@@ -52,6 +52,9 @@ Cours (relatifs au dossier de cours) :
 Dépôt :
 - `docs/ci-cd.md`, `docs/qualite-exploitation.md` (§2), `.github/workflows/security.yml` (lu en entier), `.github/workflows/ci.yml` (en-têtes de jobs), `.github/CLAUDE.md`.
 - Consignes (§2, §3) et grille : textes extraits dans le dossier temporaire de la séance.
+
+Documentation :
+- Trivy, guide SBOM (`docs/guide/supply-chain/sbom.md` du dépôt `aquasecurity/trivy`), lu par Context7 le 18/12/2026.
 
 ## Limites
 - Non lus : `B1_Cours/DevOps/` autres fichiers (installation du lab, VM, `vulnweb`), `B3_Cours/CyberSecu/` (aucun fichier ouvert), `B1_Cours/Audit/` (seulement une recherche de mots, pour « inventaire » : rien d'utile sur le parc applicatif logiciel).
