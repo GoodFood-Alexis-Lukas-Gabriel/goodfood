@@ -31,7 +31,8 @@
           { "context": "ci-gate" },
           { "context": "jira-key" },
           { "context": "secrets" },
-          { "context": "dependencies" }
+          { "context": "dependencies" },
+          { "context": "actions-lockfile" }
         ]
       }
     }

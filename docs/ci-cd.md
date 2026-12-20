@@ -58,13 +58,13 @@ Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rule
 
 | Fichier | Cible | Ce qu'il exige |
 |---|---|---|
-| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies` et `sonar`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar` et `actions-lockfile`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
 | `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
 | `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
 
 Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
 
-Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12.
+Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12. Le contrôle `actions-lockfile` (GF-66) est venu après leur création : l'ajouter aussi aux contrôles requis des rulesets `dev` et `main` sur GitHub.
 
 Settings → General, réglages que GitHub applique :
 - *Default branch* : `dev` ;
