@@ -1,0 +1,9 @@
+# Constats de Gitleaks reconnus comme faux positifs, un par ligne, sous la forme
+# de leur empreinte (commit:fichier:règle:ligne). Chaque empreinte garde sa raison
+# juste au-dessus. Décision : docs/consignes-et-decisions.md, « Faux positif de Gitleaks ».
+
+# 20/12/2026 : exemple d'en-tête « Idempotency-Key: <UUID> » dans le README d'Order,
+# section « Créer une commande » (commit du 18/12/2026, GF-38). Ce n'est pas un secret :
+# le client choisit cette clé pour qu'une demande renvoyée retrouve la commande déjà
+# créée (contrat d'Order, opération PlaceOrder).
+8ff613c7ac110d96095816a56c585123b12662ef:services/order-service/README.md:generic-api-key:97
