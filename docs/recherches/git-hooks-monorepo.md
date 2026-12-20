@@ -32,7 +32,7 @@
 - **Où prek s'installe :** avec Git 2.54 ou plus, `prek install` enregistre ses hooks dans la config Git locale (`hook.prek-managed-<type>.event` et `.command`), sans écrire de fichier. Les scripts de `.githooks/` restent intacts. Git lance d'abord les hooks de sa config, puis le script du dossier de hooks (`git help hook` : « hookdir is run last »). Avant Git 2.54, prek écrit des fichiers dans le dossier de hooks (doc de prek, `cookbook.md`).
 - **Config essayée :** les deux scripts d'Alexis en hooks `repo: local` (`language: script`, étapes `prepare-commit-msg` et `commit-msg`), plus le hook `gitleaks` v8.30.1. Sans `core.hooksPath`, un seul `prek install` suffit.
 - **Résultats :**
-  - Le message « ajout endpoint » sur `feature/GF-302-order-api` devient « GF-302: ajout endpoint ».
+  - Le message « ajout endpoint » sur `feature/GF-302-order-api` devient « GF-302: ajout endpoint ». `GF-302` est le numéro d'avant Jira de l'API Commande, aujourd'hui GF-38.
   - Le même message sur une branche sans clé est refusé.
   - Une fausse clé Stripe ajoutée au commit est refusée (`stripe-access-token`). Si elle n'est pas dans le commit, celui-ci passe.
   - Un `.pre-commit-config.yaml` dans `services/order-service/` ne tourne que si le commit touche ce dossier, dans ce dossier et avec des chemins relatifs. Le gitleaks de la racine voit aussi les fichiers du service. `prek run --all-files services/order-service/` lance ce seul service.

@@ -21,7 +21,7 @@ fi
 
 cat >&2 <<'EOF'
 x Message de commit sans cle Jira.
-  Attendu : "GF-<numero>: resume" -- ex. "GF-302: add POST /orders endpoint"
+  Attendu : "GF-<numero>: resume" -- ex. "GF-38: add POST /orders endpoint"
   Contournement ponctuel : JIRA_SKIP=1 git commit ...
 EOF
 exit 1

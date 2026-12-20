@@ -331,18 +331,18 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 
 | Risque accepté | Pourquoi il sort du POC (cadrage) | Ce qui ferait y revenir |
 |---|---|---|
-| Commande sur un prix ou une disponibilité périmés : le menu change pendant qu'un client commande (partie retirée d'APP-2) | Le catalogue est « préchargé » (§3.1) et son API ne fait que lire (GF-202 : `GET` seulement) ; Restaurant Service et Local Assortment Service sont hors POC (§4) : personne ne change le menu pendant la démonstration | Un rôle ou un service qui modifie le catalogue |
-| Aucun livreur n'accepte la mission dans un délai donné (partie retirée d'APP-11) | Le POC a un livreur de démonstration (`demo-livreur`, GF-103) ; aucun délai d'acceptation n'est demandé | Plusieurs livreurs réels |
-| Un livreur accepte la mission puis ne livre pas : la cliente est débitée sans repas, puisque le prélèvement se fait à l'acceptation (APP-4) | Le cadrage (GF-601) et l'[architecture](architecture-technique.md) (§4) ne prévoient qu'un échec côté livraison, la création impossible ; la reprise d'une mission abandonnée n'est pas demandée. Dans le POC, ce cas se règle à la main | Passage en production |
-| Le livreur confirme la livraison sans être à l'adresse | Le cadrage demande un bouton de confirmation de livraison (GF-801), sans preuve de livraison | Passage en production |
+| Commande sur un prix ou une disponibilité périmés : le menu change pendant qu'un client commande (partie retirée d'APP-2) | Le catalogue est « préchargé » (§3.1) et son API ne fait que lire (GF-35 : `GET` seulement) ; Restaurant Service et Local Assortment Service sont hors POC (§4) : personne ne change le menu pendant la démonstration | Un rôle ou un service qui modifie le catalogue |
+| Aucun livreur n'accepte la mission dans un délai donné (partie retirée d'APP-11) | Le POC a un livreur de démonstration (`demo-livreur`, GF-30) ; aucun délai d'acceptation n'est demandé | Plusieurs livreurs réels |
+| Un livreur accepte la mission puis ne livre pas : la cliente est débitée sans repas, puisque le prélèvement se fait à l'acceptation (APP-4) | Le cadrage (GF-51) et l'[architecture](architecture-technique.md) (§4) ne prévoient qu'un échec côté livraison, la création impossible ; la reprise d'une mission abandonnée n'est pas demandée. Dans le POC, ce cas se règle à la main | Passage en production |
+| Le livreur confirme la livraison sans être à l'adresse | Le cadrage demande un bouton de confirmation de livraison (GF-59), sans preuve de livraison | Passage en production |
 | La cliente annule sa commande après le prélèvement | Le parcours minimal ([architecture](architecture-technique.md), §3) n'a pas d'annulation par la cliente | Une annulation ajoutée au parcours |
-| Positions GPS gardées sans limite de durée, ou encore envoyées après la fin de la mission | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-602, testé par AUTH-2) ; il ne fixe ni durée de conservation ni arrêt de la collecte. Les données sont celles de la démonstration, recréées à chaque environnement (GF-1103) | Passage en production avec de vrais livreurs |
+| Positions GPS gardées sans limite de durée, ou encore envoyées après la fin de la mission | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe ni durée de conservation ni arrêt de la collecte. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
 | Prix, devise ou TVA propres à chaque pays (France, Belgique, Luxembourg) | Un seul catalogue de démonstration préchargé (§3.1) | Plusieurs pays servis |
-| Un compte créé par inscription reçoit un rôle de trop (ancien AUTH-3) | Pas d'inscription : les comptes sont ceux du realm de démonstration (`demo-client`, `demo-livreur`, `demo-admin`, GF-103), et Customer Service est hors POC (§4) | Une inscription ouverte aux clients |
-| Un service compromis publie ou lit les messages d'un autre (partie retirée d'ISOL-1) | Le cadrage demande un compte par service pour PostgreSQL seulement (GF-1103) | Passage en production |
-| Un pod compromis joint des pods qui ne le concernent pas (ancien RES-3) | Le cluster tourne sur un poste local (« orchestration locale avec Minikube », §2) ; l'isolation demandée passe par un compte de base par service (GF-1103, testé par ISOL-1) | Un déploiement hors poste local |
+| Un compte créé par inscription reçoit un rôle de trop (ancien AUTH-3) | Pas d'inscription : les comptes sont ceux du realm de démonstration (`demo-client`, `demo-livreur`, `demo-admin`, GF-30), et Customer Service est hors POC (§4) | Une inscription ouverte aux clients |
+| Un service compromis publie ou lit les messages d'un autre (partie retirée d'ISOL-1) | Le cadrage demande un compte par service pour PostgreSQL seulement (GF-72) | Passage en production |
+| Un pod compromis joint des pods qui ne le concernent pas (ancien RES-3) | Le cluster tourne sur un poste local (« orchestration locale avec Minikube », §2) ; l'isolation demandée passe par un compte de base par service (GF-72, testé par ISOL-1) | Un déploiement hors poste local |
 | Une mise à jour efface ou abîme les données de la prod (ancien DEV-7) | Pas de prod : Minikube local, fournisseur cloud hors POC (§2 et §4) | Passage en production |
-| Une sauvegarde existe mais ne se restaure pas (ancien OBS-4) | Le cadrage demande une « sauvegarde minimale documentée » et des données de démonstration recréées par script (GF-1103) | Passage en production |
+| Une sauvegarde existe mais ne se restaure pas (ancien OBS-4) | Le cadrage demande une « sauvegarde minimale documentée » et des données de démonstration recréées par script (GF-72) | Passage en production |
 
 ## 10. Écarts avec l'existant et points ouverts
 
@@ -363,7 +363,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   - APP-14 : un délai par étape de la Saga ;
   - ISOL-5 : un HPA sur la gateway, qui démarre avec un pod et en ajoute quand
     la charge monte (décision du 18/12) ; le cadrage ne vise le HPA que sur
-    Catalog ou Order (GF-1204) ;
+    Catalog ou Order (GF-80) ;
   - OBS-1 : des alertes, que la conception ne prévoit pas encore ;
   - DEV-5 : la recette garde ses données d'une version à l'autre, pour y jouer
     chaque migration sur une base remplie ;
@@ -376,7 +376,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     « la gateway et chaque service valident le JWT », à écrire dans
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
-    que GF-1106 ne liste pas. Il demande les contrats OpenAPI de GF-1102
+    que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71
     (`apis/openapi/` n'a encore qu'un README) et un jeton de `demo-client`,
     demandé à Keycloak par le job, qui ne doit apparaître ni dans les logs ni
     dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
@@ -849,7 +849,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
   attendre `ci-gate`, et le 8 la version rendue et montrée au jury est cassée.
   Ou un workflow avec un jeton en écriture pousse lui-même sur `main`.
 - Le POC n'a pas de prod (§9) ; le risque reste parce que le cadrage demande
-  `main` protégée (GF-008). Il se juge sur la durée du projet, comme les autres
+  `main` protégée (GF-26). Il se juge sur la durée du projet, comme les autres
   risques DEV (décision du 18/12).
 - Probabilité 1 : choix de l'équipe. Tout développeur, même junior, sait qu'il
   faut faire attention à `main`. Mesure notée à la revue : 8 des 9 commits de
@@ -872,7 +872,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
   erreur de code plausible.
 - Impact 1 : la recette ne sert qu'à l'équipe, aucun client n'est touché. On
   corrige la migration, ou au pire on réinitialise les données de démonstration
-  par le script prévu (GF-1103). Le cas de la prod, ancien DEV-7, est sorti du
+  par le script prévu (GF-72). Le cas de la prod, ancien DEV-7, est sorti du
   POC le 18/12 (§9).
 
 **OBS-2, pod malade qui reçoit encore du trafic, ou métriques absentes pendant la démonstration : 2×2**
