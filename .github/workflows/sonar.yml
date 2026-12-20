@@ -48,7 +48,7 @@ jobs:
       - name: Download CI test artifacts (coverage)
         if: steps.guard.outputs.run == 'true'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: test-output-*
           path: ci-artifacts
