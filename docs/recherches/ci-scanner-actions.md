@@ -19,9 +19,9 @@
 
 ### Suite du 20/12/2026
 
-- **Commandes non prises** : le 20/12 vers 14:00 UTC, `@dependabot rebase` a été posté sur #1 et #2, et `@dependabot recreate` sur #3. Aucun n'a reçu le pouce levé par lequel Dependabot accuse réception d'une commande, et aucune tâche de Dependabot n'a été vue. Seule #5 a été refaite (nouveau commit à 14:01 UTC). Cause INCONNUE.
-- **Relancer un job ne suffit pas** pour qu'une PR profite d'une correction fusionnée depuis dans sa base (par exemple `sonar`, réparé par #11 et encore rouge sur #1 et #2) : la relance reprend le commit de fusion du run d'origine (DÉDUIT de deux phrases de la doc, voir les sources). Il faut que Dependabot refasse la PR. De plus, une PR en conflit avec sa base ne lance plus ses workflows.
-- **Plafond de PR ouvertes** : `.github/dependabot.yml` ne fixe pas `open-pull-requests-limit` pour `github-actions`, donc Dependabot y garde au plus 5 PR de version ouvertes et n'en ouvre pas d'autre. Le plafond était atteint le 20/12 (#1, #2, #3, #5, #13) ; après la fusion de #5 et #13 le même jour, il reste 3 PR.
+- **Commandes Dependabot** : le 20/12 vers 14:00 UTC, `@dependabot rebase` a été posté sur #1 et #2, et `@dependabot recreate` sur #3, en deux secondes. Aucun n'a reçu le pouce levé par lequel Dependabot accuse réception d'une commande, et aucune tâche de Dependabot n'a été vue ; seule #5 a été refaite (nouveau commit à 14:01 UTC). Entre 14:28 et 14:36 UTC, `@dependabot recreate` posté sur une PR à la fois a marché sur les trois : pouce levé et nouveau commit en une minute. Cause du premier échec INCONNUE : le 19/12, trois `rebase` postés en deux secondes avaient été pris sur #1 et #2, mais pas sur #3.
+- **Relancer un job ne suffit pas** pour qu'une PR profite d'une correction fusionnée depuis dans sa base (par exemple `sonar`, réparé par #11 et resté rouge sur #1 et #2 jusqu'à leur recréation) : la relance reprend le commit de fusion du run d'origine (DÉDUIT de deux phrases de la doc, voir les sources). Il faut que Dependabot refasse la PR. De plus, une PR en conflit avec sa base ne lance plus ses workflows.
+- **Plafond de PR ouvertes** : `.github/dependabot.yml` ne fixe pas `open-pull-requests-limit` pour `github-actions`, donc Dependabot y garde au plus 5 PR de version ouvertes et n'en ouvre pas d'autre. Le plafond était atteint le 20/12 (#1, #2, #3, #5, #13) ; les cinq ont été fusionnées le même jour, et plus aucune PR n'était ouverte vers 14:45 UTC.
 - **Notes de version lues avant de fusionner #5 et #13** : `gitleaks-action` v3 passe de Node 20 à Node 24, sans autre changement (« No changes to inputs, outputs, or behavior »). `setup-java` v5 passe aussi à Node 24 ; v6 renomme l'entrée `jdkFile` en `jdk-file` (l'ancien nom reste accepté) et refuse les valeurs booléennes invalides. Node 24 demande un runner v2.327.1 ou plus récent, ce qui ne concerne qu'un runner hébergé chez soi (note de `gitleaks-action`).
 - **Fichier de verrouillage** : une fois en place (GF-66), Dependabot mettra aussi à jour l'entrée du fichier dans chaque PR qui monte une action. La suite est dans [github-actions-supply-chain.md](github-actions-supply-chain.md), avec l'essai du 20/12 : le fichier s'applique à notre dépôt privé sur l'offre Free, alors que la doc le marque « GitHub Enterprise Cloud ».
 
@@ -53,10 +53,10 @@
 - L'action demande les commits de la PR sans pagination : l'API en renvoie 30 par défaut, donc sur une PR de plus de 30 commits (par exemple `dev` → `main`), la plage scannée s'arrêterait au 30ᵉ (DÉDUIT du code, non observé).
 - Les tags `v0.36.0` et `v0.28.0` n'ont pas été comparés aux commits que l'avis de sécurité dit légitimes.
 - 20/12/2026 : la cause des commandes non prises sur #1, #2 et #3 reste INCONNUE.
-- `setup-java` v6 n'a pas encore tourné dans notre CI : le job `build` ne part que si un module est reconnu, et `detect-modules.sh` n'en trouve aucun le 20/12/2026 (`[]`).
+- Plusieurs montées fusionnées le 20/12/2026 n'ont pas encore vraiment tourné : `setup-java` v6 et `setup-dotnet` v6, parce que le job `build` ne part que si un module est reconnu et que `detect-modules.sh` n'en trouve aucun (`[]`) ; `setup-buildx-action` v4, parce que `cd.yml` ne part que sur `main` et sur les tags `v*`. `download-artifact` v8 a tourné dans Sonar sur `dev`, mais sans artefact à récupérer (« Found 0 artifact(s) », run 50638707665).
 
 ## Pourra resservir pour
 
 - GF-66 (pipeline GitHub Actions) et GF-75 (politique de sécurité : scans) ; les contrôles obligatoires `secrets` et `dependencies` des rulesets (`docs/ci-cd.md` §3).
 - Le choix entre un tag et un SHA complet pour référencer une action (l'avis de sécurité conseille le SHA).
-- Les PR Dependabot restantes (#1, #2, #3) et celles qui suivront le fichier de verrouillage (GF-66).
+- Les prochaines PR Dependabot, et leur passage avec le fichier de verrouillage (GF-66).
