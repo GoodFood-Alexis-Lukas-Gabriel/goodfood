@@ -8,6 +8,7 @@ Date : 2026-12-20. Ce que GitHub permet sur `goodfood`, dépôt privé de l'orga
 
 - L'organisation est sur l'offre `free` et le dépôt est privé. Sur un dépôt privé, rulesets, protection de branche et `CODEOWNERS` demandent l'offre Pro, Team ou Enterprise ; sur un dépôt public, l'offre Free suffit.
 - L'API REST refuse de créer (19/12) et même de lister (20/12) les rulesets de ce dépôt. L'API GraphQL les lit : c'est elle qui permet de vérifier qu'un ruleset existe.
+- Les trois rulesets ont été créés le 20/12 en important les fichiers de `.github/rulesets/`. GraphQL les relit identiques aux fichiers, sauf sur la revue `CODEOWNERS` : l'écran d'un ruleset n'a pas cette case sur notre offre (il propose de nommer des relecteurs), et l'import l'a perdue. GitHub marque `dev` et `main` comme non protégées et refuse de lister les règles qui s'appliquent à `dev`.
 - Sans ruleset appliqué, aucun contrôle n'est requis : un contrôle rouge (`jira-key`, `ci-gate`…) se voit sur la PR mais n'empêche pas la fusion (déduit : les contrôles requis sont une règle de ruleset ou de protection de branche).
 - `CODEOWNERS` n'est pas appliqué : GitHub ne demande aucune relecture et ne rend aucune approbation obligatoire. L'auteur d'une PR ne peut pas approuver la sienne.
 - Pour que les rulesets marchent avec la décision D-10 (squash vers `dev`, commit de fusion de `dev` vers `main`), si une offre les appliquait :
@@ -30,11 +31,13 @@ Date : 2026-12-20. Ce que GitHub permet sur `goodfood`, dépôt privé de l'orga
 - Essai du 19/12 : création d'un ruleset et d'une protection de branche sur ce dépôt, refusée (403).
 - PR #15, ouverte hors brouillon le 20/12 avec `CODEOWNERS` dans `dev` : aucune demande de relecture, aucun événement.
 - PR #13 de Dependabot, run 50546934755 du job `sonar` (19/12) : « Organization key: goodfood-cesi-2026 », « QUALITY GATE STATUS: PASSED ». Les échecs de `sonar` sur #1 et #2 datent d'avant la correction de `sonar.yml` (#11).
+- Rulesets créés le 20/12 : la requête GraphQL `repository.rulesets` en rend 3, comparés aux fichiers champ par champ ; `gh api repos/GoodFood-Alexis-Lukas-Gabriel/goodfood/branches/dev` (et `main`) répond `protected: false` ; `gh api repos/GoodFood-Alexis-Lukas-Gabriel/goodfood/rules/branches/dev` répond 403 « Upgrade to GitHub Pro or make this repository public to enable this feature. »
 - `gh api repos/GoodFood-Alexis-Lukas-Gabriel/goodfood/commits?sha=dev`, 20/12 : les 7 commits de `dev` absents de `main` sont des fusions faites par GitHub, avec une signature `verified` (`valid`).
 
 ## Limites
 
 - L'interface laisse créer un ruleset en prévenant qu'il ne sera pas appliqué (vu par Gabriel le 20/12). Cet avertissement n'est pas dans la doc : cherché dans `github/docs` le 20/12, sans résultat.
+- La doc décrit une limite du nombre de branches et de tags modifiés par push, qui bloque aussi `git push --mirror` (Settings → General → *Pushes*, en préversion publique, page `managing-the-push-policy-for-your-repository.md` modifiée le 17/06/2026). Elle n'apparaît pas dans l'interface de ce dépôt (20/12) : cause inconnue, aucune autre page n'en parle.
 - Aucune règle de ruleset n'a été vue appliquée : la branche à jour impossible sur `main` est déduite du fonctionnement de Git, et le maintien de `dev` à la suppression automatique est déduit de la règle sur la suppression manuelle de la branche par défaut.
 - Les offres et la doc de GitHub changent : relire les pages avant de s'appuyer sur cette note.
 

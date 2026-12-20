@@ -63,13 +63,15 @@ Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rule
 
 Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
 
+Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12.
+
 Settings → General, réglages que GitHub applique :
 - *Default branch* : `dev` ;
 - *Pull Requests* : cocher **Allow merge commits** et **Allow squash merging**, décocher **Allow rebase merging** ; cocher **Automatically delete head branches**. Elle ne supprime pas `dev` après la PR `dev` → `main` : GitHub demande de choisir une autre branche par défaut avant de supprimer celle-ci.
 
 ### 4. CODEOWNERS
 
-`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Sur notre offre, GitHub ne l'applique pas : il ne demande aucune relecture, et la revue `CODEOWNERS` exigée par les rulesets ne bloque rien (§3).
+`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Sur notre offre, GitHub ne l'applique pas : il ne demande aucune relecture, et les rulesets créés sur GitHub ne peuvent même pas exiger la revue `CODEOWNERS` (§3).
 
 ## Ajout d'un service dans la chaîne
 
