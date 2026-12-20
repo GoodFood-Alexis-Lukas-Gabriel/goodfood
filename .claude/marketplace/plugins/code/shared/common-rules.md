@@ -3,7 +3,7 @@
 Les 9 skills du plugin renvoient ici au lieu de répéter ces règles. Trois parties :
 1. [Red flags](#1-red-flags) : les signes qu'un travail part dans la mauvaise direction.
 2. [Écrire un compte rendu](#2-écrire-un-compte-rendu) : la règle de longueur.
-3. [Citer](#3-citer) : les deux niveaux de source, le poids d'une source, l'option 0, les étiquettes, le format d'une citation.
+3. [Citer](#3-citer) : les deux niveaux de source, le poids d'une source, l'option 0, les étiquettes, le format d'une citation, les conventions écrites du projet.
 
 ## 1. Red flags
 
@@ -17,7 +17,7 @@ Un red flag est un signe que la conception ou la correction part dans la mauvais
 
 | # | Red flag | Justification demandée | Sinon |
 |---|---|---|---|
-| RF4 | **Mécanisme plus lourd que le besoin** : une abstraction sans deuxième appelant, un pattern là où « pas de pattern » suffit, un broker, un lock, un cache ou du CQRS « au cas où ça grossit », 15 cas de test pour un petit changement, un helper pour deux appels d'une ligne, une montée en charge que la demande ne cite pas (optimisation prématurée), un changement qui force des retouches dans des modules sans rapport (couplage fort) | Une raison nommée, venue de la demande ou du code (volume, déploiement séparé, audit, latence) | Prendre la marche la plus basse de l'échelle de suffisance (`standards`) ; remettre le reste à plus tard, avec ce qui le déclencherait |
+| RF4 | **Mécanisme plus lourd que le besoin** : une abstraction sans deuxième appelant, un pattern là où « pas de pattern » suffit, un broker, un lock, un cache ou du CQRS « au cas où ça grossit », 15 cas de test pour un petit changement, un helper pour deux appels d'une ligne, une montée en charge que la demande ne cite pas (optimisation prématurée), un changement qui force des retouches dans des modules sans rapport (couplage fort) | Une raison nommée, venue de la demande ou du code (volume, déploiement séparé, audit, latence) ; pour une fonction qui en enveloppe une autre, le critère de `shared/lisibilite.md` | Prendre la marche la plus basse de l'échelle de suffisance (`standards`) ; remettre le reste à plus tard, avec ce qui le déclencherait |
 | RF5 | **Options non argumentées** : une seule option sans une ligne qui dit pourquoi, une convention existante rejetée sans contrainte, une convention réutilisée alors qu'elle ne colle pas, l'élément que la demande dit insuffisant réutilisé comme « modèle », des options listées « pour être complet », un mécanisme voisin pour le même besoin (un autre service, un autre endpoint) non réutilisé, ou le même besoin résolu de deux façons dans un seul changement. Noms connus : Golden Hammer (un pattern mis partout), Not-Invented-Here (la solution existante écartée sans contrainte), analysis paralysis | L'option 0 (partie 3) en premier, avec son précédent, puis soit les autres options crédibles, soit la contrainte qui les écarte ; dans le code, la forme du voisin, ou un commentaire sur la ligne qui dit pourquoi celle-ci diffère | Lister au moins deux options crédibles, ou dire en une ligne pourquoi il n'y en a qu'une ; une option existante rejetée reste listée ; dans le code, s'aligner sur le voisin |
 | RF6 | **Valeur ou règle ajustée à l'exemple** : une constante ou un seuil réglé à la main jusqu'à ce que le cas signalé passe, un cas spécial pour les données signalées, un nombre magique | D'où vient la valeur (norme, spec, donnée mesurée, référence nommée) et pourquoi elle vaut au-delà du cas signalé | Corriger toute la classe de cas : comparer des approches qui n'ont pas besoin d'une valeur réglée à la main |
 | RF7 | **Résultat visible contrôlé seulement par des assertions** : le changement crée ou modifie un document produit (PDF, image, mail, export, rapport). Ne vaut pas quand rien de visible n'est produit | Un test unitaire avec mocks qui produit le document comme le font les tests d'aperçu du projet (trouvés en lisant le code) et l'écrit dans le dossier d'aperçu du projet ; son chemin m'est donné, et je juge le résultat en plus des assertions | Ajouter ce test avant de dire le changement vérifié |
@@ -91,6 +91,11 @@ Exemples : `service/invoice/impl/InvoiceServiceImpl#issue (l.88-95)` · `admin-f
 La case étiquette porte `—` quand les citations suffisent. Une fiche tirée d'une ligne de grille porte aussi la `portée · coût · retour arrière` de cette ligne, pour que les étapes suivantes comparent les options sans rouvrir la grille.
 
 Exemple : `interface de service + implémentation | tout nouveau service | imposé par archunit/ServiceRulesTest#servicesHaveAnInterface (l.21) ; 9 services la suivent | projet | —`
+
+### Les conventions écrites du projet
+
+- **Les lire avant le code.** Parmi les choix notés du projet (tableau du poids ci-dessus), ceux de ses fichiers d'instructions guident chaque changement : le `CLAUDE.md` de la racine, ceux des dossiers entre la racine et le module touché, et les rules de `.claude/rules/`. Un `CLAUDE.md` de sous-dossier, comme une rule avec `paths`, ne se charge qu'une fois qu'un fichier de son dossier est lu ou modifié : avant de concevoir un changement dans un module, lis ceux qui le concernent.
+- **Proposer d'en ajouter une.** Quand la conception retient un pattern ou une convention qui vaudra pour d'autres changements et qu'aucun de ces fichiers n'écrit encore, propose dans le compte rendu, comme une décision à prendre, la ligne à ajouter et son endroit : le `CLAUDE.md` du module si elle ne vaut que pour lui, une rule de `.claude/rules/` si elle vaut pour plusieurs modules (avec `paths` sur leurs dossiers si elle ne vaut pas pour tous). La ligne dit un choix que le code ne montre pas seul, jamais une description du code. Ne l'écris qu'après mon accord.
 
 ### Sans projet : une question générale
 

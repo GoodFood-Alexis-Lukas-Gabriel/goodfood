@@ -48,7 +48,11 @@ Le plugin n'a pas de hook : rien à régler après l'installation. Pour le coupe
 
 ### Les règles communes (`shared/common-rules.md`)
 
-Les neuf skills et les trois agents lisent ce fichier au lieu de répéter les mêmes règles. Il contient les red flags du code (ci-dessus), la façon d'écrire un compte rendu (lisible sans la conversation, rien de répété, pas de section remplie pour la forme) et la façon de citer le code. Il pose aussi l'**option 0** : le plus petit changement qui réutilise ce que le projet fait déjà. Elle vient toujours en premier dans une comparaison.
+Les neuf skills et les trois agents lisent ce fichier au lieu de répéter les mêmes règles. Il contient les red flags du code (ci-dessus), la façon d'écrire un compte rendu (lisible sans la conversation, rien de répété, pas de section remplie pour la forme) et la façon de citer le code. Il pose aussi l'**option 0** : le plus petit changement qui réutilise ce que le projet fait déjà. Elle vient toujours en premier dans une comparaison. Enfin, il dit où sont les **conventions écrites du projet** (le `CLAUDE.md` de la racine et celui du module, les rules de `.claude/rules/`) : les skills les lisent avant le code, et proposent une ligne à y ajouter quand un pattern retenu vaudra pour d'autres changements.
+
+### La règle d'or de lisibilité (`shared/lisibilite.md`)
+
+Comment écrire un code qui se lit sans son auteur : des variables nommées, la lisibilité avant une optimisation non mesurée, et quand une fonction peut en envelopper une autre. Elle est chargée à chaque séance par un import dans le `CLAUDE.md` du projet. Aucun skill ne la charge lui-même ; le red flag RF4 des règles communes, que tous les skills lisent, y renvoie pour les fonctions qui en enveloppent une autre.
 
 ### `requirements` : comprendre la demande
 

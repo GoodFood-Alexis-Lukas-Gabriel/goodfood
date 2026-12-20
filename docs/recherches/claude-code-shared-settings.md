@@ -9,6 +9,8 @@ Le 13/12/2026, pour la décision 8 de la refonte de la config IA, trois question
 
 Le 13/12/2026 aussi : pourquoi la règle `allow` `Edit(/CLAUDE.local.md)`, mise dans `.claude/settings.local.json` puis dans `.claude/settings.json`, n'empêche pas Claude de demander avant de modifier `CLAUDE.local.md`.
 
+Le 19/12/2026, pour garder les conventions de chaque module dans son `CLAUDE.md` (GF-86) : quand Claude Code charge un `CLAUDE.md` de sous-dossier et une rule, et ce que reçoit un sous-agent.
+
 ## Réponse
 
 **Ordre des règles entre fichiers**
@@ -86,6 +88,18 @@ Sources (Context7, 18/12/2026) : plugins/install, « Add a private marketplace �
 
 Retenu le 18/12 : un catalogue `goodfood` dans le dépôt, déclaré en source `github` sur la branche `dev`, avec `sparsePaths`. D'abord à la racine (`.claude-plugin/marketplace.json`, plugins dans `claude-plugins/`), puis rangé le même jour dans `.claude/marketplace/` pour n'avoir qu'un dossier : champ `path` vers `.claude/marketplace/.claude-plugin/marketplace.json`. Piège mesuré le 18/12 : avec une source `github` et un `path`, les chemins relatifs des plugins partent de la racine du dépôt cloné, pas du dossier qui contient `.claude-plugin/` comme le dit la doc (plugins/marketplace-reference, « Marketplace file ») ; `./plugins/code` donnait « Source path does not exist: …/marketplaces/goodfood/plugins/code ». Les entrées s'écrivent donc `./.claude/marketplace/plugins/<plugin>`. Essayé en portée `local` depuis la copie de travail : la validation passe et une séance charge les 14 skills et les 3 agents. Une copie à plat dans `.claude/skills/` a été essayée puis abandonnée : un sous-dossier de `.claude/skills/` n'est pas trouvé, donc pas de rangement par famille, et les noms et chemins devaient être adaptés. Dans un skill de projet, `${CLAUDE_PLUGIN_ROOT}` n'est pas remplacé ; `${CLAUDE_PROJECT_DIR}` et `${CLAUDE_SKILL_DIR}` le sont, dans le texte et dans les règles Bash de `allowed-tools` (skills, « Available string substitutions »).
 
+## Réponse (chargement des fichiers d'instructions, 19/12/2026)
+
+Question : pour garder les conventions de chaque module dans son `CLAUDE.md` (GF-86), quand Claude Code charge-t-il un `CLAUDE.md` de sous-dossier et une rule, et un sous-agent les reçoit-il ?
+
+- Un `CLAUDE.md` de sous-dossier (par exemple `services/catalog-service/CLAUDE.md`) ne se charge pas au lancement, mais une fois que Claude lit, écrit ou modifie un fichier de ce dossier.
+- Une rule sans `paths` se charge au lancement ; une rule avec `paths`, quand Claude lit, écrit ou modifie un fichier qui correspond.
+- Un sous-agent démarre avec les `CLAUDE.md` du projet, sauf s'il met `omitClaudeMd: true` ; les agents intégrés Explore, Plan et web-fetch démarrent sans. Rien n'est dit à part pour les agents fournis par un plugin.
+
+Sources (lues par un sous-agent le 19/12/2026) :
+- https://code.claude.com/docs/en/memory, « Choose where to put CLAUDE.md files » : « Files in subdirectories load on demand. » ; « How CLAUDE.md files load » : « Claude Code loads each one once Claude reads, writes, or edits another file in that subdirectory. » ; « Set up rules » : « Rules without `paths` frontmatter are loaded at launch » ; « Path-specific rules » : « A path-scoped rule loads when Claude uses the Read, Write, or Edit tool on a matching file. »
+- https://code.claude.com/docs/en/sub-agents, champ `omitClaudeMd` : « Set to `true` to start this subagent without the user, project, and local CLAUDE.md files in its initial context » ; « Explore and Plan start without your CLAUDE.md files ».
+
 ## Sources
 
 **Claude Code**
@@ -126,6 +140,7 @@ Retenu le 18/12 : un catalogue `goodfood` dans le dépôt, déclaré en source `
   - `cat` sur ces fichiers est refusé en entier ;
   - `grep -r MARQUEUR services` affiche le contenu de `.env` et de `app.pem`, comme la doc le prévient.
 - Pas essayé : Context7 avec un en-tête vide.
+- Chargement des fichiers d'instructions (19/12) : la fin de la page des sous-agents, d'abord lue en résumé, a été relue en entier par un second sous-agent le même jour ; elle ne dit rien à part des agents de plugin. Pas d'essai : qu'un agent de plugin reçoive le `CLAUDE.md` du projet, et avec lui ses imports, est `DÉDUIT` du champ `omitClaudeMd`.
 - Les limites de Context7 sans clé ne sont écrites nulle part.
 - La page d'Atlassian sur le passage de la v1 à la v2 n'a pas été relue.
 - Règle `ask` contre `allow` (13/12) : pas d'essai jetable ; la demande vue en séance concorde avec la doc. Le passage de hooks.md sur `permissionDecision` n'a été lu qu'en résumé ; la citation sur les hooks vient de permissions.md.
@@ -133,5 +148,6 @@ Retenu le 18/12 : un catalogue `goodfood` dans le dépôt, déclaré en source `
 ## Pourra resservir pour
 
 - Les réglages partagés de Claude Code, et le paquet de plugins pour l'équipe (`enabledPlugins`, `extraKnownMarketplaces`).
+- Le `CLAUDE.md` de chaque module et les rules : quand ils se chargent, et si un sous-agent les reçoit.
 - Les secrets Stripe et Mailjet (GF-47 et GF-62 dans `docs/cadrage-poc.md`).
 - La politique de sécurité du SI notée par la grille.
