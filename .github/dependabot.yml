@@ -2,11 +2,18 @@ version: 2
 
 # docs/qualite-exploitation.md SS2 "scanner les dependances". Dependabot keeps the
 # manifests current per stack. `directories` globs pick up each service as it lands.
+#
+# `cooldown`: a new release is proposed only once it is 14 days old (Dependabot's
+# default is 3), so a compromised version has time to be spotted and pulled first.
+# Security updates are not delayed. The value is repeated in each entry: change all
+# five together. Decision: docs/consignes-et-decisions.md, "Délai de Dependabot".
 updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     labels: [dependencies, infra]
 
   - package-ecosystem: docker
@@ -16,6 +23,8 @@ updates:
       - "/apps/*"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     labels: [dependencies, infra]
 
   - package-ecosystem: maven
@@ -24,6 +33,8 @@ updates:
       - "/gateway/*"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     open-pull-requests-limit: 10
     labels: [dependencies, spring]
 
@@ -32,6 +43,8 @@ updates:
       - "/services/*"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     labels: [dependencies, dotnet]
 
   - package-ecosystem: npm
@@ -39,4 +52,6 @@ updates:
       - "/apps/*"
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 14
     labels: [dependencies, react, mobile]

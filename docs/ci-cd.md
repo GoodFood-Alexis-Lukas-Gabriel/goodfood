@@ -15,7 +15,7 @@ Solution retenue : **GitHub Actions**.
 | `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
-| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. |
+| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. Une nouvelle version n'est proposée qu'après un délai, réglé dans le fichier (`cooldown`) ; les mises à jour de sécurité n'attendent pas. |
 
 Sonar (un projet par module, branche principale `dev`, outil d'analyse par langage, extension dans l'IDE) : voir [sonar.md](sonar.md).
 
