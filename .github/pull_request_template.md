@@ -15,7 +15,7 @@ _Besoin adresse et resultat attendu._
 
 ## Criteres d'acceptation
 
-<!-- Ici et dans la DoD plus bas, chaque case porte une marque : [x] prouvé ; barrée avec la raison si sans objet ; [ ] suivi de « après fusion » ou « dans GF-<n> » et de l'endroit où ce sera vérifié. Règle : docs/pilotage-soutenance.md SS2. -->
+<!-- Ici et dans la DoD plus bas, chaque case porte une marque : [x] prouvé ; barrée avec la raison si sans objet ; [ ] suivi de « après fusion » ou « dans GF-<n> » et de l'endroit où ce sera vérifié ; pour la case de la revue seulement, [ ] « aucune relecture » si personne n'a relu la PR, tant que les relectures sont suspendues. Règle : docs/pilotage-soutenance.md SS2. -->
 
 - [ ]
 
