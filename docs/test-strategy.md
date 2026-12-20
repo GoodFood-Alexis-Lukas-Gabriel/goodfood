@@ -139,7 +139,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 |---|---|---|---|---|
 | DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI sur tout l'historique (la vraie barrière). En cas de fuite : le secret est changé (GF-67) | Avant le commit, PR |
 | DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de chaque image après sa construction, mises à jour de Dependabot | PR, après déploiement, chaque semaine |
-| DEV-3 | Une action de CI tierce modifiée par son auteur | 1×3 | Chaque action est épinglée par son empreinte (SHA) ; un contrôle en PR le vérifie | PR |
+| DEV-3 | Une action de CI tierce modifiée par son auteur | 1×3 | Chaque action, et celles qu'elle appelle, est figée sur un commit par le fichier de verrouillage, que GitHub applique au lancement. Vérifié avant le commit (hook, pour le confort, contournable) et à chaque PR, en ligne, par `verify-actions-lockfile.yml` (la vraie barrière) | Avant le commit, PR |
 | DEV-4 | Réglages du dépôt affaiblis sur la recette : branche `dev` non protégée, `ci-gate` non obligatoire sur `dev` | 1×1 | Contrôle des réglages par l'API GitHub ; un écart ouvre une alerte | Chaque semaine |
 | DEV-5 | Une mise à jour casse la recette, qui garde ses données (migration de base) | 2×1 | Après déploiement : mise à jour depuis la version précédente, sur une base qui contient déjà ses données, en plus du déploiement sur un Minikube vierge | Après déploiement |
 | DEV-6 | Réglages du dépôt affaiblis sur `main`, la version rendue et montrée à la soutenance : branche `main` non protégée, `ci-gate` non obligatoire, permissions des workflows trop larges | 1×3 | Contrôle des réglages par l'API GitHub ; un écart ouvre une alerte | Chaque semaine |
@@ -382,8 +382,6 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
     Mock de paiement, jamais avec le sandbox Stripe.
-- **DEV-3** : les actions sont épinglées par version, et `cd.yml` utilise même
-  `medyagh/setup-minikube@latest`, qui suit la dernière version publiée.
 - `ci.yml` ne reconnaît pas encore les modules Python/Django (GF-87) : leurs
   tests ne tourneraient pas.
 - `cd.yml` ne se lance que sur un push vers `main` : tout l'étage après

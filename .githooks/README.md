@@ -36,5 +36,8 @@ Git Bash sous Windows les exécute sans changement de droits.
 - Commits de merge / revert / fixup / squash : ignorés automatiquement.
 - Ponctuel : `JIRA_SKIP=1 git commit -m "..."`.
 
-La vérification équivalente côté Pull Request est le job CI `jira-key`
-([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)).
+Les vérifications équivalentes côté Pull Request sont le job CI `jira-key`
+([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) pour la clé Jira,
+et le job `actions-lockfile`
+([.github/workflows/verify-actions-lockfile.yml](../.github/workflows/verify-actions-lockfile.yml))
+pour le fichier de verrouillage, qui vérifie aussi en ligne d'où viennent ses entrées.
