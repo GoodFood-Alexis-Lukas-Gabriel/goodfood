@@ -384,8 +384,6 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     Mock de paiement, jamais avec le sandbox Stripe.
 - `ci.yml` ne reconnaît pas encore les modules Python/Django (GF-87) : leurs
   tests ne tourneraient pas.
-- `cd.yml` ne se lance que sur un push vers `main` : tout l'étage après
-  déploiement ne passe qu'après la fusion dans `main`, pas sur `dev`.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
 - `tests/integration`, `tests/end-to-end` et `tests/performance` ne contiennent
