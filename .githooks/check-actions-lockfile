@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Avant le commit, quand un workflow ou .github/workflows/actions.lock change :
+# vérifie hors ligne que chaque action citée par les workflows a une entrée
+# dans le fichier de verrouillage (gh actions-lock --verify-local).
+# Confort, comme prepare-commit-msg : sans gh ou sans l'extension, il le dit et
+# laisse passer ; la vérification de la PR (--verify) reste la barrière.
+set -euo pipefail
+
+extension_installed() {
+  gh actions-lock --version >/dev/null 2>&1
+}
+
+if ! extension_installed; then
+  echo "actions.lock non vérifié : gh ou l'extension manque (gh extension install github/gh-actions-lock)." >&2
+  exit 0
+fi
+
+gh actions-lock --verify-local

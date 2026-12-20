@@ -1,0 +1,48 @@
+name: Actions lockfile
+
+# Vérifie le fichier de verrouillage des actions (.github/workflows/actions.lock)
+# avec l'action officielle de l'extension gh actions-lock (--verify) : complet,
+# à jour, et chaque entrée vient bien de sa source (risque DEV-3 de
+# docs/test-strategy.md). Le hook check-actions-lockfile en fait la partie
+# hors ligne avant le commit, pour le confort.
+# Workflow à part, avec seulement checkout et l'action de vérification : si un
+# autre workflow ne correspond plus au fichier, GitHub refuse celui-là, et
+# celui-ci tourne quand même pour le signaler.
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: actions-lockfile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actions-lockfile:
+    name: actions-lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      # Le jeton du job (GITHUB_TOKEN) ne suffit pas : l'organisation
+      # aquasecurity filtre les adresses IP, et GitHub refuse à ce jeton la
+      # lecture de trivy-action et de setup-trivy depuis un runner.
+      # ACTIONS_LOCK_TOKEN est un jeton personnel limité aux dépôts publics,
+      # sans aucune permission (docs/ci-cd.md, §1).
+      - name: Guard - ACTIONS_LOCK_TOKEN configured?
+        env:
+          ACTIONS_LOCK_TOKEN: ${{ secrets.ACTIONS_LOCK_TOKEN }}
+        run: |
+          if [ -z "${ACTIONS_LOCK_TOKEN:-}" ]; then
+            echo "::error::ACTIONS_LOCK_TOKEN absent : le fichier de verrouillage ne peut pas être vérifié en ligne. Voir docs/ci-cd.md."
+            exit 1
+          fi
+      - name: Verify actions.lock
+        uses: github/gh-actions-lock@verify/v0.5.1
+        with:
+          token: ${{ secrets.ACTIONS_LOCK_TOKEN }}

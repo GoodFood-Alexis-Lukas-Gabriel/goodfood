@@ -16,6 +16,12 @@ repos:
         entry: .githooks/commit-msg
         language: script
         stages: [commit-msg]
+      - id: actions-lockfile-check
+        name: fichier de verrouillage des actions à jour (hors ligne)
+        entry: .githooks/check-actions-lockfile
+        language: script
+        files: ^\.github/workflows/
+        pass_filenames: false
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.1
     hooks:

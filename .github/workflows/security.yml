@@ -2,8 +2,8 @@ name: Security
 
 # docs/qualite-exploitation.md SS2 "Appliquer la politique de securite":
 #   - scanner les dependances       -> Trivy fs (vuln) + Dependabot
-#     (no dependency-review: it needs GitHub Code Security on a private repo,
-#     see docs/recherches/ci-scanner-actions.md)
+#     (no dependency-review and no upload to code scanning: both need
+#     GitHub Code Security on a private repo, see docs/recherches/ci-scanner-actions.md)
 #   - scanner les images Docker     -> Trivy image (see cd.yml)
 #   - scanner les secrets           -> Gitleaks + Trivy secret scanner
 #   - limiter les permissions CI    -> permissions: least privilege below
@@ -33,11 +33,11 @@ jobs:
       # On a PR, the action lists the PR commits to pick the range to scan.
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
         with:
           fetch-depth: 0
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v3
+        uses: gitleaks/gitleaks-action@v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Required because the repository belongs to an organization (docs/ci-cd.md SS1).
@@ -51,9 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4.4.0
 
       - name: Trivy filesystem scan (fail on CRITICAL/HIGH)
         uses: aquasecurity/trivy-action@v0.36.0
@@ -65,21 +64,30 @@ jobs:
           exit-code: '1'
           format: table
 
-      - name: Trivy SARIF (Code Scanning tab)
+      # Report only: every severity, nothing blocks. It goes to the run page
+      # because code scanning is not available here (see the header).
+      - name: Trivy full report (all severities)
+        id: full-report
         if: always()
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
-          scanners: vuln,misconfig
-          severity: CRITICAL,HIGH
+          scanners: vuln,secret,misconfig
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
           ignore-unfixed: true
-          format: sarif
-          output: trivy-fs.sarif
+          exit-code: '0'
+          format: table
+          output: trivy-full-report.txt
 
-      - name: Upload SARIF
-        if: always()
-        continue-on-error: true  # needs GitHub Advanced Security on private repos
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: trivy-fs.sarif
-          category: trivy-fs
+      - name: Show the full report in the job summary
+        if: always() && steps.full-report.outcome == 'success'
+        run: |
+          {
+            echo '## Trivy full report (all severities)'
+            echo
+            echo 'Only CRITICAL and HIGH fail the job (previous scan step).'
+            echo
+            echo '```text'
+            cat trivy-full-report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

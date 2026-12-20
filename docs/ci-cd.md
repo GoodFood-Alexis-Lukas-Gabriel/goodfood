@@ -11,9 +11,10 @@ Solution retenue : **GitHub Actions**.
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
 | `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
-| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. Pas de `dependency-review` : il demande GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
+| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
 | `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
+| `.github/workflows/verify-actions-lockfile.yml` | push `dev` et `main`, PR | **`actions-lockfile`** : vérifie avec l'action officielle de l'extension `gh actions-lock` (`--verify`) que le fichier de verrouillage `actions.lock` est complet, à jour, et que ses entrées viennent bien de leur source (risque DEV-3 de la [stratégie de tests](test-strategy.md)). À part des autres workflows, pour tourner même quand GitHub en refuse un qui ne correspond plus au fichier. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
 | `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. Une nouvelle version n'est proposée qu'après un délai, réglé dans le fichier (`cooldown`) ; les mises à jour de sécurité n'attendent pas. |
 
@@ -34,6 +35,7 @@ Sonar (un projet par module, branche principale `dev`, outil d'analyse par langa
 | `SONAR_HOST_URL` | variable | si SonarQube auto-hébergé | Vide ⇒ SonarCloud. |
 | `GITHUB_TOKEN` | fourni | — | Push GHCR, commentaires PR (aucune action requise). |
 | `GITLEAKS_LICENSE` | secret | oui (le dépôt appartient à une organisation) | Licence gratuite de `gitleaks-action` (gitleaks.io), lue par le job `secrets`. Sans elle, le job échoue. La créer aussi dans *Secrets and variables → Dependabot* : les PR de Dependabot ne voient pas les secrets Actions ([recherche](recherches/ci-scanner-actions.md)). |
+| `ACTIONS_LOCK_TOKEN` | secret | oui | Jeton personnel « fine-grained » limité aux dépôts publics, sans aucune permission, créé sur le compte de Gabriel. Le job `actions-lockfile` s'en sert pour vérifier en ligne le fichier de verrouillage : le jeton du job ne suffit pas, car l'organisation `aquasecurity` filtre les adresses IP et GitHub lui refuse la lecture de `trivy-action` ([recherche](recherches/github-actions-supply-chain.md)). Sans lui, le job échoue. Le renouveler avant son expiration. Le créer aussi dans *Secrets and variables → Dependabot*, comme `GITLEAKS_LICENSE`. |
 
 Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés vivront dans des Secrets Kubernetes gérés dans l'infrastructure.
 
@@ -57,13 +59,13 @@ Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rule
 
 | Fichier | Cible | Ce qu'il exige |
 |---|---|---|
-| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies` et `sonar`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar` et `actions-lockfile`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
 | `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
 | `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
 
 Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
 
-Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12.
+Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12. Le contrôle `actions-lockfile` (GF-66) est venu après leur création : l'ajouter aussi aux contrôles requis des rulesets `dev` et `main` sur GitHub.
 
 Settings → General, réglages que GitHub applique :
 - *Default branch* : `dev` ;
@@ -97,4 +99,4 @@ Pour la seconde, au choix de l'équipe :
 
 ## Références d'actions à surveiller
 
-`aquasecurity/trivy-action@v0.36.0` (avec le `v` : les tags sans `v` ont été supprimés après l'attaque de mars 2026, voir [recherche](recherches/ci-scanner-actions.md)), `medyagh/setup-minikube@latest`, `SonarSource/sonarqube-scan-action@v6` (la v5 a une faille d'injection par `args`, GHSA-5xq9-5g24-4g6f), `mikepenz/action-junit-report@v4` — vérifier/épingler les versions lors de la mise en place (Dependabot `github-actions` s'en charge ensuite).
+`aquasecurity/trivy-action@v0.36.0` (avec le `v` : les tags sans `v` ont été supprimés après l'attaque de mars 2026, voir [recherche](recherches/ci-scanner-actions.md)), `SonarSource/sonarqube-scan-action@v6` (la v5 a une faille d'injection par `args`, GHSA-5xq9-5g24-4g6f), `mikepenz/action-junit-report@v4`. Chaque action est figée sur un commit par le fichier de verrouillage `.github/workflows/actions.lock`, que Dependabot `github-actions` met à jour avec les montées.
