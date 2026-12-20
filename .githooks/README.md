@@ -1,12 +1,14 @@
 # Hooks Git partagés
 
 Hooks versionnés qui rattachent chaque commit à une story Jira
-(cf. [docs/pilotage-soutenance.md §3](../docs/pilotage-soutenance.md#3-traçabilité-git-et-pull-requests)).
+(cf. [docs/pilotage-soutenance.md §3](../docs/pilotage-soutenance.md#3-traçabilité-git-et-pull-requests)),
+et qui vérifient le fichier de verrouillage des actions quand un workflow change.
 
 | Hook | Rôle |
 |---|---|
 | `commit-msg` | **Bloque** un commit dont le message n'a pas de clé `GF-<n>`. |
 | `prepare-commit-msg` | **Confort** : préfixe le message avec la clé lue dans le nom de branche si elle manque. |
+| `check-actions-lockfile` | **Confort** : quand un workflow ou `actions.lock` est dans le commit, vérifie hors ligne que chaque action citée a une entrée dans `.github/workflows/actions.lock` (`gh actions-lock --verify-local`). Sans `gh` ou sans l'extension (`gh extension install github/gh-actions-lock`), il le dit et laisse passer. |
 
 ## Activation (une fois par clone)
 
