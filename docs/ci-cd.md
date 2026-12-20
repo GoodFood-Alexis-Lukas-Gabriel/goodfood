@@ -10,12 +10,12 @@ Solution retenue : **GitHub Actions**.
 
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
-| `.github/workflows/ci.yml` | push `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
-| `.github/workflows/security.yml` | push `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. Pas de `dependency-review` : il demande GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
+| `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
+| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH) + SARIF. Pas de `dependency-review` : il demande GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
 | `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
-| `.github/workflows/cd.yml` | push `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
+| `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
-| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. |
+| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. Une nouvelle version n'est proposée qu'après un délai, réglé dans le fichier (`cooldown`) ; les mises à jour de sécurité n'attendent pas. |
 
 Sonar (un projet par module, branche principale `dev`, outil d'analyse par langage, extension dans l'IDE) : voir [sonar.md](sonar.md).
 
@@ -47,18 +47,31 @@ Settings → Advanced Security :
 - *Dependabot alerts* et *Dependabot security updates* : **activés** depuis le 13/12/2026. Les alertes signalent une faille publiée après la fusion, que Trivy ne verrait qu'au passage suivant ; les correctifs ouvrent une PR vers la branche par défaut (`dev`).
 - *Dependency graph → Automatic dependency submission* : **désactivé** depuis le 13/12/2026. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build, mais il échoue (contrôle `submit-nuget` rouge) tant qu'aucun module n'existe. À réactiver quand le premier module .NET ou Java existe ([recherche](recherches/ci-scanner-actions.md)).
 
-### 3. Protection de `main`
+### 3. Protection de `dev` et `main`
 
-Importer le ruleset : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset* → `.github/rulesets/main-branch-ruleset.json`.
-Il impose : PR obligatoire, ≥ 1 review, review CODEOWNERS, historique linéaire, pas de force-push/suppression, et les checks requis `ci-gate` + `secrets` + `dependencies`.
+Le rôle de chaque branche (`dev`, recette, passage dans `main`) est décrit dans [pilotage-soutenance.md](pilotage-soutenance.md) §3.
 
-Ajouter `sonar` à la liste `required_status_checks` du ruleset une fois `SONAR_TOKEN` configuré.
+**Ces rulesets ne bloquent rien.** Le dépôt est privé et l'organisation est sur l'offre GitHub Free : GitHub n'y applique ni ruleset, ni protection de branche, ni `CODEOWNERS` ([recherche](recherches/github-free-branch-protection.md)). L'équipe les crée quand même, réglés comme si l'offre les appliquait, pour montrer la protection visée. Une PR peut donc être fusionnée avec un contrôle rouge et sans relecture ([livret Scrum](livret-scrum.md), DL-06).
 
-Settings → General → Pull Requests : cocher **Allow squash merging** uniquement, **Automatically delete head branches**.
+Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset*.
+
+| Fichier | Cible | Ce qu'il exige |
+|---|---|---|
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies` et `sonar`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
+| `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
+| `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
+
+Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
+
+Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12.
+
+Settings → General, réglages que GitHub applique :
+- *Default branch* : `dev` ;
+- *Pull Requests* : cocher **Allow merge commits** et **Allow squash merging**, décocher **Allow rebase merging** ; cocher **Automatically delete head branches**. Elle ne supprime pas `dev` après la PR `dev` → `main` : GitHub demande de choisir une autre branche par défaut avant de supprimer celle-ci.
 
 ### 4. CODEOWNERS
 
-`.github/CODEOWNERS` référence des équipes fictives (`@goodfood/*`). Les remplacer par de vrais `@utilisateurs` ou `@org/team`, sinon la règle *require code owner review* bloque toutes les PR.
+`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Sur notre offre, GitHub ne l'applique pas : il ne demande aucune relecture, et les rulesets créés sur GitHub ne peuvent même pas exiger la revue `CODEOWNERS` (§3).
 
 ## Ajout d'un service dans la chaîne
 

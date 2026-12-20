@@ -4,6 +4,8 @@
 
 13/12/2026. Les 5 PR ouvertes par Dependabot le 10/09/2026 ont des jobs de CI en échec. Est-ce normal, et est-ce que nos propres PR auront le même problème ? Les journaux des jobs n'ont pas été lus (`gh` n'a pas accès au dépôt) : la réponse vient des fichiers, des dépôts des actions et de la documentation.
 
+20/12/2026, suite : pourquoi Dependabot n'a pas refait #1, #2 et #3, à quoi sert la relance de leurs jobs, pourquoi il n'ouvre plus de PR, et ce que disent les notes de version avant de fusionner #5 (`gitleaks-action` v3) et #13 (`setup-java` v6).
+
 ## Réponse
 
 - **Les 5 PR Dependabot** mettent à jour une action GitHub chacune, d'une version majeure : `actions/download-artifact` v4 → v8 (`sonar.yml`), `actions/setup-dotnet` v4 → v6 et `actions/setup-java` v4 → v5 (`ci.yml`), `docker/setup-buildx-action` v3 → v4 (`cd.yml`), `gitleaks/gitleaks-action` v2 → v3 (`security.yml`). Elles partent du commit `b35f55f` (10/09/2026) et visent `main`, branche par défaut à cette date.
@@ -14,6 +16,14 @@
 - **Ce que Trivy voit en mode `fs`** (job `dependencies`) : seulement les dépendances écrites dans les fichiers qu'il lit. Java : `pom.xml` (dépendances transitives téléchargées depuis Maven Central) ou `*gradle.lockfile` ; Python : `requirements.txt` (dépendances directes seulement, sauf s'il est produit par `pip freeze` ou `pip-compile`), `poetry.lock`, `uv.lock`, `Pipfile.lock` ; .NET : `packages.lock.json`, `packages.config`, `*.deps.json`, `*Packages.props`, mais pas `.csproj` ; Node : `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bun.lock`, mais pas `package.json` seul. Une faille publiée après la fusion n'est vue qu'au passage suivant (hebdomadaire) ; les alertes Dependabot, disponibles sur tous les plans GitHub, la signalent sans attendre. Retenu le 13/12/2026 : alertes et correctifs automatiques activés (vérifié avec l'API : `vulnerability-alerts` 204, `automated-security-fixes` `enabled: true`).
 - **Contrôle `submit-nuget`** : ce n'est pas un workflow du dépôt, mais « Automatic Dependency Submission (NuGet) », lancé par `github-advanced-security[bot]` depuis le 13/12/2026 à 19:51. D'après la doc GitHub, c'est le réglage *Automatic dependency submission* (Settings → Advanced Security → Dependency graph) ; pour .NET, il se lance quand `dependabot.yml` déclare `nuget` ou qu'un `.sln`/`.csproj` est à la racine, et il consomme des minutes Actions. Il échoue ici (« No .NET project files found in repository »). Retenu le 13/12/2026 : désactivé jusqu'au premier module .NET ou Java (`docs/ci-cd.md` §2).
 - **PR Dependabot** : les workflows qu'elles lancent ont un `GITHUB_TOKEN` en lecture seule par défaut et n'ont pas accès aux secrets Actions, seulement aux secrets Dependabot. La clé `permissions` peut élargir le jeton.
+
+### Suite du 20/12/2026
+
+- **Commandes Dependabot** : le 20/12 vers 14:00 UTC, `@dependabot rebase` a été posté sur #1 et #2, et `@dependabot recreate` sur #3, en deux secondes. Aucun n'a reçu le pouce levé par lequel Dependabot accuse réception d'une commande, et aucune tâche de Dependabot n'a été vue ; seule #5 a été refaite (nouveau commit à 14:01 UTC). Entre 14:28 et 14:36 UTC, `@dependabot recreate` posté sur une PR à la fois a marché sur les trois : pouce levé et nouveau commit en une minute. Cause du premier échec INCONNUE : le 19/12, trois `rebase` postés en deux secondes avaient été pris sur #1 et #2, mais pas sur #3.
+- **Relancer un job ne suffit pas** pour qu'une PR profite d'une correction fusionnée depuis dans sa base (par exemple `sonar`, réparé par #11 et resté rouge sur #1 et #2 jusqu'à leur recréation) : la relance reprend le commit de fusion du run d'origine (DÉDUIT de deux phrases de la doc, voir les sources). Il faut que Dependabot refasse la PR. De plus, une PR en conflit avec sa base ne lance plus ses workflows.
+- **Plafond de PR ouvertes** : `.github/dependabot.yml` ne fixe pas `open-pull-requests-limit` pour `github-actions`, donc Dependabot y garde au plus 5 PR de version ouvertes et n'en ouvre pas d'autre. Le plafond était atteint le 20/12 (#1, #2, #3, #5, #13) ; les cinq ont été fusionnées le même jour, et plus aucune PR n'était ouverte vers 14:45 UTC.
+- **Notes de version lues avant de fusionner #5 et #13** : `gitleaks-action` v3 passe de Node 20 à Node 24, sans autre changement (« No changes to inputs, outputs, or behavior »). `setup-java` v5 passe aussi à Node 24 ; v6 renomme l'entrée `jdkFile` en `jdk-file` (l'ancien nom reste accepté) et refuse les valeurs booléennes invalides. Node 24 demande un runner v2.327.1 ou plus récent, ce qui ne concerne qu'un runner hébergé chez soi (note de `gitleaks-action`).
+- **Fichier de verrouillage** : une fois en place (GF-66), Dependabot mettra aussi à jour l'entrée du fichier dans chaque PR qui monte une action. La suite est dans [github-actions-supply-chain.md](github-actions-supply-chain.md), avec l'essai du 20/12 : le fichier s'applique à notre dépôt privé sur l'offre Free, alors que la doc le marque « GitHub Enterprise Cloud ».
 
 ## Sources
 
@@ -29,14 +39,24 @@
 - Journaux des jobs `secrets` et `dependency-review` de la PR de GF-66, recopiés par Gabriel le 13/12/2026.
 - README et LICENSE de https://github.com/gitleaks/gitleaks (licence MIT, images Docker, commandes, codes de sortie) ; lus via Context7 (`/gitleaks/gitleaks`).
 - GitHub Docs, « About GitHub Advanced Security » (tableau de disponibilité : « Dependency review » non disponible pour un « Private repository without GitHub Code Security ») et « GitHub Advanced Security billing » (« All public repositories have access to code scanning, secret scanning, and dependency review ») ; lus via Context7.
+- Doc GitHub, lue dans sa source (dépôt `github/docs`, avec `gh api`) le 20/12/2026 :
+  - `content/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs.md` : « The workflow will also use the same `GITHUB_SHA` (commit SHA) and `GITHUB_REF` (git ref) of the original event that triggered the workflow run » ;
+  - `content/actions/reference/workflows-and-actions/events-that-trigger-workflows.md`, pour `pull_request` : « Note that `GITHUB_SHA` for this event is the last merge commit of the pull request merge branch » ; « Workflows will not run on `pull_request` activity if the pull request has a merge conflict » ;
+  - `content/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/manage-dependabot-prs.md` : « Dependabot will react with a "thumbs up" emoji to acknowledge the command » ; « some commands may take several minutes to complete if Dependabot is busy processing other updates or commands » ;
+  - `content/code-security/reference/supply-chain-security/dependabot-options-reference.md` : « If five pull requests with version updates are open, no further pull requests are raised until some of those open requests are merged or closed » ; « When either limit is reached, Dependabot reports an error and stops opening additional pull requests ».
+- Notes de version, lues avec `gh api repos/<dépôt>/releases` le 20/12/2026 : `actions/setup-java` v5.0.0 (« Upgrade to node 24 ») et v6.0.0 (« Rename jdkFile input to jdk-file with deprecated alias », « Reject invalid boolean input values ») ; `gitleaks/gitleaks-action` v3.0.0 (« No changes to inputs, outputs, or behavior », « required for Node 24 support »).
+- PR #1, #2, #3 et #5 : commentaires, réactions et commits lus avec `gh api` et `gh pr view` le 20/12/2026 ; `.github/dependabot.yml` lu le même jour.
 
 ## Limites
 
 - Seuls les journaux de `secrets` et de `dependency-review` ont été lus ; les autres causes d'échec restent déduites.
 - L'action demande les commits de la PR sans pagination : l'API en renvoie 30 par défaut, donc sur une PR de plus de 30 commits (par exemple `dev` → `main`), la plage scannée s'arrêterait au 30ᵉ (DÉDUIT du code, non observé).
 - Les tags `v0.36.0` et `v0.28.0` n'ont pas été comparés aux commits que l'avis de sécurité dit légitimes.
+- 20/12/2026 : la cause des commandes non prises sur #1, #2 et #3 reste INCONNUE.
+- Plusieurs montées fusionnées le 20/12/2026 n'ont pas encore vraiment tourné : `setup-java` v6 et `setup-dotnet` v6, parce que le job `build` ne part que si un module est reconnu et que `detect-modules.sh` n'en trouve aucun (`[]`) ; `setup-buildx-action` v4, parce que `cd.yml` ne part que sur `main` et sur les tags `v*`. `download-artifact` v8 a tourné dans Sonar sur `dev`, mais sans artefact à récupérer (« Found 0 artifact(s) », run 50638707665).
 
 ## Pourra resservir pour
 
 - GF-66 (pipeline GitHub Actions) et GF-75 (politique de sécurité : scans) ; les contrôles obligatoires `secrets` et `dependencies` des rulesets (`docs/ci-cd.md` §3).
 - Le choix entre un tag et un SHA complet pour référencer une action (l'avis de sécurité conseille le SHA).
+- Les prochaines PR Dependabot, et leur passage avec le fichier de verrouillage (GF-66).

@@ -231,7 +231,7 @@ flowchart LR
 | Étage | Contenu | Déclencheur | Bloque | Durée cible |
 |---|---|---|---|---|
 | Avant le commit | Recherche de secrets, clé du ticket dans le message (DEV-1) | Hook local | Le commit, mais contournable : la CI refait le contrôle | Quelques secondes |
-| PR | Unitaires, intégration, contrats, authentification, CORS, logs, accessibilité, scans, contrôle des charts et des workflows, Quality Gate | `ci.yml`, `security.yml`, à chaque PR | La fusion (`ci-gate`) | Unitaires < 2 min, intégration < 5 min (piste du cours, à confirmer par mesure) |
+| PR | Unitaires, intégration, contrats, authentification, CORS, logs, accessibilité, scans, contrôle des charts et des workflows, Quality Gate | `ci.yml`, `security.yml`, à chaque PR | Rien : les rulesets exigent `ci-gate`, mais l'offre GitHub ne les applique pas ([livret](livret-scrum.md), DL-06) | Unitaires < 2 min, intégration < 5 min (piste du cours, à confirmer par mesure) |
 | Après déploiement | Isolation, exposition, mise à jour (DEV-5), sandbox Stripe de la CI et ses webhooks (APP-17), scan d'API ZAP (RES-4), bout en bout web et mobile, pannes provoquées et leurs alertes, charge réduite sans erreur | `cd.yml` | La livraison | À mesurer |
 | Chaque nuit | Mutation sur les règles métier critiques (Order, Saga, Payment, règle de prix de Catalog) | À créer | Rien : le score est suivi (§8) | — |
 | Chaque semaine | Scans complets, réglages du dépôt (DEV-2, DEV-4, DEV-6) | `security.yml` (planifié), contrôle des réglages à créer | Rien : un écart ouvre une alerte | — |

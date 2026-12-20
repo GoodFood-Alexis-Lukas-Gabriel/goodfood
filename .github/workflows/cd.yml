@@ -6,11 +6,12 @@ name: CD
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
 #   3. deploy to a throwaway Minikube via Helm and show the cluster state
 #
-# Runs only after code lands on main (or a tag, or manual dispatch).
+# Runs only after code lands on dev or main (or a tag, or manual dispatch).
+# Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ['v*']
   workflow_dispatch:
 
@@ -74,7 +75,7 @@ jobs:
             type=sha,format=long
             type=ref,event=branch
             type=semver,pattern={{version}}
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
 
       - name: Build & push
         uses: docker/build-push-action@v6
@@ -98,7 +99,7 @@ jobs:
   deploy-minikube:
     name: deploy-minikube
     needs: images
-    if: always() && needs.images.result != 'failure' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    if: always() && needs.images.result != 'failure' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
