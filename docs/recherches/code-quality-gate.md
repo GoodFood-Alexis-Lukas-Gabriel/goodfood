@@ -85,6 +85,7 @@ Le 14/12/2026, pour GF-74 : peut-on avoir Sonar gratuitement, hors essai limité
   - analyse sans secret : le jeton OIDC pour une PR Dependabot, et `dotnet-sonarscanner` qui lirait `SONAR_TOKEN` sans `/d:sonar.token` ;
   - le nom et le format du fichier de liaison de `.sonarlint/` (seul un blog tiers cite `connectedMode.json`).
 - **Déduit, à tester avec une PR d'essai** : avec l'offre Free, si la branche principale de Sonar était `main`, le résultat d'une PR vers `dev` ne serait pas consultable. Ça ne nous concerne plus : la branche principale côté Sonar est `dev`. Le projet a été créé avec `master`, pas avec la branche par défaut du dépôt : elle a été renommée `dev` le 19/12, après l'échec de l'analyse de `dev` (« Organization is not allowed to access data from non main branches »).
+- **Déduit le 20/12, à voir au premier module** : dans `sonar.yml`, l'étape « Download CI test artifacts (coverage) » ne passe ni `github-token` ni `run-id`. `download-artifact` cherche alors « from the current repository and the current workflow run » (son `action.yml`, v8) : le run Sonar, pas celui de `ci.yml`, qui envoie les `test-output-*`. La couverture de la CI n'arriverait donc pas à Sonar. Vu dans le journal du run 50638707665 sur `dev` : `run-id` vaut celui du run Sonar, et « Found 0 artifact(s) » (aucun module encore). À corriger dans GF-92.
 - Les offres changent souvent : relire les pages de prix avant de choisir.
 
 ## Pourra resservir pour
