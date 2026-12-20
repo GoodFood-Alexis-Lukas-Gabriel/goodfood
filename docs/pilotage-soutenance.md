@@ -196,10 +196,13 @@ et `Done` reste manuel, après les preuves de la DoD.
   sans clé Jira ; `prepare-commit-msg` préfixe automatiquement depuis le nom de branche ;
   gitleaks bloque un secret avant le commit.
 - Job CI `jira-key` ([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) :
-  échoue si ni la branche ni le titre de PR ne portent de clé. Check requis dans le
-  ruleset `main`.
-- Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) impose l'approbation d'un
-  autre développeur (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`).
+  échoue si ni la branche ni le titre de PR ne portent de clé. Il signale sans
+  bloquer : l'offre GitHub Free de l'organisation ne permet ni ruleset ni
+  protection de branche, donc aucun contrôle n'est requis pour fusionner
+  ([recherche](recherches/github-free-branch-protection.md)).
+- Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) désigne les relecteurs
+  (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`) ; pour la même raison, GitHub ne
+  peut pas rendre leur approbation obligatoire.
 
 ## 4. Risques et arbitrages
 

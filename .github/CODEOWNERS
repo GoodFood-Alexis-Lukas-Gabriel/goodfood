@@ -1,11 +1,12 @@
 # Revue croisée : sur un POC à trois, toute PR doit être approuvée par un autre
 # développeur (cf. docs/plan-realisation.md §2.1 « aucun service connu d'une seule
-# personne »). La règle catch-all ci-dessous + « 1 review obligatoire » dans le
-# ruleset suffit à imposer une relecture par un pair (l'auteur ne peut pas
-# s'auto-approuver).
+# personne »). La règle catch-all ci-dessous désigne les relecteurs. L'offre
+# GitHub Free de l'organisation ne permet ni ruleset ni protection de branche :
+# GitHub ne peut donc pas rendre leur approbation obligatoire
+# (docs/recherches/github-free-branch-protection.md).
 #
-# Quand le développeur Spring Boot et la répartition Jakarta/.NET seront figés
-# (points §5.1 du cadrage), décommenter les lignes spécifiques pour orienter la
+# Quand le développeur Spring Boot et la répartition Python/.NET seront figés
+# (§5 du cadrage), décommenter les lignes spécifiques pour orienter la
 # relecture vers la bonne personne.
 
 *   @Kizz4 @sogluk76 @AlexisMettendorff
