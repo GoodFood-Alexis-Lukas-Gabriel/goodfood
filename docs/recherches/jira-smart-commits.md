@@ -45,7 +45,7 @@
 - Parade retenue le 21/12 : Gabriel a ajouté une condition « {{smart values}} » aux règles *Pull request created* et *Pull request merged*, avant l'action : `{{pullRequest.sourceBranch}}` contient `{{issue.key}}-`. La règle ne fait bouger que le ticket dont la clé, suivie d'un tiret, est dans le nom de la branche. Le tiret évite qu'une branche `feat/GF-41-…` fasse bouger GF-4. *Branch created* n'en a pas besoin : elle ne lit que le nom de la branche.
 - Conséquence : une PR dont la branche ne suit pas la forme `<type>/GF-<n>-<sujet>` de `docs/git-conventions.md` ne fait plus bouger son ticket, même si son titre porte la clé.
 - Quota : pour un ticket cité seulement dans la description, la condition est fausse et aucune action ne tourne ; ce run ne consomme donc pas d'étape (`DÉDUIT` de la page sur le calcul des étapes, citée plus haut).
-- Essai : sur la PR qui ajoute cette section (branche `docs/GF-26-jira-rule-condition`), dont la description cite exprès GF-86, déjà « Terminé ». Attendu : GF-26 change de statut, GF-86 reste « Terminé ». Pas encore fait.
+- Essai du 21/12, sur la PR #28 qui ajoute cette section (branche `docs/GF-26-jira-rule-condition`), dont la description cite exprès GF-86, déjà « Terminé ». Au push, « Automation for Jira » a fait passer GF-26 de « A tester » à « En dev » (23:04:15, heure de Paris) ; à l'ouverture, de « En dev » à « En cours de revue » (23:04:58). GF-86 est resté « Terminé », alors que Jira le relie bien à une PR ouverte (`development[pullrequests].open > 0`, et #28 était la seule PR ouverte du dépôt). La condition marche à l'ouverture d'une PR ; la fusion reste à voir.
 
 ## Sources
 
@@ -70,7 +70,7 @@
 - Le réglage réel des smart commits n'est pas vérifié.
 - Automatisations : les trois pages Atlassian ont été lues par un sous-agent ; les citations viennent de son rapport. L'offre Jira du site n'est pas connue (Free ou payante), donc le quota qui s'applique non plus. Les pages Atlassian ne disent pas où la clé doit se trouver, ni si une clé en minuscules est reconnue : la réponse vient du code de l'appli (section du 21/12).
 - Ce code est celui du dernier commit public (`21318484`) du dépôt `atlassian/github-for-jira`, déprécié et vidé le 28/01/2026 au profit d'un dépôt privé. La version qui tourne aujourd'hui a pu changer (`INCONNU`). Le fait du 20/12 (GF-34 et GF-40 bougent, pas GF-35 à GF-39) colle exactement avec ce code.
-- La condition des règles vient des briques de la doc et d'une réponse de la communauté (`DÉDUIT`) ; elle n'est pas encore essayée. Il reste deux points à voir : « Contains » tient-il compte de la casse (sans effet tant que les branches portent la clé en majuscules, ce que vérifie `pr-lint.yml`) ; `{{pullRequest.sourceBranch}}` est-il encore rempli à la fusion (`DÉDUIT` oui du code de l'appli, qui envoie toujours la branche source de la PR).
+- La condition des règles vient des briques de la doc et d'une réponse de la communauté ; elle a été essayée à l'ouverture d'une PR le 21/12, pas encore à la fusion. Il reste deux points à voir : « Contains » tient-il compte de la casse (sans effet tant que les branches portent la clé en majuscules, ce que vérifie `pr-lint.yml`) ; `{{pullRequest.sourceBranch}}` est-il encore rempli à la fusion (`DÉDUIT` oui du code de l'appli, qui envoie toujours la branche source de la PR).
 - Les pages et les fils de la section du 21/12 ont été lus par un sous-agent ; le code de `transform-pull-request.ts` a été relu à la ligne près.
 
 ## Pourra resservir pour
