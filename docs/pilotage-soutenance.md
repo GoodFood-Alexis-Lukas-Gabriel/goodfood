@@ -72,7 +72,7 @@ Une personne peut tenir plusieurs rôles, mais les responsabilités doivent êtr
 
 ### Tâche : définir la Definition of Ready
 
-Une Story est `Ready` si :
+Une Story est prête si :
 
 - sa description est comprise ;
 - ses critères d'acceptation sont écrits ;
@@ -83,7 +83,7 @@ Une Story est `Ready` si :
 
 ### Tâche : définir la Definition of Done
 
-Une Story est `Done` si :
+Une Story passe à `Terminé` si :
 
 - le code est poussé ;
 - une Pull Request a été revue ;
@@ -97,7 +97,7 @@ Une Story est `Done` si :
 - les critères d'acceptation sont démontrés.
 
 La DoD vaut pour la Story, qui peut demander plusieurs Pull Requests : une PR
-n'a pas à rendre sa Story `Done` à elle seule. Dans la PR, chaque case des
+n'a pas à faire passer sa Story à `Terminé` à elle seule. Dans la PR, chaque case des
 critères d'acceptation, de la relecture et de la DoD porte une de ces quatre
 marques :
 
@@ -114,7 +114,7 @@ marques :
   la case reste non prouvée.
 
 La PR peut être fusionnée dans `dev` quand chaque case porte une marque. La
-Story passe `Done` dans Jira quand tout ce qui s'applique à elle est prouvé.
+Story passe à `Terminé` dans Jira quand tout ce qui s'applique à elle est prouvé.
 
 ### Tâche : organiser les sprints
 
