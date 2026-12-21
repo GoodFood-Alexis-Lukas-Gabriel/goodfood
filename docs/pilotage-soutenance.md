@@ -211,8 +211,12 @@ panneau *Development* de chaque issue.
 | Pull request created | `En cours de revue` |
 | Pull request merged | `A tester` |
 
-Les trois règles visent les statuts du projet Jira, en français. Chacune agit sur
-le ticket dont la clé est dans la branche ou la Pull Request qui la déclenche.
+Les trois règles visent les statuts du projet Jira, en français. *Branch created* agit
+sur le ticket dont la clé est dans le nom de la branche. Jira relie aussi à une Pull
+Request les clés citées dans sa description (« Dépend de », « Bloque ») : les deux
+règles de Pull Request ont donc une condition, `{{pullRequest.sourceBranch}}` contient
+`{{issue.key}}-`, et ne font bouger que le ticket de la branche (`GF-26` pour
+`docs/GF-26-…`). Une branche qui ne porte pas la clé ne fait plus bouger son ticket.
 L'offre Jira Free limite l'automatisation à 150 étapes par mois pour tout le site ;
 une fois ce quota épuisé, les règles s'arrêtent jusqu'à sa remise à zéro
 ([recherche](recherches/jira-smart-commits.md)).
