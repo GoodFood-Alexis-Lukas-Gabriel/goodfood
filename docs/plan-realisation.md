@@ -43,14 +43,9 @@ Chaque tâche Jira doit contenir :
 - un lien vers la Pull Request ;
 - une preuve de validation : test, capture ou résultat de pipeline.
 
-Le workflow Jira recommandé est :
-
-```text
-Backlog -> Ready -> In Progress -> In Review -> In Test -> Done
-```
-
-Une tâche ne peut être placée dans `Done` que si elle respecte la Definition of
-Done décrite plus bas.
+Le workflow Jira est celui du [livret Scrum](livret-scrum.md#21-workflow-jira)
+(§2.1). Une tâche ne peut être placée dans `Terminé` que si elle respecte la
+Definition of Done décrite plus bas.
 
 ### 2.1 Contraintes de répartition
 

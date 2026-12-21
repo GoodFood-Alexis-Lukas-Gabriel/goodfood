@@ -29,17 +29,24 @@ Une personne peut tenir plusieurs rôles ; les responsabilités doivent rester �
 
 ### 2.1 Workflow Jira
 
-`Backlog → Ready → In Progress → In Review → In Test → Done`
+Statuts du projet Jira, dans l'ordre où un ticket les traverse :
+
+`À faire → En dev → En cours de revue → A tester → Terminé`
+
+Les trois statuts du milieu sont posés par les automatisations Jira, d'après la
+branche et la Pull Request du ticket (`pilotage-soutenance.md` §3). `Terminé` se
+pose à la main, après les preuves de la Definition of Done. Le projet a aussi les
+statuts `Ouvert` et `Annulé`, hors de ce chemin.
 
 ### 2.2 Definition of Ready
 
-Une Story est `Ready` si : description comprise · critères d'acceptation écrits ·
+Une Story est prête si : description comprise · critères d'acceptation écrits ·
 dépendances identifiées · contrat API/événement suffisamment défini · estimée ·
 prenable sans nouvelle décision bloquante.
 
 ### 2.3 Definition of Done
 
-Une Story est `Done` si : code poussé · PR revue (≥ 1 review, squash merge) ·
+Une Story passe à `Terminé` si : code poussé · PR revue (≥ 1 review, squash merge) ·
 tests verts (`ci-gate`) · Quality Gate Sonar OK · aucun secret détecté ·
 image Docker construite · probes + métriques présentes (si service) ·
 doc et contrats à jour · déployable dans Minikube · critères d'acceptation démontrés.

@@ -128,7 +128,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
 - **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `D2/D3` = à répartir entre les deux autres · `Équipe` = responsabilité partagée.
 - **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`. `django|dotnet` = stack backend encore à décider (la Saga, point §5.1).
-- **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service n'est `Done` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
+- **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service ne passe à `Terminé` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
 ### 7.2 Synthèse
 
@@ -170,7 +170,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 **Critères d'acceptation**
 
-- GF-19 — types `Epic/Story/Task/Bug/Spike`, workflow `Backlog → Ready → In Progress → In Review → In Test → Done`, composants par service et par application, labels de stack créés, les 3 développeurs ont accès.
+- GF-19 — types `Epic/Story/Task/Bug/Spike`, workflow aux statuts du [livret Scrum](livret-scrum.md#21-workflow-jira) (§2.1), composants par service et par application, labels de stack créés, les 3 développeurs ont accès.
 - GF-20 — chaque Epic EP-00 → EP-13 possède ses Stories/Tasks, avec critères d'acceptation, dépendances et estimation ; tâches hors POC (§4) identifiées par un label `hors-poc`.
 - GF-25 — livret versionné (`docs/livret-scrum.md`) : composition/rôles, objectifs de sprint, captures du backlog, décisions, difficultés, actions correctives, résultats de Review/Rétro, évolution du périmètre.
 - GF-26 — rulesets de `dev`, de `main` et des tags `v*` : ≥ 1 review, checks CI requis, squash merge vers `dev` et commit de fusion de `dev` vers `main` ; créés comme si l'offre GitHub les appliquait, ce qu'elle ne fait pas sur un dépôt privé (cf. [ci-cd](ci-cd.md#3-protection-de-dev-et-main), livret Scrum D-10 et DL-06).

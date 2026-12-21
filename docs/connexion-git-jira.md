@@ -81,5 +81,5 @@ Ne pas renommer d'anciennes branches ni réécrire l'historique pour cette conve
 Pas de *smart commits* (commandes `#comment`, `#time` ou `#<transition>` dans un
 message de commit) : leur réglage doit rester coupé dans Jira (Settings > Jira apps >
 DVCS accounts). Les statuts suivent les automatisations Jira décrites dans
-`pilotage-soutenance.md` §3, qui ne vont jamais jusqu'à `Done` : une PR fusionnée
+`pilotage-soutenance.md` §3, qui ne vont jamais jusqu'à `Terminé` : une PR fusionnée
 n'établit pas à elle seule tous les critères de la Definition of Done.
