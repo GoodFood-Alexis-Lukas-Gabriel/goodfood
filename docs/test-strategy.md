@@ -296,9 +296,9 @@ la DoD le vérifie.
 
 ### Deuxième solution CI/CD
 
-Quelle que soit la seconde solution retenue ([CI/CD](ci-cd.md), « Points
-ouverts »), elle lance les mêmes tests de l'étage PR. La comparaison porte donc
-sur une même suite : durée, résultat identique, lisibilité d'un échec.
+La seconde solution est Jenkins ([CI/CD](ci-cd.md#seconde-solution-cicd--jenkins)).
+Elle lance les mêmes tests de l'étage PR. La comparaison porte donc sur une même
+suite : durée, résultat identique, lisibilité d'un échec.
 
 ## 9. Ce qu'on ne teste pas, ou qu'on teste moins, et pourquoi
 

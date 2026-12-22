@@ -101,7 +101,7 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 5. Provider d'itinéraire simulé.
 6. Responsable de RabbitMQ et des contrats AsyncAPI.
 7. Responsable de Prometheus/Grafana et du test de charge.
-8. Organisation de la deuxième solution CI/CD demandée dans la consigne écrite.
+8. Deuxième solution CI/CD demandée dans la consigne écrite : Jenkins, décidé le 22/12/2026 (livret Scrum, D-08).
 
 ## 6. Point de vigilance
 
@@ -113,7 +113,7 @@ Pour sécuriser la démonstration des trois technologies :
 - Notification Service doit être démarré et consommer au moins un événement ;
 - au moins un service Python (Django) et un service ASP.NET Core doivent participer au parcours principal.
 
-La consigne écrite demande également deux solutions CI/CD. GitHub Actions est la solution retenue pour GoodFood, mais une seconde solution reste à définir ou à faire valider comme non nécessaire par l'intervenant.
+La consigne écrite demande également deux solutions CI/CD. GitHub Actions est la solution principale de GoodFood ; la seconde, Jenkins (livret Scrum, D-08), reste à mettre en place et à comparer.
 
 ## 7. Backlog Jira détaillé
 
