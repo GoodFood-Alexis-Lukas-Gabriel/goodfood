@@ -2,7 +2,7 @@
 
 ![Notre cluster Minikube, un seul nœud. En haut, le control plane : etcd, Controller Manager, Scheduler. Au milieu, l'API Server. En bas, le worker : metrics-server, kubelet, kube-proxy, puis les pods et le Service d'Order. Six étapes numérotées suivent une mise à jour ; des flèches rouges montrent un pod qui tombe et que Kubernetes remplace. À droite, ce qui changerait avec plusieurs nœuds.](kubernetes-components.png)
 
-Source du dessin : [kubernetes-components.html](kubernetes-components.html). État du dépôt au 22/12/2026.
+Source du dessin : [schemas.html](schemas.html#kubernetes-components). État du dépôt au 22/12/2026.
 
 **Le message :** on écrit l'état voulu, et Kubernetes y ramène la réalité tout seul.
 

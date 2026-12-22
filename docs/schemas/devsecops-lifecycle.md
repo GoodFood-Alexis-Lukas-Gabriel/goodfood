@@ -2,7 +2,7 @@
 
 ![Une boucle de huit phases : planifier, coder, construire, tester, publier, déployer, exploiter, surveiller. Chaque phase montre le métier qui agit et son contrôle de sécurité. Une alerte ou une faille ramène à la planification.](devsecops-lifecycle.png)
 
-Source du dessin : [devsecops-lifecycle.html](devsecops-lifecycle.html). État du dépôt au 22/12/2026.
+Source du dessin : [schemas.html](schemas.html#devsecops-lifecycle). État du dépôt au 22/12/2026.
 
 **Le message :** la sécurité n'est pas une étape à la fin. Chaque phase a son contrôle, et ce qu'on apprend en exploitation ramène au début.
 

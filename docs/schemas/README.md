@@ -1,6 +1,6 @@
 # Schémas de la soutenance
 
-Trois schémas faits maison (ticket GF-96), à projeter à la soutenance et à insérer dans le support. Chacun a trois fichiers du même nom : le dessin (`.html`), son image (`.png`) et ce qu'il faut dire (`.md`), avec les questions probables du jury et les preuves.
+Trois schémas faits maison (ticket GF-96), à projeter à la soutenance et à insérer dans le support. Les trois dessins sont dans une seule page, [schemas.html](schemas.html), à ouvrir dans un navigateur. Chacun a aussi deux fichiers du même nom : son image (`.png`) et ses notes (`.md`), avec ce qu'il faut dire, les questions probables du jury et les preuves.
 
 | Schéma | Son message | Critère noté |
 |---|---|---|
@@ -32,12 +32,12 @@ cd docs/schemas
 for name in devsecops-lifecycle kubernetes-components tests-in-pipeline; do
   chromium-browser --headless=new --user-data-dir="$(mktemp -d)" --hide-scrollbars \
     --window-size=1920,1080 --force-device-scale-factor=2 \
-    --screenshot="$PWD/$name.png" "file://$PWD/$name.html#image"
+    --screenshot="$PWD/$name.png" "file://$PWD/schemas.html#${name}-image"
 done
 ```
 
 - Avec Chrome, remplacer `chromium-browser` par `google-chrome`.
-- `#image` à la fin de l'adresse affiche le dessin seul, sans le texte de la page.
+- La fin de l'adresse, par exemple `#tests-in-pipeline-image`, affiche ce dessin seul, sans le reste de la page.
 - Essayé le 22/12/2026 sous Linux avec Chromium 156, pas sous Windows ni macOS.
 - Les dessins sont réglés pour la police Noto Sans. Sans elle, une autre police la remplace et un texte peut dépasser de son cadre.
 
@@ -45,9 +45,9 @@ done
 
 Quand un élément « prévu » a tourné pour la première fois :
 
-1. Dans la page `.html`, retirer `planned` de la classe de son cadre, puis supprimer sa pastille (`planned-tag` et `planned-word`). La zone des pods, sur le schéma de Kubernetes, a la classe `planned-area` : la remplacer par `box`.
-2. Pour une colonne entière de `tests-in-pipeline.html`, remplacer aussi `stage planned` par `stage done` dans son titre, et ajouter `on-stage` à la classe de ses textes.
-3. Changer la date aux trois endroits de la page (en tête, dans la légende du dessin, sous la figure), puis dans le `.md`, avec le run qui le prouve.
-4. Refaire l'image, puis la regarder : aucun texte coupé, aucune flèche sur un texte.
+1. Dans `schemas.html`, retirer `planned` de la classe de son cadre, puis supprimer sa pastille (`planned-tag` et `planned-word`). La zone des pods, sur le schéma de Kubernetes, a la classe `planned-area` : la remplacer par `box`.
+2. Pour une colonne entière du schéma des tests, remplacer aussi `stage planned` par `stage done` dans son titre, et ajouter `on-stage` à la classe de ses textes.
+3. La date vaut pour les trois schémas : vérifier que les deux autres disent encore vrai, puis la changer aux deux endroits de la page (en tête et dans la légende) et dans les trois `.md`. Ajouter dans les notes du schéma changé le run qui le prouve.
+4. Refaire les trois images, puis les regarder : aucun texte coupé, aucune flèche sur un texte.
 
-Le style commun (couleurs, police, traits) vit dans [schemas.css](schemas.css), que chaque page charge : le garder à côté d'elles, et refaire les trois images quand il change. Une page ne garde dans son `<style>` que ce qui lui est propre. Une couleur ne porte jamais seule une information : garder à côté le mot, le numéro ou le symbole.
+La légende, les pointes de flèche, le bouclier et la silhouette sont écrits une seule fois, en tête de `schemas.html` ; un nouveau schéma les reprend avec `<use href="#legend"/>`. Les couleurs, la police et les traits vivent dans [schemas.css](schemas.css), à garder à côté de la page. Une couleur ne porte jamais seule une information : garder à côté le mot, le numéro ou le symbole.

@@ -1,4 +1,4 @@
-/* Style commun aux trois schémas du dossier. Ce qui est propre à un schéma reste dans le <style> de sa page. */
+/* Style de la page des trois schémas (schemas.html) : la page, ce que les dessins partagent, puis ce qui est propre à chacun. */
 :root {
   color-scheme: light;
   --ink: #141a22; --ink-2: #434c59; --line: #6b7686; --surface: #ffffff; --tint: #f2f5f9; --zone: #e3e9f1;
@@ -11,33 +11,36 @@ body { margin: 0; background: var(--tint); color: var(--ink);
        font: 16px/1.5 "Noto Sans", "Open Sans", "Segoe UI", system-ui, sans-serif; }
 main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
 h1 { font-size: 24px; line-height: 1.3; margin: 0 0 4px; }
-.meta, .reading, .legend { color: var(--ink-2); font-size: 14px; margin: 4px 0 0; }
-figure.visual { margin: 24px 0 0; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+h2 { font-size: 20px; line-height: 1.3; margin: 40px 0 0; }
+.meta, .reading { color: var(--ink-2); font-size: 14px; margin: 4px 0 0; }
+.shared-parts { position: absolute; width: 0; height: 0; }
+figure.visual { margin: 12px 0 0; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
 figure.visual svg { display: block; width: 100%; height: auto; }
 figcaption { margin-top: 12px; }
 .message { font-weight: 600; margin: 0; }
-details.why { margin-top: 12px; font-size: 14px; color: var(--ink-2); }
+details.why { margin-top: 40px; font-size: 14px; color: var(--ink-2); }
 details.why summary { cursor: pointer; }
 .table-wrap { overflow-x: auto; }
 table { border-collapse: collapse; margin-top: 8px; }
 th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 
-/* Adresse terminée par #image : le dessin seul, en 1920 × 1080, pour l'export en PNG (voir README.md). */
-:root:has(#image:target) main { max-width: none; padding: 0; }
-:root:has(#image:target) main > :not(#image), :root:has(#image:target) #image > :not(svg) { display: none; }
-:root:has(#image:target) #image { margin: 0; padding: 0; border: 0; border-radius: 0; }
-:root:has(#image:target) #image svg { width: 1920px; height: 1080px; }
+/* Adresse terminée par l'identifiant d'un dessin (par exemple #tests-in-pipeline-image) : ce dessin seul, en 1920 × 1080, pour l'export en PNG (voir README.md). */
+:root:has(svg:target) main { max-width: none; padding: 0; }
+:root:has(svg:target) main > :not(:has(svg:target)), :root:has(svg:target) figure.visual > :not(svg) { display: none; }
+:root:has(svg:target) figure.visual { margin: 0; padding: 0; border: 0; border-radius: 0; }
+:root:has(svg:target) figure.visual svg { width: 1920px; height: 1080px; }
 
-svg text { fill: var(--ink); font-size: 30px; }
+/* Les dessins. Ne pas nommer un parent (« svg .key ») : la règle ne s'appliquerait plus à la légende, que <use> copie sans ses parents. */
+text { fill: var(--ink); font-size: 30px; }
 .title { font-size: 44px; font-weight: 700; }
 .name { font-size: 40px; font-weight: 700; }
 .strong { font-weight: 700; }
 .regular { font-weight: 400; }
-svg .small { font-size: 27px; fill: var(--ink-2); }
-svg .key { font-size: 26px; fill: var(--ink-2); }
-svg .number { font-size: 32px; font-weight: 700; fill: var(--flow); text-anchor: middle; }
-svg .planned-word { font-size: 26px; font-weight: 700; fill: var(--planned); text-anchor: middle; }
-svg .stop-word { fill: var(--stop); }
+.small { font-size: 27px; fill: var(--ink-2); }
+.key { font-size: 26px; fill: var(--ink-2); }
+.number { font-size: 32px; font-weight: 700; fill: var(--flow); text-anchor: middle; }
+.planned-word { font-size: 26px; font-weight: 700; fill: var(--planned); text-anchor: middle; }
+.stop-word { fill: var(--stop); }
 .middle { text-anchor: middle; }
 .end { text-anchor: end; }
 .page { fill: var(--surface); }
@@ -56,3 +59,22 @@ svg .stop-word { fill: var(--stop); }
 .shield { fill: var(--security); }
 .shield-check { fill: none; stroke: var(--surface); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
 .person { fill: var(--ink-2); }
+
+/* Propre au schéma de Kubernetes. */
+.part { font-size: 34px; font-weight: 700; }
+.aside { font-size: 28px; }
+.edge.flow.thin { stroke-width: 6; }
+.node { fill: var(--surface); stroke: var(--ink-2); stroke-width: 3; }
+.planned-area { fill: var(--surface); stroke: var(--line); stroke-width: 4; stroke-dasharray: 13 8; }
+.pod { fill: var(--line); }
+.pod.back { fill: var(--flow); }
+.cross { fill: none; stroke: var(--stop); stroke-width: 9; stroke-linecap: round; }
+
+/* Propre au schéma des tests. */
+.cell { font-size: 28px; }
+.meaning { font-size: 26px; }
+.stage { stroke: var(--flow); }
+.stage.done { fill: var(--flow); }
+.on-stage { fill: var(--surface); }
+.edge.gate { stroke-width: 11; }
+.stop-zone { fill: #fcebe9; }

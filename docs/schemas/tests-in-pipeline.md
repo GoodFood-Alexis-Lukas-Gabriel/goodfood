@@ -2,7 +2,7 @@
 
 ![Un tableau. En colonnes, le chemin d'un changement : commit, pull request, image, après déploiement, et à côté, en continu. En lignes, les exigences de qualité, de la fiabilité à la maintenabilité. Chaque case donne un type de test. Des barres rouges montrent ce qui s'arrête quand un test échoue : pas de fusion, image non déployée, pas de livraison.](tests-in-pipeline.png)
 
-Source du dessin : [tests-in-pipeline.html](tests-in-pipeline.html). État du dépôt au 22/12/2026.
+Source du dessin : [schemas.html](schemas.html#tests-in-pipeline). État du dépôt au 22/12/2026.
 
 **Le message :** chaque test passe dès qu'il peut tourner. Les plus rapides arrêtent la fusion, les plus complets arrêtent la livraison.
 
