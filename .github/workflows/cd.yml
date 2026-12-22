@@ -104,12 +104,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4.4.0
 
-      - name: Start Minikube
+      - name: Read cluster settings
+        id: cluster-settings
+        run: |
+          source infra/minikube/cluster-settings.sh
+          echo "minikube-version=$GOODFOOD_MINIKUBE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "helm-version=$GOODFOOD_HELM_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Minikube
         uses: medyagh/setup-minikube@v0.0.21
         with:
-          addons: metrics-server
+          minikube-version: ${{ steps.cluster-settings.outputs.minikube-version }}
+          start: false
+
+      # Same script as on the team's machines (infra/minikube/README.md), with the
+      # runner's resources: a GitHub-hosted runner for a private repository has
+      # 2 CPUs and 8 GB (GitHub docs, data/reusables/actions/supported-github-runners.md),
+      # and 3072 MiB is what minikube would pick by itself there: 25% of the memory,
+      # with a floor of 3072 (minikube v1.39.0, cmd/minikube/cmd/start.go#suggestMemoryAllocation).
+      - name: Start Minikube
+        run: bash infra/minikube/start-cluster.sh
+        env:
+          GOODFOOD_MINIKUBE_CPUS: '2'
+          GOODFOOD_MINIKUBE_MEMORY_MIB: '3072'
 
       - uses: azure/setup-helm@v4.3.1
+        with:
+          version: ${{ steps.cluster-settings.outputs.helm-version }}
 
       - name: Deploy with Helm
         run: |
