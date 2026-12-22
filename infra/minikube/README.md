@@ -18,9 +18,9 @@ Les valeurs (versions, CPU, mémoire, nom du profil) ne sont écrites que dans
 - pour déployer ensuite, Helm à la version du même fichier, et `kubectl`. Docker Desktop apporte
   `kubectl` ; sous Linux, voir « Se servir du cluster ».
 
-Toutes les commandes se lancent depuis la racine du dépôt.
+Toutes les commandes se lancent depuis la racine du dépôt et, sous Windows, dans **Git Bash**.
 
-### Windows (pas encore essayé)
+### Windows
 
 1. Installer [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) et
    [Git pour Windows](https://gitforwindows.org/), qui apporte Git Bash.
@@ -79,7 +79,13 @@ Installer [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-ins
 bash infra/minikube/start-cluster.sh
 ```
 
-Sous Windows, dans Git Bash : dans PowerShell, `bash` peut lancer celui de WSL.
+Sous Windows, la lancer dans Git Bash. Dans PowerShell, `bash` est celui de WSL, qui ne trouve pas les
+outils installés plus haut : la commande échoue. Pour rester dans PowerShell, appeler le `bash` de Git
+par son chemin :
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" infra/minikube/start-cluster.sh
+```
 
 Le script vérifie d'abord le poste ; s'il refuse, il n'a rien changé. Il démarre ensuite le cluster,
 puis attend que `metrics-server` réponde. Le cluster est prêt quand il affiche la charge du nœud
@@ -91,6 +97,8 @@ plus petit :
 ```bash
 GOODFOOD_MINIKUBE_CPUS=2 GOODFOOD_MINIKUBE_MEMORY_MIB=4096 bash infra/minikube/start-cluster.sh
 ```
+
+Dans PowerShell, les écrire avant la commande, une par ligne : `$env:GOODFOOD_MINIKUBE_MEMORY_MIB = 4096`.
 
 Pour la démo, avec tous les services et la supervision en même temps, demander au contraire plus de
 mémoire, par exemple 8192.
@@ -125,9 +133,11 @@ démarrage, ou les écrire avec `export` dans son `~/.bashrc`.
 | Message | À faire |
 |---|---|
 | « Introuvable dans le PATH » ou « minikube … trouvé, … attendu » | Installer l'outil ou la version demandée (« Prérequis »), puis rouvrir le terminal. |
+| Un message de WSL, comme « execvpe(/bin/bash) failed », ou un outil « Introuvable » alors qu'il est installé | Sous Windows, c'est le `bash` de WSL qui a répondu : passer dans Git Bash (« Démarrer »). |
 | « Docker ne répond pas » | Démarrer Docker Desktop. Sous Linux, voir « Prérequis ». |
 | « Mémoire libre : … » | Fermer des programmes, ou demander moins de mémoire (« Démarrer »). |
 | « Docker n'a que … Mio en tout » | Demander moins de mémoire, ou en donner plus à Docker, qui n'a par défaut que la moitié de celle du PC (voir dessous). |
+| « minikube juge le profil … invalide » | Vu après un démarrage raté : lancer la commande `minikube delete` affichée, puis recommencer. |
 | « Le profil … existe avec d'autres réglages » | Redonner les CPU et la mémoire du cluster, ou l'effacer. Le script n'efface jamais rien lui-même. |
 
 Donner à Docker un peu plus que la mémoire demandée par le script (10 Go dans cet exemple) :
@@ -149,6 +159,8 @@ Docker ou d'une erreur imprévue : le message est juste au-dessus.
 
 ## Limites
 
+- Sous Windows, le script a été essayé avec un Docker installé dans WSL 2, sur une machine de GitHub
+  (22/12/2026). Il ne l'a pas encore été avec Docker Desktop, ni sur un PC de l'équipe.
 - La mémoire libre n'est mesurée que sous Linux. Ailleurs, le script ne vérifie que la mémoire
   totale de Docker.
 - Les CPU et la mémoire demandés sont des plafonds que Docker applique au cluster. Kubernetes, lui,
