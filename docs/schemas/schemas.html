@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schémas de la soutenance : DevSecOps, Kubernetes, tests</title>
+<link rel="stylesheet" href="schemas.css">
+</head>
+<body>
+<!-- Ce que les trois dessins partagent, écrit une seule fois : chacun le reprend par son identifiant. -->
+<svg class="shared-parts" aria-hidden="true">
+  <defs>
+    <marker id="tip-flow" viewBox="0 0 10 10" refX="4" refY="5" markerUnits="userSpaceOnUse" markerWidth="30" markerHeight="30" orient="auto"><path class="tip-flow" d="M0 0L10 5L0 10z"/></marker>
+    <marker id="tip-stop" viewBox="0 0 10 10" refX="4" refY="5" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" orient="auto"><path class="tip-stop" d="M0 0L10 5L0 10z"/></marker>
+    <g id="shield"><path class="shield" d="M18 0L34 6V20C34 31 26 37 18 40C10 37 2 31 2 20V6Z"/><path class="shield-check" d="M10 20L16 26L27 14"/></g>
+    <g id="person"><circle class="person" cx="13" cy="7" r="7"/><path class="person" d="M0 29C0 20 5 16 13 16C21 16 26 20 26 29Z"/></g>
+    <g id="legend">
+      <path class="separator" d="M40 1009H1882"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M40 1041H80"/><text class="key" x="112" y="1050">chemin normal</text>
+      <path class="edge stop" d="M352 1041H402"/><text class="key" x="418" y="1050">ce qui arrête, ou une panne</text>
+      <use href="#shield" x="810" y="1021"/><text class="key" x="858" y="1050">contrôle de sécurité</text>
+      <rect class="box planned" x="1146" y="1017" width="130" height="48" rx="10"/>
+      <rect class="box planned-tag" x="1158" y="1022" width="106" height="38" rx="19"/><text class="planned-word" x="1211" y="1050">prévu</text>
+      <text class="key" x="1292" y="1050">décidé, pas encore exécuté (au 22/12/2026)</text>
+    </g>
+  </defs>
+</svg>
+<main>
+  <h1>Schémas de la soutenance</h1>
+  <p class="meta">État du dépôt au 22/12/2026. Trait plein : a déjà tourné chez nous. Pointillés et « prévu » : décidé, pas encore exécuté à cette date.</p>
+  <p class="meta">Chaque schéma a ses notes, avec l'explication à dire, les questions probables et les preuves :</p>
+  <ul class="meta">
+    <li><a href="#devsecops-lifecycle">Cycle de vie DevSecOps</a>, notes : <a href="devsecops-lifecycle.md">devsecops-lifecycle.md</a></li>
+    <li><a href="#kubernetes-components">Intérieur de Kubernetes</a>, notes : <a href="kubernetes-components.md">kubernetes-components.md</a></li>
+    <li><a href="#tests-in-pipeline">Place des tests dans la CI/CD</a>, notes : <a href="tests-in-pipeline.md">tests-in-pipeline.md</a></li>
+  </ul>
+
+  <h2 id="devsecops-lifecycle">Cycle de vie DevSecOps</h2>
+  <figure class="visual">
+    <svg id="devsecops-lifecycle-image" viewBox="0 0 1920 1080" role="img" aria-label="DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence">
+      <rect class="page" width="1920" height="1080"/>
+      <text class="title" x="40" y="62">DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence</text>
+
+      <!-- La boucle : une flèche par passage de main, dans le sens des aiguilles d'une montre. -->
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M295 440H674"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M761 440H1140"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1227 440H1606"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1693 440H1746A104 104 0 0 1 1746 648H1714"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1627 648H1248"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1161 648H782"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M695 648H316"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M229 648H174A104 104 0 0 1 174 440H208"/>
+      <!-- Le retour court : un contrôle qui échoue ramène au code. -->
+      <path class="edge stop" marker-end="url(#tip-stop)" d="M1660 473V512H728V492"/>
+      <!-- Chaque fiche tient à son arrêt sur la boucle. -->
+      <path class="edge" d="M262 366V407"/>
+      <path class="edge" d="M728 366V407"/>
+      <path class="edge" d="M1194 366V407"/>
+      <path class="edge" d="M1660 366V407"/>
+      <path class="edge" d="M1660 681V722"/>
+      <path class="edge" d="M1194 681V722"/>
+      <path class="edge" d="M728 681V722"/>
+      <path class="edge" d="M262 681V722"/>
+
+      <circle class="box step" cx="262" cy="440" r="30"/><text class="number" x="262" y="452">1</text>
+      <circle class="box step" cx="728" cy="440" r="30"/><text class="number" x="728" y="452">2</text>
+      <circle class="box step" cx="1194" cy="440" r="30"/><text class="number" x="1194" y="452">3</text>
+      <circle class="box step" cx="1660" cy="440" r="30"/><text class="number" x="1660" y="452">4</text>
+      <circle class="box step" cx="1660" cy="648" r="30"/><text class="number" x="1660" y="660">5</text>
+      <circle class="box step" cx="1194" cy="648" r="30"/><text class="number" x="1194" y="660">6</text>
+      <circle class="box step" cx="728" cy="648" r="30"/><text class="number" x="728" y="660">7</text>
+      <circle class="box step" cx="262" cy="648" r="30"/><text class="number" x="262" y="660">8</text>
+
+      <!-- Ce qu'une phase passe à la suivante. -->
+      <text class="middle" x="495" y="412">story prête</text>
+      <text class="middle" x="961" y="412">pull request</text>
+      <text class="middle" x="1427" y="412">application construite</text>
+      <text class="strong end" x="1796" y="601">Tout passe : fusion dans la branche dev</text>
+      <text class="middle" x="1427" y="700">image scannée</text>
+      <text class="middle" x="961" y="700">recette validée</text>
+      <text class="middle" x="495" y="700">journaux et mesures</text>
+      <text class="strong" x="112" y="536">Alerte ou faille : nouveau ticket,<tspan x="112" dy="38">et la boucle recommence</tspan></text>
+      <text class="strong stop-word middle" x="1194" y="556">Un contrôle échoue : on corrige avant de fusionner</text>
+
+      <g transform="translate(40 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Planifier</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">MOA, architecte, sécurité</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Risques et critères<tspan x="66" dy="38">écrits avant de coder</tspan></text>
+        <text class="small" x="66" y="235">Definition of Ready (Jira)</text>
+      </g>
+      <g transform="translate(506 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Coder</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">Développeur</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Secret refusé au commit,<tspan x="66" dy="38">recontrôlé par la CI</tspan></text>
+        <text class="small" x="66" y="235">Gitleaks (hook Git, puis CI)</text>
+      </g>
+      <g transform="translate(972 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Construire</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Dépendances scannées<tspan x="66" dy="38">à chaque pull request</tspan></text>
+        <text class="small" x="66" y="235">Trivy, actions de CI figées</text>
+      </g>
+      <g transform="translate(1438 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Tester</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">Développeur, sécurité</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Droits d'accès testés,<tspan x="66" dy="38">seuil de qualité exigé</tspan></text>
+        <text class="small" x="66" y="235">Tests 401/403, Quality Gate</text>
+      </g>
+      <g transform="translate(1438 722)">
+        <rect class="box planned" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Publier</text>
+        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps</text>
+        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Image scannée<tspan x="66" dy="38">avant tout déploiement</tspan></text>
+        <text class="small" x="66" y="235">Trivy, registre GHCR</text>
+      </g>
+      <g transform="translate(972 722)">
+        <rect class="box planned" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Déployer</text>
+        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, puis MOA</text>
+        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Secrets hors de Git,<tspan x="66" dy="38">pods sans droits root</tspan></text>
+        <text class="small" x="66" y="235">Helm sur Minikube</text>
+      </g>
+      <g transform="translate(506 722)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Exploiter</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, développeur</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Failles cherchées<tspan x="66" dy="38">chaque semaine</tspan></text>
+        <text class="small" x="66" y="235">Trivy planifié, Dependabot</text>
+      </g>
+      <g transform="translate(40 722)">
+        <rect class="box planned" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Surveiller</text>
+        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, sécurité</text>
+        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Alerte en cas d'incident,<tspan x="66" dy="38">actions sensibles tracées</tspan></text>
+        <text class="small" x="66" y="235">Prometheus, Grafana</text>
+      </g>
+
+      <use href="#legend"/>
+    </svg>
+    <figcaption>
+      <p class="message">DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence.</p>
+      <p class="reading">Suivre les numéros. Chaque fiche dit la phase, qui agit, puis le contrôle de sécurité et ce qui le fait. Sur la boucle : ce qu'une phase passe à la suivante.</p>
+    </figcaption>
+  </figure>
+
+  <h2 id="kubernetes-components">Intérieur de Kubernetes</h2>
+  <figure class="visual">
+    <svg id="kubernetes-components-image" viewBox="0 0 1920 1080" role="img" aria-label="Kubernetes : on écrit l'état voulu, il y ramène la réalité tout seul">
+      <rect class="page" width="1920" height="1080"/>
+      <text class="title" x="40" y="60">Kubernetes : on écrit l'état voulu, il y ramène la réalité tout seul</text>
+
+      <!-- Le nœud unique et ses deux rôles. -->
+      <rect class="node" x="330" y="84" width="1218" height="916" rx="16"/>
+      <text class="strong" x="352" y="123">Notre cluster Minikube : un seul nœud, qui tient les deux rôles</text>
+      <path class="zone" d="M340 138H1538V548H340V262H92A8 8 0 0 1 84 254V158A8 8 0 0 1 92 150H340Z"/>
+      <text class="strong end" x="322" y="196">Control plane</text><text class="end" x="322" y="238">il décide</text>
+      <path class="zone" d="M340 598H1538V992H340V724H92A8 8 0 0 1 84 716V620A8 8 0 0 1 92 612H340Z"/>
+      <text class="strong end" x="322" y="658">Worker</text><text class="end" x="322" y="700">il exécute</text>
+      <rect class="planned-area" x="348" y="798" width="1182" height="188" rx="12"/>
+
+      <!-- Le chemin d'une mise à jour, étapes 1 à 6. -->
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M256 490H326"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M430 438V402"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M830 383V417"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1230 383V417"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M830 542V586"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1230 542V586"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M830 746V794"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1230 746V794"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1610 861H1536"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1166 861H1136"/>
+      <path class="edge" d="M430 542V606"/>
+      <!-- Le pod qui tombe : l'information remonte jusqu'au Controller Manager. -->
+      <path class="edge stop" marker-end="url(#tip-stop)" d="M1098 814V765"/>
+      <path class="edge stop" marker-end="url(#tip-stop)" d="M1098 606V560"/>
+      <path class="edge stop" marker-end="url(#tip-stop)" d="M1098 438V399"/>
+
+      <circle class="box step" cx="292" cy="440" r="25"/><text class="number" x="292" y="452">1</text>
+      <circle class="box step" cx="382" cy="411" r="25"/><text class="number" x="382" y="423">2</text>
+      <circle class="box step" cx="782" cy="411" r="25"/><text class="number" x="782" y="423">3</text>
+      <circle class="box step" cx="1182" cy="411" r="25"/><text class="number" x="1182" y="423">4</text>
+      <circle class="box step" cx="782" cy="573" r="25"/><text class="number" x="782" y="585">5</text>
+      <circle class="box step" cx="1182" cy="573" r="25"/><text class="number" x="1182" y="585">6</text>
+
+      <g transform="translate(40 396)">
+        <rect class="box planned" width="214" height="188" rx="12"/>
+        <use href="#person" x="16" y="15"/><text class="strong" x="54" y="42">DevOps</text>
+        <text class="aside" x="14" y="83">helm upgrade</text>
+        <text class="strong" x="14" y="126">Order v2</text>
+        <rect class="box planned-tag" x="14" y="140" width="106" height="38" rx="19"/><text class="planned-word" x="67" y="168">prévu</text>
+      </g>
+
+      <g transform="translate(350 150)">
+        <rect class="box" width="378" height="230" rx="12"/>
+        <text class="part" x="18" y="40">etcd</text>
+        <text x="18" y="85">garde l'état<tspan x="18" dy="37">de tout le cluster :</tspan></text>
+        <rect class="box" x="12" y="133" width="354" height="87" rx="8"/>
+        <text x="28" y="167">voulu<tspan x="28" dy="39">réel</tspan></text>
+        <text class="strong" x="128" y="167">Order v2<tspan x="128" dy="39">Order v1</tspan></text>
+        <text class="name" x="306" y="191">≠</text>
+      </g>
+      <g transform="translate(750 150)">
+        <rect class="box" width="378" height="230" rx="12"/>
+        <text class="part" x="18" y="40">Controller Manager</text>
+        <text x="18" y="85">compare voulu et réel,<tspan x="18" dy="37">crée ce qui manque</tspan></text>
+        <rect class="box planned" x="12" y="133" width="354" height="87" rx="8"/>
+        <text class="strong" x="28" y="166">HPA</text>
+        <rect class="box planned-tag" x="250" y="138" width="106" height="36" rx="18"/><text class="planned-word" x="303" y="165">prévu</text>
+        <text x="28" y="208">ajoute des pods au pic</text>
+      </g>
+      <g transform="translate(1150 150)">
+        <rect class="box" width="378" height="230" rx="12"/>
+        <text class="part" x="18" y="40">Scheduler</text>
+        <text x="18" y="85">choisit le nœud<tspan x="18" dy="37">de chaque pod</tspan></text>
+        <text class="small" x="18" y="187">ici, un seul nœud possible</text>
+      </g>
+
+      <g transform="translate(350 442)">
+        <rect class="box step" width="1178" height="96" rx="12"/>
+        <text class="part" x="20" y="39">API Server<tspan class="regular" dx="14">la seule porte d'entrée : tous les ordres passent par lui</tspan></text>
+        <use href="#shield" x="20" y="52"/><text x="70" y="83">il vérifie l'identité et les droits de chaque demande</text>
+      </g>
+
+      <g transform="translate(350 608)">
+        <rect class="box" width="378" height="136" rx="12"/>
+        <text class="part" x="18" y="40">metrics-server</text>
+        <text x="18" y="85">mesure le CPU<tspan x="18" dy="37">et la mémoire des pods</tspan></text>
+      </g>
+      <g transform="translate(750 608)">
+        <rect class="box" width="378" height="136" rx="12"/>
+        <text class="part" x="18" y="40">kubelet</text>
+        <text x="18" y="85">lance le conteneur,<tspan x="18" dy="37">puis teste sa santé</tspan></text>
+      </g>
+      <g transform="translate(1150 608)">
+        <rect class="box" width="378" height="136" rx="12"/>
+        <text class="part" x="18" y="40">kube-proxy</text>
+        <text x="18" y="85">dirige le trafic<tspan x="18" dy="37">vers les pods prêts</tspan></text>
+      </g>
+
+      <!-- Ce qui sera déployé. -->
+      <g transform="translate(364 816)">
+        <rect class="box" width="350" height="90" rx="10"/>
+        <text class="strong" x="16" y="38">Pod Order v1</text>
+        <text class="aside" x="16" y="76">arrêté quand v2 est prêt</text>
+      </g>
+      <g transform="translate(764 816)">
+        <rect class="box" width="350" height="90" rx="10"/>
+        <text class="strong" x="16" y="38">Pod Order v2</text>
+        <text class="aside" x="16" y="76">sert les commandes</text>
+        <path class="cross" d="M308 31L336 59M336 31L308 59"/>
+      </g>
+      <g transform="translate(1168 816)">
+        <rect class="box" width="346" height="90" rx="10"/>
+        <text class="strong" x="16" y="38">Service Order</text>
+        <text class="aside" x="16" y="76">une adresse qui reste</text>
+      </g>
+      <rect class="box planned-tag" x="364" y="926" width="106" height="40" rx="20"/><text class="planned-word" x="417" y="955">prévu</text>
+      <text class="strong stop-word" x="500" y="956">Ce pod tombe : les étapes 3 à 6 se rejouent toutes seules</text>
+      <text class="key strong stop-word end" x="1078" y="420">0 pod au lieu de 1</text>
+      <g transform="translate(1612 816)">
+        <rect class="box planned" width="270" height="90" rx="10"/>
+        <use href="#person" x="16" y="12"/><text class="strong" x="52" y="38">Client</text>
+        <rect class="box planned-tag" x="154" y="8" width="106" height="38" rx="19"/><text class="planned-word" x="207" y="36">prévu</text>
+        <text class="aside" x="16" y="77">par la gateway</text>
+      </g>
+
+      <!-- Ce qui changerait avec plusieurs nœuds. -->
+      <g transform="translate(1572 84)">
+        <rect class="node" width="310" height="668" rx="12"/>
+        <text class="strong" x="18" y="42">Et avec plusieurs<tspan x="18" dy="38">nœuds ?</tspan></text>
+        <rect class="box" x="18" y="104" width="274" height="46" rx="8"/><text class="key middle" x="155" y="136">control plane</text>
+        <path class="edge" d="M59 151V179"/><path class="edge" d="M155 151V179"/><path class="edge" d="M251 151V179"/>
+        <rect class="box" x="18" y="180" width="82" height="78" rx="8"/>
+        <rect class="box" x="114" y="180" width="82" height="78" rx="8"/>
+        <rect class="box" x="210" y="180" width="82" height="78" rx="8"/>
+        <path class="pod" d="M29 190h26v26h-26zM63 190h26v26h-26zM125 190h26v26h-26zM221 190h26v26h-26zM255 190h26v26h-26z"/>
+        <path class="pod back" d="M221 224h26v26h-26z"/>
+        <path class="cross" d="M127 193L183 245M183 193L127 245"/>
+        <path class="edge flow thin" marker-end="url(#tip-flow)" d="M155 262V290A14 14 0 0 0 169 304H237A14 14 0 0 0 251 290V280"/>
+        <text class="aside" x="18" y="352">Le Scheduler a un<tspan x="18" dy="36">vrai choix.</tspan></text>
+        <text class="aside" x="18" y="442">Un nœud tombe :<tspan x="18" dy="36">ses pods renaissent</tspan><tspan x="18" dy="36">sur un autre.</tspan></text>
+        <text class="aside" x="18" y="568">Le control plane vit<tspan x="18" dy="36">à part, en trois</tspan><tspan x="18" dy="36">exemplaires.</tspan></text>
+      </g>
+
+      <use href="#legend"/>
+    </svg>
+    <figcaption>
+      <p class="message">Kubernetes : on écrit l'état voulu, il y ramène la réalité tout seul.</p>
+      <p class="reading">Suivre les numéros 1 à 6 : une mise à jour du service Order, de la commande jusqu'au trafic. Puis suivre le rouge, de bas en haut : un pod tombe, et les étapes 3 à 6 se rejouent.</p>
+    </figcaption>
+  </figure>
+
+  <h2 id="tests-in-pipeline">Place des tests dans la CI/CD</h2>
+  <figure class="visual">
+    <svg id="tests-in-pipeline-image" viewBox="0 0 1920 1080" role="img" aria-label="Tests : les plus rapides arrêtent la fusion, les plus complets arrêtent la livraison">
+      <rect class="page" width="1920" height="1080"/>
+      <text class="title" x="40" y="60">Tests : les plus rapides arrêtent la fusion, les plus complets arrêtent la livraison</text>
+
+      <!-- Une ligne par exigence de qualité, la plus importante en haut. -->
+      <rect class="zone" x="40" y="196" width="1842" height="98"/>
+      <rect class="zone" x="40" y="392" width="1842" height="98"/>
+      <rect class="zone" x="40" y="588" width="1842" height="98"/>
+      <rect class="zone" x="40" y="784" width="1842" height="98"/>
+      <rect class="stop-zone" x="40" y="890" width="1536" height="106"/>
+
+      <text class="strong" x="54" y="126">Exigence de qualité</text><text class="meaning" x="54" y="168">(norme ISO/IEC 25010)</text>
+      <text class="cell strong" x="54" y="237">Fiabilité</text><text class="meaning" x="54" y="275">une commande payée aboutit</text>
+      <text class="cell strong" x="54" y="335">Sécurité</text><text class="meaning" x="54" y="373">chacun ne voit que le sien</text>
+      <use href="#shield" x="182" y="303"/>
+      <text class="cell strong" x="54" y="433">Adéquation fonctionnelle</text><text class="meaning" x="54" y="471">le bon prix, le bon plat</text>
+      <text class="cell strong" x="54" y="531">Efficacité de performance</text><text class="meaning" x="54" y="569">le pic du midi passe</text>
+      <text class="cell strong" x="54" y="629">Compatibilité</text><text class="meaning" x="54" y="667">les services se comprennent</text>
+      <text class="cell strong" x="54" y="727">Capacité d'interaction</text><text class="meaning" x="54" y="765">clavier, réseau faible</text>
+      <text class="cell strong" x="54" y="825">Maintenabilité, flexibilité</text><text class="meaning" x="54" y="863">code sain, mise à jour sûre</text>
+      <text class="strong" x="54" y="953">Si un test échoue</text>
+
+      <!-- Le chemin d'un changement, étage par étage. -->
+      <path class="box stage done" d="M442 84H634L650 135L634 186H442Z"/>
+      <text class="strong on-stage middle" x="538" y="126">Commit</text><text class="meaning on-stage middle" x="538" y="168">sur le poste</text>
+      <path class="box stage done" d="M662 84H1008L1024 135L1008 186H662L678 135Z"/>
+      <text class="strong on-stage middle" x="843" y="126">Pull request</text><text class="meaning on-stage middle" x="843" y="168">service par service</text>
+      <path class="box stage planned" d="M1036 84H1196L1212 135L1196 186H1036L1052 135Z"/>
+      <text class="strong middle" x="1124" y="126">Image</text>
+      <rect class="box planned-tag" x="1071" y="138" width="106" height="38" rx="19"/><text class="planned-word" x="1124" y="166">prévu</text>
+      <path class="box stage planned" d="M1224 84H1562L1578 135L1562 186H1224L1240 135Z"/>
+      <text class="strong middle" x="1401" y="126">Après déploiement</text>
+      <text class="meaning" x="1262" y="168">appli entière</text>
+      <rect class="box planned-tag" x="1434" y="138" width="106" height="38" rx="19"/><text class="planned-word" x="1487" y="166">prévu</text>
+      <rect class="box" x="1598" y="84" width="284" height="102" rx="12"/>
+      <text class="strong middle" x="1740" y="126">En continu</text><text class="meaning middle" x="1740" y="168">à côté du chemin</text>
+
+      <!-- Les barrières : ce qui échoue ne passe pas. -->
+      <path class="edge stop" d="M650 200V996"/>
+      <path class="edge stop gate" d="M1022 200V996"/>
+      <path class="edge stop" d="M1210 200V996"/>
+      <path class="edge stop gate" d="M1576 200V996"/>
+
+      <g transform="translate(442 301)"><rect class="box" width="192" height="84" rx="10"/><text class="cell strong" x="14" y="35">secrets<tspan class="regular" x="14" dy="36">dans le code</tspan></text></g>
+
+      <g transform="translate(662 203)"><rect class="box" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="35">intégration<tspan class="regular"> : vraie base,</tspan><tspan class="regular" x="14" dy="36">vrai RabbitMQ</tspan></text></g>
+      <g transform="translate(662 301)"><rect class="box" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="35">droits d'accès,<tspan class="regular"> secrets,</tspan><tspan class="regular" x="14" dy="36">dépendances</tspan></text></g>
+      <g transform="translate(662 399)"><rect class="box" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="35">tests unitaires<tspan class="regular" x="14" dy="36">des règles métier</tspan></text></g>
+      <g transform="translate(662 595)"><rect class="box" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="35">contrats<tspan class="regular"> d'API</tspan><tspan class="regular" x="14" dy="36">et de messages</tspan></text></g>
+      <g transform="translate(662 693)"><rect class="box planned" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="52">accessibilité</text><rect class="box planned-tag" x="226" y="23" width="106" height="38" rx="19"/><text class="planned-word" x="279" y="51">prévu</text></g>
+      <g transform="translate(662 791)"><rect class="box" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="35">analyse<tspan class="regular"> du code,</tspan><tspan class="regular" x="14" dy="36">seuil de qualité</tspan></text></g>
+
+      <g transform="translate(1036 301)"><rect class="box planned" width="160" height="84" rx="10"/><text class="cell strong" x="16" y="35">scan<tspan class="regular"> de</tspan><tspan class="regular" x="16" dy="36">l'image</tspan></text></g>
+
+      <g transform="translate(1224 203)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">pannes<tspan class="regular"> provoquées,</tspan><tspan class="regular" x="16" dy="36">reprise sans doublon</tspan></text></g>
+      <g transform="translate(1224 301)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">isolation, scan<tspan class="regular"> de</tspan><tspan class="regular" x="16" dy="36">l'API en marche</tspan></text></g>
+      <g transform="translate(1224 399)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">bout en bout,<tspan class="regular" x="16" dy="36">le parcours complet</tspan></text></g>
+      <g transform="translate(1224 497)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">charge<tspan class="regular"> réduite,</tspan><tspan class="regular" x="16" dy="36">sans erreur</tspan></text></g>
+      <g transform="translate(1224 595)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">paiement<tspan class="regular"> avec</tspan><tspan class="regular" x="16" dy="36">Stripe de test</tspan></text></g>
+      <g transform="translate(1224 693)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">web et mobile,<tspan class="regular" x="16" dy="36">réseau coupé</tspan></text></g>
+      <g transform="translate(1224 791)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">mise à jour,<tspan class="regular"> alertes,</tspan><tspan class="regular" x="16" dy="36">métriques</tspan></text></g>
+
+      <g transform="translate(1598 301)"><rect class="box" width="284" height="84" rx="10"/><text class="cell strong" x="14" y="35">scans<tspan class="regular"> complets,</tspan><tspan class="regular" x="14" dy="36">chaque semaine</tspan></text></g>
+      <g transform="translate(1598 497)"><rect class="box planned" width="284" height="84" rx="10"/><text class="cell strong" x="16" y="33">pic, HPA</text><text class="cell" x="16" y="73">à la demande</text><rect class="box planned-tag" x="166" y="6" width="106" height="36" rx="18"/><text class="planned-word" x="219" y="33">prévu</text></g>
+      <g transform="translate(1598 791)"><rect class="box planned" width="284" height="84" rx="10"/><text class="cell strong" x="16" y="33">mutation</text><text class="cell" x="16" y="73">chaque nuit</text><rect class="box planned-tag" x="166" y="6" width="106" height="36" rx="18"/><text class="planned-word" x="219" y="33">prévu</text></g>
+
+      <!-- Ce qu'un échec arrête. -->
+      <text class="cell strong stop-word" x="444" y="934">refusé<tspan class="regular" x="444" dy="38">contournable</tspan></text>
+      <text class="cell strong stop-word" x="676" y="934">pas de fusion<tspan class="regular" x="676" dy="38">règle de l'équipe</tspan></text>
+      <text class="cell strong stop-word" x="1044" y="934">image non<tspan x="1044" dy="38">déployée</tspan></text>
+      <text class="cell strong stop-word" x="1240" y="934">pas de livraison<tspan class="regular" x="1240" dy="38">on corrige d'abord</tspan></text>
+      <text class="cell strong" x="1612" y="934">rien ne s'arrête<tspan class="regular" x="1612" dy="38">une alerte part</tspan></text>
+
+      <use href="#legend"/>
+    </svg>
+    <figcaption>
+      <p class="message">Tests : les plus rapides arrêtent la fusion, les plus complets arrêtent la livraison.</p>
+      <p class="reading">De gauche à droite, le chemin d'un changement ; une barre rouge est une barrière. De haut en bas, une exigence de qualité par ligne, la plus importante en haut. En gras, le type de test. Quand le titre d'une colonne porte « prévu », toute la colonne l'est.</p>
+    </figcaption>
+  </figure>
+
+  <details class="why">
+    <summary>Pourquoi ces formes</summary>
+    <p>Note sur 12 : 0 à 2 points pour la relation montrée, la place donnée au plus important, la tâche du lecteur, la lecture sans aide, la taille et le message vu d'un coup d'œil. Une forme est gardée à partir de 9.</p>
+    <div class="table-wrap"><table>
+      <tr><th>Schéma</th><th>Forme</th><th>Note</th><th>Résultat</th></tr>
+      <tr><td>DevSecOps</td><td>Boucle de huit phases, une fiche par phase</td><td>12</td><td>Choisie : le retour à la planification se voit sans lire</td></tr>
+      <tr><td>DevSecOps</td><td>Couloirs, un par métier</td><td>9</td><td>Gardée, pas choisie : montre bien les passages de main, mais la boucle disparaît</td></tr>
+      <tr><td>DevSecOps</td><td>Tableau phase, métier, contrôle</td><td>6</td><td>Écartée : ni l'ordre ni le retour ne se voient</td></tr>
+      <tr><td>DevSecOps</td><td>Étapes numérotées en ligne</td><td>sans note</td><td>Écartée d'office : une ligne ne montre pas une boucle</td></tr>
+      <tr><td>DevSecOps</td><td>Boucle de causes et d'effets</td><td>sans note</td><td>Écartée d'office : ses flèches diraient « cause », alors qu'elles veulent dire « passe à »</td></tr>
+      <tr><td>Kubernetes</td><td>Boîtes des composants, avec un chemin numéroté</td><td>12</td><td>Choisie : montre qui parle à qui, et un cas suivi du début à la fin</td></tr>
+      <tr><td>Kubernetes</td><td>Schéma de déploiement (machines et logiciels)</td><td>9</td><td>Gardée, pas choisie : dit où tourne chaque composant, pas ce qu'il fait</td></tr>
+      <tr><td>Kubernetes</td><td>Diagramme de séquence</td><td>8</td><td>Écartée : l'ordre des messages est clair, mais on ne voit plus le nœud</td></tr>
+      <tr><td>Kubernetes</td><td>Tableau composant, rôle</td><td>5</td><td>Écartée : aucun lien entre les composants</td></tr>
+      <tr><td>Kubernetes</td><td>Pile de couches</td><td>sans note</td><td>Écartée d'office : Kubernetes n'est pas une pile, tout passe par l'API Server</td></tr>
+      <tr><td>Tests</td><td>Étages en colonnes, une exigence de qualité par ligne, barrières entre les étages</td><td>10</td><td>Choisie : la place d'un test dit à la fois quand il passe et ce qu'il valide</td></tr>
+      <tr><td>Tests</td><td>Organigramme simple du pipeline</td><td>9</td><td>Gardée, pas choisie : montre la place des tests, pas l'exigence validée</td></tr>
+      <tr><td>Tests</td><td>Feuille de route</td><td>8</td><td>Écartée : fait croire à des dates</td></tr>
+      <tr><td>Tests</td><td>Tableau étage, test, blocage</td><td>7</td><td>Écartée : l'ordre et les barrières ne se voient pas</td></tr>
+      <tr><td>Tests</td><td>Pyramide des tests</td><td>sans note</td><td>Écartée d'office : dit combien de tests, pas où ils passent dans la chaîne</td></tr>
+    </table></div>
+  </details>
+</main>
+</body>
+</html>
