@@ -132,15 +132,18 @@ jobs:
         with:
           version: ${{ steps.cluster-settings.outputs.helm-version }}
 
+      # Only the umbrella chart is installed (GF-65). Alone, the chart of one service
+      # waits for a database and Secrets that nothing creates, until the timeout.
       - name: Deploy with Helm
+        env:
+          UMBRELLA_CHART: infra/helm
         run: |
           set -euxo pipefail
-          chart_file="$(find infra/helm -name Chart.yaml -print -quit 2>/dev/null || true)"
-          if [ -n "$chart_file" ]; then
-            helm upgrade --install goodfood "$(dirname "$chart_file")" \
+          if [ -f "$UMBRELLA_CHART/Chart.yaml" ]; then
+            helm upgrade --install goodfood "$UMBRELLA_CHART" \
               --namespace goodfood --create-namespace --wait --timeout 5m
           else
-            echo "::notice::No Helm chart under infra/helm yet - deploy skipped (see docs/ci-cd.md)."
+            echo "::notice::No umbrella chart in $UMBRELLA_CHART yet (GF-65) - deploy skipped (see docs/ci-cd.md)."
           fi
 
       - name: Cluster state
