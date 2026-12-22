@@ -4,7 +4,7 @@ Chaîne CI/CD du POC, conforme au [cadrage](cadrage-poc.md), aux
 [exigences de qualité](qualite-exploitation.md), à la
 [stratégie de tests](test-strategy.md) et aux règles de
 [pilotage du projet](pilotage-soutenance.md).
-Solution retenue : **GitHub Actions**.
+Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plus bas](#seconde-solution-cicd--jenkins).
 
 ## Workflows
 
@@ -88,14 +88,15 @@ Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (né
 
 Brancher la couverture : décommenter les lignes `sonar.coverage.*` dans `sonar-project.properties` et publier les rapports depuis `ci.yml`.
 
-## Points ouverts
+## Seconde solution CI/CD : Jenkins
 
-La consigne écrite demande **deux solutions CI/CD**. GitHub Actions est la principale.
-Pour la seconde, au choix de l'équipe :
+La consigne écrite demande **deux solutions CI/CD**, comparées avec leurs avantages et leurs inconvénients. GitHub Actions est la principale ; la seconde est **Jenkins** ([livret Scrum](livret-scrum.md), D-08).
 
-1. **GitLab CI** miroir (`.gitlab-ci.yml`) sur un miroir du dépôt — recouvre build/test/scan/deploy.
-2. **Jenkins** (`Jenkinsfile`) déployé dans Minikube — cohérent avec la démo Kubernetes.
-3. Faire **valider par l'intervenant** qu'une seule solution suffit et le tracer dans le livret Scrum.
+- **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire.
+- **Ce qu'il fait** : les mêmes étapes que GitHub Actions (détection des modules, construction et tests, Gitleaks, Trivy, images), décrites dans un `Jenkinsfile`. Les commandes sont dans des scripts que les deux solutions appellent, sinon la comparaison ne prouverait rien.
+- **Ce qu'on compare** : durée, résultat identique, lisibilité d'un échec, secrets, coût. Le protocole et les options écartées sont dans la [recherche](recherches/ci-cd-solutions-comparison.md).
+
+Rien n'est encore en place : l'essai et la comparaison sont suivis dans GF-98.
 
 ## Références d'actions à surveiller
 
