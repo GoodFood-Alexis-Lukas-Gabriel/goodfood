@@ -22,6 +22,8 @@ spec:
       {{- end }}
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        {{- include "order-service.podSecurityContext" . | nindent 8 }}
       containers:
         - name: order-service
           image: {{ include "order-service.image" . }}

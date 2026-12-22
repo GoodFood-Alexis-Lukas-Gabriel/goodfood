@@ -40,6 +40,16 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 {{- end -}}
 
 {{/* Conteneur durci : non-root, système de fichiers en lecture seule, aucune capacité Linux. */}}
+{{/*
+Contexte de sécurité du pod : aucun conteneur ne tourne en root, filtre seccomp par défaut.
+L'UID reste celui de l'image (Dockerfile), pour ne pas l'écrire à deux endroits.
+*/}}
+{{- define "order-service.podSecurityContext" -}}
+runAsNonRoot: true
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
 {{- define "order-service.securityContext" -}}
 runAsNonRoot: true
 allowPrivilegeEscalation: false
