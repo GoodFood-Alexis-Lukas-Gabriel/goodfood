@@ -22,6 +22,8 @@ spec:
       {{- end }}
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        {{- include "catalog-service.podSecurityContext" . | nindent 8 }}
       containers:
         - name: catalog-service
           image: {{ include "catalog-service.image" . }}

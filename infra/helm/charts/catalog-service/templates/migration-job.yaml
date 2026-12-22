@@ -21,6 +21,8 @@ spec:
     spec:
       restartPolicy: Never
       automountServiceAccountToken: false
+      securityContext:
+        {{- include "catalog-service.podSecurityContext" . | nindent 8 }}
       containers:
         - name: migrate
           image: {{ include "catalog-service.image" . }}
