@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cycle de vie DevSecOps : un contrôle de sécurité à chaque phase</title>
+<link rel="stylesheet" href="schemas.css">
+</head>
+<body>
+<main>
+  <h1>DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence</h1>
+  <p class="meta">État du dépôt au 22/12/2026. L'explication à dire, les questions probables et les preuves sont dans <a href="devsecops-lifecycle.md">devsecops-lifecycle.md</a>.</p>
+
+  <figure class="visual" id="image">
+    <svg viewBox="0 0 1920 1080" role="img" aria-label="DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence">
+      <defs>
+        <marker id="tip-flow" viewBox="0 0 10 10" refX="4" refY="5" markerUnits="userSpaceOnUse" markerWidth="30" markerHeight="30" orient="auto"><path class="tip-flow" d="M0 0L10 5L0 10z"/></marker>
+        <marker id="tip-stop" viewBox="0 0 10 10" refX="4" refY="5" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" orient="auto"><path class="tip-stop" d="M0 0L10 5L0 10z"/></marker>
+        <g id="shield"><path class="shield" d="M18 0L34 6V20C34 31 26 37 18 40C10 37 2 31 2 20V6Z"/><path class="shield-check" d="M10 20L16 26L27 14"/></g>
+        <g id="person"><circle class="person" cx="13" cy="7" r="7"/><path class="person" d="M0 29C0 20 5 16 13 16C21 16 26 20 26 29Z"/></g>
+      </defs>
+      <rect class="page" width="1920" height="1080"/>
+      <text class="title" x="40" y="62">DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence</text>
+
+      <!-- La boucle : une flèche par passage de main, dans le sens des aiguilles d'une montre. -->
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M295 440H674"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M761 440H1140"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1227 440H1606"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1693 440H1746A104 104 0 0 1 1746 648H1714"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1627 648H1248"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M1161 648H782"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M695 648H316"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M229 648H174A104 104 0 0 1 174 440H208"/>
+      <!-- Le retour court : un contrôle qui échoue ramène au code. -->
+      <path class="edge stop" marker-end="url(#tip-stop)" d="M1660 473V512H728V492"/>
+      <!-- Chaque fiche tient à son arrêt sur la boucle. -->
+      <path class="edge" d="M262 366V407"/>
+      <path class="edge" d="M728 366V407"/>
+      <path class="edge" d="M1194 366V407"/>
+      <path class="edge" d="M1660 366V407"/>
+      <path class="edge" d="M1660 681V722"/>
+      <path class="edge" d="M1194 681V722"/>
+      <path class="edge" d="M728 681V722"/>
+      <path class="edge" d="M262 681V722"/>
+
+      <circle class="box step" cx="262" cy="440" r="30"/><text class="number" x="262" y="452">1</text>
+      <circle class="box step" cx="728" cy="440" r="30"/><text class="number" x="728" y="452">2</text>
+      <circle class="box step" cx="1194" cy="440" r="30"/><text class="number" x="1194" y="452">3</text>
+      <circle class="box step" cx="1660" cy="440" r="30"/><text class="number" x="1660" y="452">4</text>
+      <circle class="box step" cx="1660" cy="648" r="30"/><text class="number" x="1660" y="660">5</text>
+      <circle class="box step" cx="1194" cy="648" r="30"/><text class="number" x="1194" y="660">6</text>
+      <circle class="box step" cx="728" cy="648" r="30"/><text class="number" x="728" y="660">7</text>
+      <circle class="box step" cx="262" cy="648" r="30"/><text class="number" x="262" y="660">8</text>
+
+      <!-- Ce qu'une phase passe à la suivante. -->
+      <text class="middle" x="495" y="412">story prête</text>
+      <text class="middle" x="961" y="412">pull request</text>
+      <text class="middle" x="1427" y="412">application construite</text>
+      <text class="strong end" x="1796" y="601">Tout passe : fusion dans la branche dev</text>
+      <text class="middle" x="1427" y="700">image scannée</text>
+      <text class="middle" x="961" y="700">recette validée</text>
+      <text class="middle" x="495" y="700">journaux et mesures</text>
+      <text class="strong" x="112" y="536">Alerte ou faille : nouveau ticket,<tspan x="112" dy="38">et la boucle recommence</tspan></text>
+      <text class="strong stop-word middle" x="1194" y="556">Un contrôle échoue : on corrige avant de fusionner</text>
+
+      <g transform="translate(40 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Planifier</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">MOA, architecte, sécurité</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Risques et critères<tspan x="66" dy="38">écrits avant de coder</tspan></text>
+        <text class="small" x="66" y="235">Definition of Ready (Jira)</text>
+      </g>
+      <g transform="translate(506 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Coder</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">Développeur</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Secret refusé au commit,<tspan x="66" dy="38">recontrôlé par la CI</tspan></text>
+        <text class="small" x="66" y="235">Gitleaks (hook Git, puis CI)</text>
+      </g>
+      <g transform="translate(972 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Construire</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Dépendances scannées<tspan x="66" dy="38">à chaque pull request</tspan></text>
+        <text class="small" x="66" y="235">Trivy, actions de CI figées</text>
+      </g>
+      <g transform="translate(1438 96)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Tester</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">Développeur, sécurité</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Droits d'accès testés,<tspan x="66" dy="38">seuil de qualité exigé</tspan></text>
+        <text class="small" x="66" y="235">Tests 401/403, Quality Gate</text>
+      </g>
+      <g transform="translate(1438 722)">
+        <rect class="box planned" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Publier</text>
+        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps</text>
+        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Image scannée<tspan x="66" dy="38">avant tout déploiement</tspan></text>
+        <text class="small" x="66" y="235">Trivy, registre GHCR</text>
+      </g>
+      <g transform="translate(972 722)">
+        <rect class="box planned" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Déployer</text>
+        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, puis MOA</text>
+        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Secrets hors de Git,<tspan x="66" dy="38">pods sans droits root</tspan></text>
+        <text class="small" x="66" y="235">Helm sur Minikube</text>
+      </g>
+      <g transform="translate(506 722)">
+        <rect class="box" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Exploiter</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, développeur</text>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Failles cherchées<tspan x="66" dy="38">chaque semaine</tspan></text>
+        <text class="small" x="66" y="235">Trivy planifié, Dependabot</text>
+      </g>
+      <g transform="translate(40 722)">
+        <rect class="box planned" width="444" height="270" rx="14"/>
+        <text class="name" x="20" y="50">Surveiller</text>
+        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
+        <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, sécurité</text>
+        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <use href="#shield" x="20" y="124"/>
+        <text x="66" y="151">Alerte en cas d'incident,<tspan x="66" dy="38">actions sensibles tracées</tspan></text>
+        <text class="small" x="66" y="235">Prometheus, Grafana</text>
+      </g>
+
+      <!-- Légende, la même sur les trois schémas. -->
+      <path class="separator" d="M40 1009H1882"/>
+      <path class="edge flow" marker-end="url(#tip-flow)" d="M40 1041H80"/><text class="key" x="112" y="1050">chemin normal</text>
+      <path class="edge stop" d="M352 1041H402"/><text class="key" x="418" y="1050">ce qui arrête, ou une panne</text>
+      <use href="#shield" x="810" y="1021"/><text class="key" x="858" y="1050">contrôle de sécurité</text>
+      <rect class="box planned" x="1146" y="1017" width="130" height="48" rx="10"/>
+      <rect class="box planned-tag" x="1158" y="1022" width="106" height="38" rx="19"/><text class="planned-word" x="1211" y="1050">prévu</text>
+      <text class="key" x="1292" y="1050">décidé, pas encore exécuté (au 22/12/2026)</text>
+    </svg>
+    <figcaption>
+      <p class="message">DevSecOps : un contrôle de sécurité à chaque phase, et la boucle recommence.</p>
+      <p class="reading">Suivre les numéros. Chaque fiche dit la phase, qui agit, puis le contrôle de sécurité et ce qui le fait. Sur la boucle : ce qu'une phase passe à la suivante.</p>
+      <p class="legend">Trait plein : a déjà tourné dans notre chaîne. Pointillés et « prévu » : décidé, pas encore exécuté au 22/12/2026.</p>
+    </figcaption>
+    <details class="why">
+      <summary>Pourquoi cette forme</summary>
+      <p>Note sur 12 : 0 à 2 points pour la relation montrée, la place donnée au plus important, la tâche du lecteur, la lecture sans aide, la taille et le message vu d'un coup d'œil. Une forme est gardée à partir de 9.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Forme</th><th>Note</th><th>Résultat</th></tr>
+        <tr><td>Boucle de huit phases, une fiche par phase</td><td>12</td><td>Choisie : le retour à la planification se voit sans lire</td></tr>
+        <tr><td>Couloirs, un par métier</td><td>9</td><td>Gardée, pas choisie : montre bien les passages de main, mais la boucle disparaît</td></tr>
+        <tr><td>Tableau phase, métier, contrôle</td><td>6</td><td>Écartée : ni l'ordre ni le retour ne se voient</td></tr>
+        <tr><td>Étapes numérotées en ligne</td><td>sans note</td><td>Écartée d'office : une ligne ne montre pas une boucle</td></tr>
+        <tr><td>Boucle de causes et d'effets</td><td>sans note</td><td>Écartée d'office : ses flèches diraient « cause », alors qu'elles veulent dire « passe à »</td></tr>
+      </table></div>
+    </details>
+  </figure>
+</main>
+</body>
+</html>
