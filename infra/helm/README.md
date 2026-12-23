@@ -14,6 +14,7 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/keycloak`](charts/keycloak) | Keycloak, le serveur de connexion ([infra/keycloak](../keycloak/README.md)) | GF-30 |
 | [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
 | [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
+| [`charts/saga-orchestrator`](charts/saga-orchestrator) | Saga (ASP.NET Core) | GF-44 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
 `infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
@@ -100,4 +101,25 @@ Deux Secrets, créés hors Git :
 ```bash
 helm lint --strict charts/notification-service
 helm template notification charts/notification-service
+```
+
+### saga-orchestrator
+
+Même structure que `catalog-service` : `Deployment` (sondes, ressources, conteneur durci) et
+`Job` de migration en hook `pre-install,pre-upgrade`. **Pas de `Service`** : la Saga n'a pas
+d'API ; kubelet (sondes, port 8080) et Prometheus (`/metrics`, port 8081) joignent le pod.
+
+Prérequis, créés hors Git (GF-67) :
+- le Secret `saga-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
+- le Secret `saga-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
+  `rabbitmq.enabled: false` le rend inutile : la Saga démarre alors sans broker, et ses
+  commandes attendent dans l'outbox.
+
+Les délais (`saga.stepTimeout`, `saga.maxAttempts`, `saga.deliveryTimeout`,
+`saga.deadlineCheckInterval`) ne sont transmis que s'ils sont renseignés : vides, ce sont les
+valeurs par défaut du service (`SagaTimeouts`) qui s'appliquent, sans copie dans le chart.
+
+```bash
+helm lint --strict charts/saga-orchestrator
+helm template saga charts/saga-orchestrator
 ```
