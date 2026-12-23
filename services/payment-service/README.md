@@ -3,7 +3,7 @@
 Paiement des commandes : Stripe Sandbox et Mock local (PostgreSQL). Stack : **Python 3.13, Django 5.2 LTS**
 (décisions D-01 et D-09 du [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
-> **État** : l'interface des prestataires et le modèle de paiement (GF-45). Restent le Mock (GF-46), Stripe (GF-47),
+> **État** : l'interface des prestataires et le modèle de paiement (GF-45), le Mock (GF-46). Restent Stripe (GF-47),
 > les messages de la Saga (GF-48), puis l'image, les sondes et les métriques (GF-49).
 
 ## Organisation
@@ -15,6 +15,8 @@ payment-service/
 ├── env.example                 modèle de configuration locale
 ├── src/config/                 configuration Django
 ├── src/payments/providers.py   interface PaymentProvider, demande et réponse communes
+├── src/payments/mock_provider.py       faux prestataire, sans réseau
+├── src/payments/provider_selection.py  choix du prestataire par la configuration
 ├── src/payments/models.py      modèle Payment et ses règles
 ├── src/payments/migrations/    migrations PostgreSQL
 └── tests/                      tests, sur une vraie base PostgreSQL
@@ -33,6 +35,22 @@ payment-service/
 
 `PaymentProvider` n'a qu'`authorize`. La capture et l'annulation dépendent d'un choix à confirmer en équipe
 ([stratégie de tests](../../docs/test-strategy.md), §10, APP-4) ; elles s'ajouteront à l'interface s'il est confirmé.
+
+## Choisir le prestataire
+
+La variable `PAYMENT_PROVIDER` nomme le prestataire. Seul `mock` existe pour l'instant ; c'est la valeur par défaut. Un nom
+inconnu est une erreur : le service ne se rabat jamais en silence sur un autre prestataire.
+
+Le Mock répond d'après le montant de la commande. En démonstration, il suffit donc de changer le panier :
+
+| Montant | Réponse du Mock |
+|---|---|
+| Jusqu'à 100 € | Autorisé |
+| De 100,01 € à 200 € | Refusé (`CARD_LIMIT_EXCEEDED`) |
+| Plus de 200 € | Erreur (`TIMEOUT`), rendue sans attendre |
+
+La même demande reçoit toujours la même réponse : un nouvel essai après un `TIMEOUT` du Mock échoue donc aussi. Les seuils
+sont dans `mock_provider.py`. Un test de charge doit rester sous 100 €.
 
 ## Commandes
 

@@ -15,5 +15,8 @@ DATABASES = {
     }
 }
 
+# Les noms possibles sont dans payments/provider_selection.py.
+PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
+
 USE_TZ = True
 TIME_ZONE = "UTC"
