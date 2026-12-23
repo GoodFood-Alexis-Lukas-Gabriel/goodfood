@@ -35,12 +35,20 @@
 
 ### Suite du 22/12/2026 : les paquets des services .NET et des modules Java
 
-Réponse courte : non, pas encore. Le job `dependencies` est vert pour Catalog et Order parce que Trivy n'y lit aucun paquet, pas parce qu'ils sont sains. Pour un module Java, il peut rester vert sans avoir tout lu. La correction des deux est dans GF-99.
+Réponse courte : non, pas encore. Le job `dependencies` est vert pour Catalog et Order parce que Trivy n'y lit aucun paquet, pas parce qu'ils sont sains. Pour un module Java, il peut rester vert sans avoir tout lu. La correction des deux est dans GF-99 (.NET : voir la suite du 23/12 ; Java : Gabriel, avec la gateway).
 
 **.NET**
 
 - **Trivy ne lit rien aujourd'hui** : essai sur une copie d'Order (code de la PR #37), avec Trivy 0.70.0, la version de la CI, et `--list-all-pkgs`. Tel quel : « Number of language-specific files num=0 ». Après `dotnet restore --use-lock-file`, qui écrit un `packages.lock.json` par projet : 2 fichiers lus, 140 paquets (46 pour le service, 94 pour ses tests), aucune faille. Le fichier peut être créé dans le job, avant Trivy : rien à ajouter dans les projets.
 - **`dotnet restore` compare déjà les paquets aux failles connues**, mais n'arrête rien. Avec le SDK de la CI (10.0.405), il télécharge la liste des failles de nuget.org. Order tel quel : aucun avertissement. Avec un paquet à faille critique ajouté exprès (`log4net` 2.0.8, GHSA-2cwj-8chv-9pp9) : avertissements NU1904 (critique) et NU1902 (modérée), puis `dotnet restore` et `dotnet build` sortent quand même avec le code 0.
+
+**Suite du 23/12/2026 (GF-99)** : retenu, écrire les fichiers dans le job `dependencies`, avant Trivy, plutôt que de les commiter (`RestorePackagesWithLockFile`), qui ajouterait un fichier à tenir à jour dans chaque projet et dans chaque PR de Dependabot. Essai sur Catalog (branche `dev` du 23/12), avec les commandes du job dans `mcr.microsoft.com/dotnet/sdk:10.0` (SDK 10.0.405), puis `aquasec/trivy:0.70.0` et `--list-all-pkgs` :
+
+- tel quel : aucun fichier lu ;
+- après les étapes du job : 2 fichiers `packages.lock.json`, 62 paquets (29 pour le service, 33 pour ses tests), aucune faille CRITICAL ou HIGH, code 0 ;
+- avec `log4net` 2.0.8 ajouté exprès au projet : CVE-2018-1285 (CRITICAL) trouvée dans les deux fichiers, code 1 : le job échouerait.
+
+`setup-dotnet` ne lit qu'un seul `global.json` : le job lui demande le dernier SDK de la version majeure et mineure de chaque module (`10.0.100` → `10.0.x`), puis lance `dotnet restore` depuis le dossier du module, pour que son `global.json` choisisse le SDK. Un module dont le `global.json` refuserait ce SDK ferait échouer le restore, donc le job. Le job échoue aussi si un module .NET n'a aucun `packages.lock.json` après le restore.
 
 **Java** (aucun module aujourd'hui, le premier arrive avec la gateway)
 
@@ -77,7 +85,7 @@ Réponse courte : non, pas encore. Le job `dependencies` est vert pour Catalog e
 
 ## Limites
 
-- 22/12/2026 : les essais sur les paquets .NET portent sur Order seulement. Catalog n'a pas été essayé ; ses projets n'ont pas de réglage qui change ce comportement.
+- 22/12/2026 : les essais sur les paquets .NET portaient sur Order seulement ; ceux du 23/12, sur Catalog seulement, car Order n'est pas encore dans `dev`. Les étapes du job ont été rejouées dans un conteneur, pas sur un runner GitHub : la preuve sur le runner est le journal du job `dependencies` de la PR de GF-99.
 - 22/12/2026 : avec Trivy 0.70.0, la réponse 429 est lue dans le code, pas observée. L'essai a coupé le réseau, ce qui mène au même endroit du code.
 - 22/12/2026 : un dépôt local incomplet ne se voit pas non plus. Dans l'essai aux 44 paquets, ceux de Kafka manquaient, sans aucun avertissement.
 - L'import du rapport de Trivy dans SonarQube Cloud n'a pas été essayé.
