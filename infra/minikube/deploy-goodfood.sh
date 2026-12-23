@@ -282,6 +282,22 @@ create_image_pull_secret_if_missing() {
   unset GHCR_USER GHCR_TOKEN
 }
 
+# Les trois Secrets que lit le chart de Keycloak, tirés au hasard : un jeu par
+# cluster, gardé d'un lancement à l'autre. rtrimstr : sous Git Bash, openssl peut
+# finir ses lignes par CRLF.
+create_keycloak_secrets_if_missing() {
+  secret_exists keycloak-admin ||
+    openssl rand -hex 16 | jq -R '{username: "admin", password: rtrimstr("\r")}' | create_secret keycloak-admin
+  # Court : il se tape à la main sur le téléphone du livreur.
+  secret_exists keycloak-demo-users ||
+    openssl rand -hex 6 | jq -R '{password: rtrimstr("\r")}' | create_secret keycloak-demo-users
+  # Keycloak veut la clé en base64 sur une ligne, sans en-tête. Clé vide : aucun Secret, le script s'arrête.
+  secret_exists keycloak-signing-key ||
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 |
+    jq -Rn '[inputs | rtrimstr("\r") | select(startswith("-----") | not)] | join("") | select(. != "") | {"private-key": .}' |
+    create_secret keycloak-signing-key
+}
+
 # Pods qui ne sont ni prêts ni finis. Un Job raté laisse un pod par essai : seul le
 # dernier compte.
 unready_pods() {
@@ -502,7 +518,7 @@ published_tag=""
 published_origin=""
 dev_commit=""
 
-require_tools "$readme_file" minikube helm jq git
+require_tools "$readme_file" minikube helm jq git openssl
 if [ -n "$services_to_build" ]; then
   require_tools "$readme_file" docker
 fi
@@ -516,6 +532,7 @@ require_ghcr_credentials
 build_and_load_images
 create_namespace_if_missing
 create_image_pull_secret_if_missing
+create_keycloak_secrets_if_missing
 install_release "$GOODFOOD_DATA_RELEASE" infra/data
 give_pull_secret_to_pods
 install_services "$@"

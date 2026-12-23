@@ -148,11 +148,14 @@ jobs:
 
       # The node's CPU requests tell how much room is left for the next service
       # (infra/helm/values-cd.yaml).
+      # Same question for the node's memory (top) and for the runner's disk (df).
       - name: Cluster state
         if: always()
         run: |
           kubectl get pods,svc,hpa -A || true
           kubectl describe node || true
+          kubectl top node || true
+          df -h / || true
 
       - name: End-to-end smoke test
         run: |

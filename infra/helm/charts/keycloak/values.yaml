@@ -1,0 +1,53 @@
+# Valeurs par défaut du sous-chart Keycloak.
+# Le chart parent (infra/helm/values.yaml) les remplace sous la clé « keycloak ».
+
+# publicUrl et webOrigin, les adresses communes à tous les charts, se donnent dans le chart parent.
+# Ce bloc reste vide, mais il doit être là : sans lui, quand elles manquent, Helm s'arrête sur
+# « nil pointer » au lieu de dire laquelle donner.
+global: {}
+
+image:
+  # L'image officielle : le script d'installation ne la construit pas et ne touche pas à sa version.
+  repository: quay.io/keycloak/keycloak
+  tag: 26.8.4
+  pullPolicy: IfNotPresent
+
+# Secrets tirés au hasard par infra/minikube/deploy-goodfood.sh, jamais écrits dans Git.
+admin:
+  # Compte de la console d'administration. Clés : username, password.
+  existingSecret: keycloak-admin
+demoUsers:
+  # Mot de passe commun aux trois comptes de démonstration. Clé : password.
+  existingSecret: keycloak-demo-users
+signingKey:
+  # Clé privée qui signe les jetons : qui la lit peut en fabriquer un pour n'importe quel rôle.
+  # Clé : private-key, en base64 sur une seule ligne.
+  existingSecret: keycloak-signing-key
+
+# Mesuré sous ces limites : prêt en 16 s, 575 Mio au repos et 788 au plus, cache de fichiers
+# compris (docs/recherches/gateway-and-keycloak.md, §5).
+resources:
+  requests:
+    cpu: 100m
+    memory: 640Mi
+  limits:
+    cpu: 2000m
+    memory: 1024Mi
+
+# Sur le port de gestion de Keycloak, 9000.
+probes:
+  startup:
+    path: /health/started
+    periodSeconds: 5
+    # 3 minutes en tout : une marge pour la CD, qui n'a que 2 CPU à partager. Avec un quart de CPU,
+    # Keycloak est prêt en 128 s. Ne pas descendre : arrêté pendant qu'il crée sa base, il ne repart
+    # souvent plus (« Si le déploiement échoue », infra/minikube/README.md).
+    failureThreshold: 36
+  readiness:
+    path: /health/ready
+    periodSeconds: 5
+    failureThreshold: 3
+  liveness:
+    path: /health/live
+    periodSeconds: 10
+    failureThreshold: 3
