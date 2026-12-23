@@ -15,7 +15,7 @@ Le dossier documentaire distingue ensuite :
 - les composants indispensables au POC et le bonus Mailjet ;
 - l'architecture technique retenue ;
 - le lot déjà attribué au développeur Spring Boot ;
-- le travail restant à répartir entre les deux autres développeurs ;
+- le travail réparti entre les deux autres développeurs ;
 - les exigences de qualité et le pilotage du projet.
 
 ## 2. Prérequis obligatoires du POC
@@ -46,7 +46,7 @@ La démonstration doit impérativement contenir :
 |---|---|---|---|---|
 | Catalog Service | Lister restaurants, menus, produits, prix et disponibilités préchargés | PostgreSQL | ASP.NET Core | Alexis |
 | Order Service | Gérer un panier minimal, créer une commande et exposer son statut | PostgreSQL | ASP.NET Core | Alexis |
-| Saga Orchestrator | Coordonner paiement et livraison, conserver l'état de la Saga et déclencher les compensations | PostgreSQL | Python (Django) ou ASP.NET Core | À répartir, une fois les autres services développés |
+| Saga Orchestrator | Coordonner paiement et livraison, conserver l'état de la Saga et déclencher les compensations | PostgreSQL | ASP.NET Core | Alexis |
 | Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Python (Django) | Lukas |
 | Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Python (Django) | Lukas |
 
@@ -54,7 +54,7 @@ Les cinq services ci-dessus forment le cœur fonctionnel minimum.
 
 La répartition entre les deux développeurs restants et leurs stacks, Python
 (Django) et ASP.NET Core/C#, est la décision D-01 du
-[livret Scrum](livret-scrum.md) (18/12/2026).
+[livret Scrum](livret-scrum.md) (18/12/2026, et 23/12/2026 pour la Saga).
 
 ### 3.2 Service bonus
 
@@ -94,13 +94,13 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 
 ## 5. Points restant à décider en équipe
 
-1. Répartition des cinq services obligatoires : décidée le 18/12/2026, sauf la Saga, attribuée une fois les autres services développés (livret Scrum, D-01).
+1. Répartition des cinq services obligatoires : décidée le 18/12/2026, et le 23/12/2026 pour la Saga (livret Scrum, D-01).
 2. Choix du runtime Jakarta EE : sans objet depuis le passage à Python (Django) (livret Scrum, D-09).
-3. Répartition des applications React Web et React Native.
+3. Répartition des applications React Web et React Native : décidée le 23/12/2026 (livret Scrum, D-03).
 4. Technologie temps réel de Delivery Service.
 5. Provider d'itinéraire simulé.
-6. Responsable de RabbitMQ et des contrats AsyncAPI.
-7. Responsable de Prometheus/Grafana et du test de charge.
+6. Responsable de RabbitMQ et des contrats AsyncAPI : décidé le 23/12/2026 (livret Scrum, D-06).
+7. Responsable de Prometheus/Grafana et du test de charge : décidé le 23/12/2026 (livret Scrum, D-07).
 8. Deuxième solution CI/CD demandée dans la consigne écrite : Jenkins, décidé le 22/12/2026 (livret Scrum, D-08).
 
 ## 6. Point de vigilance
@@ -126,8 +126,8 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 - **Clés** : celles du projet Jira `GF`, reportées ici le 13/12/2026 à la place des clés indicatives d'origine, groupées par Epic (`GF-2xx` = EP-02…).
 - **Types** : `Story` (valeur démontrable), `Task` (travail technique sans démo directe), `Spike` (décision à instruire, boîte de temps).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
-- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `D2/D3` = à répartir entre les deux autres · `Équipe` = responsabilité partagée.
-- **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`. `django|dotnet` = stack backend encore à décider (la Saga, point §5.1).
+- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Premier libre` = au premier qui a fini ses tickets (livret Scrum, D-03 et D-07) · `Équipe` = responsabilité partagée.
+- **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`.
 - **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service ne passe à `Terminé` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
 ### 7.2 Synthèse
@@ -138,15 +138,15 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-01 | Gateway et Auth | SB | 10 | 0 → 2 |
 | EP-02 | Catalog | Alexis | 7 | 1 |
 | EP-03 | Order | Alexis | 9,5 | 1 |
-| EP-04 | Saga | D2/D3 | 9,5 | 2 |
+| EP-04 | Saga | Alexis | 9,5 | 2 |
 | EP-05 | Payment | Lukas | 10 | 1 → 3 |
 | EP-06 | Delivery | Lukas | 13,5 | 0 → 3 |
-| EP-07 | Web Client | D2/D3 | 7,5 | 1 → 3 |
-| EP-08 | Mobile Livreur | D2/D3 | 8,5 | 0 → 3 |
+| EP-07 | Web Client | Alexis | 7,5 | 1 → 3 |
+| EP-08 | Mobile Livreur | Premier libre | 8,5 | 0 → 3 |
 | EP-09 | Notification bonus | SB | 4,5 | 3 |
 | EP-10 | Plateforme | SB | 9 | 0 → 4 |
 | EP-11 | Qualité et sécurité | Équipe | 12,5 | 0 → 4 |
-| EP-12 | Observabilité | D2/D3 | 8,5 | 3 → 4 |
+| EP-12 | Observabilité | Premier libre | 8,5 | 3 → 4 |
 | EP-13 | Démonstration | Équipe | 5,5 | 4 |
 
 Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (EP-09) n'est planifié qu'après validation du parcours obligatoire de bout en bout (EP-11 / GF-76).
@@ -236,13 +236,13 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.7 EP-04 — Saga
 
 - **Objectif** : orchestrer paiement puis livraison via RabbitMQ, sans appel direct aux bases des autres services, avec compensations.
-- **Resp.** : D2/D3 · **Stack** : `django|dotnet` · **Dépend de** : EP-03, EP-05, EP-06, GF-70.
+- **Resp.** : Alexis · **Stack** : `dotnet` · **Dépend de** : EP-03, EP-05, EP-06, GF-70.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-41 | Story | Modéliser la machine d'état de la Saga | 3 | GF-70, GF-39 | 2 | django\|dotnet |
-| GF-42 | Story | Implémenter les compensations | 3 | GF-41, GF-48, GF-51 | 2 | django\|dotnet |
-| GF-43 | Story | Fiabiliser la Saga (idempotence, reprise, tests) | 2 | GF-42 | 2 | django\|dotnet |
+| GF-41 | Story | Modéliser la machine d'état de la Saga | 3 | GF-70, GF-39 | 2 | dotnet |
+| GF-42 | Story | Implémenter les compensations | 3 | GF-41, GF-48, GF-51 | 2 | dotnet |
+| GF-43 | Story | Fiabiliser la Saga (idempotence, reprise, tests) | 2 | GF-42 | 2 | dotnet |
 | GF-44 | Task | Conteneuriser et intégrer la Saga (Helm, pipeline) | 1,5 | GF-43, GF-66 | 2 | infra |
 
 **Critères d'acceptation**
@@ -298,7 +298,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.10 EP-07 — Web Client
 
 - **Objectif** : passer une commande de bout en bout depuis un navigateur, sans appel manuel à l'API, et suivre la livraison.
-- **Resp.** : D2/D3 · **Stack** : `react` · **Dépend de** : GF-35, GF-38, GF-29, GF-52/GF-53.
+- **Resp.** : Alexis · **Stack** : `react` · **Dépend de** : GF-35, GF-38, GF-29, GF-52/GF-53.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
@@ -313,7 +313,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.11 EP-08 — Mobile Livreur
 
 - **Objectif** : application React Native/Expo permettant de récupérer une mission, suivre un itinéraire, émettre des positions GPS et confirmer la livraison.
-- **Resp.** : D2/D3 · **Stack** : `mobile` · **Dépend de** : GF-51, GF-52, GF-54, GF-29.
+- **Resp.** : Premier libre · **Stack** : `mobile` · **Dépend de** : GF-51, GF-52, GF-54, GF-29.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
@@ -394,7 +394,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.15 EP-12 — Observabilité
 
 - **Objectif** : métriques par stack, dashboards Grafana lisibles en soutenance, démonstration du scaling (HPA) et de la résilience.
-- **Resp.** : D2/D3 (référent Prometheus/Grafana à désigner, §5.7) · **Dépend de** : EP-10, EP-02/EP-03.
+- **Resp.** : Premier libre, après le mobile (§5.7) · **Dépend de** : EP-10, EP-02/EP-03.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
