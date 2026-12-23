@@ -4,7 +4,7 @@ Paiement des commandes : Stripe Sandbox et Mock local (PostgreSQL). Stack : **Py
 (décisions D-01 et D-09 du [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
 > **État** : l'interface des prestataires et le modèle de paiement (GF-45), le Mock (GF-46), les messages de la Saga
-> (GF-48). Restent Stripe (GF-47), puis l'image, les sondes et les métriques (GF-49).
+> (GF-48), Stripe sans ses webhooks (GF-47). Restent les webhooks, puis l'image, les sondes et les métriques (GF-49).
 
 ## Organisation
 
@@ -16,6 +16,7 @@ payment-service/
 ├── src/config/                 configuration Django
 ├── src/payments/providers.py   interface PaymentProvider, demande et réponse communes
 ├── src/payments/mock_provider.py       faux prestataire, sans réseau
+├── src/payments/stripe_provider.py     Stripe, en Sandbox/Test uniquement
 ├── src/payments/provider_selection.py  choix du prestataire par la configuration
 ├── src/payments/models.py      modèle Payment et ses règles, messages traités, outbox
 ├── src/payments/messaging/     messages de la Saga : enveloppe, files, traitement, outbox, boucle
@@ -29,14 +30,14 @@ payment-service/
   pas si le paiement est passé, donc ce n'est ni un succès ni un refus.
 - **Statut du paiement** : `PENDING`, puis `AUTHORIZED`, `DECLINED` ou `UNAVAILABLE`, qui ne changent plus. Une `ERROR` le
   laisse en `PENDING` ; un nouvel essai reprend la même clé d'idempotence (l'`id` du paiement). Après le dernier essai sans
-  réponse, il passe en `UNAVAILABLE`.
+  réponse, la demande est annulée chez le prestataire et il passe en `UNAVAILABLE`.
 - **Un seul paiement par commande** : garanti par une contrainte d'unicité en base, même si deux demandes arrivent
   en même temps.
 - **Aucune donnée de carte** : ni dans la demande, ni en base. Seuls la référence du prestataire, le montant et le statut
   sont gardés.
 
-`PaymentProvider` n'a qu'`authorize`. La capture et l'annulation dépendent d'un choix à confirmer en équipe
-([stratégie de tests](../../docs/test-strategy.md), §10, APP-4) ; elles s'ajouteront à l'interface s'il est confirmé.
+`PaymentProvider` sait autoriser et annuler. La capture dépend d'un choix à confirmer en équipe
+([stratégie de tests](../../docs/test-strategy.md), §10, APP-4) ; elle s'ajoutera à l'interface s'il est confirmé.
 
 ## Messages de la Saga
 
@@ -62,7 +63,7 @@ C'est aussi le cas si la base est coupée plus longtemps que les essais.
 
 ## Choisir le prestataire
 
-La variable `PAYMENT_PROVIDER` nomme le prestataire. Seul `mock` existe pour l'instant ; c'est la valeur par défaut. Un nom
+La variable `PAYMENT_PROVIDER` nomme le prestataire : `mock` (par défaut) ou `stripe`. Un nom
 inconnu est une erreur : le service ne se rabat jamais en silence sur un autre prestataire.
 
 Le Mock répond d'après le montant de la commande. En démonstration, il suffit donc de changer le panier :
@@ -75,6 +76,23 @@ Le Mock répond d'après le montant de la commande. En démonstration, il suffit
 
 La même demande reçoit toujours la même réponse : un nouvel essai après un `TIMEOUT` du Mock échoue donc aussi. Les seuils
 sont dans `mock_provider.py`. Un test de charge doit rester sous 100 €.
+
+### Stripe
+
+Il faut `PAYMENT_PROVIDER=stripe` et `STRIPE_API_KEY`, la clé secrète de test de son propre sandbox. Une clé réelle est
+refusée au démarrage. La clé ne va ni dans Git, ni dans les logs ; en Kubernetes, elle vient d'un Secret (GF-67).
+
+- **Autoriser sans prélever** : le montant est bloqué sur la carte. Sans capture, Stripe le libère au bout de 7 jours par
+  défaut. Personne n'est donc débité tant que la capture n'est pas écrite.
+- **Réponse perdue** : le statut est relu chez Stripe avant de conclure. S'il reste inconnu au dernier essai, le paiement
+  est annulé. Si l'annulation échoue aussi, un message d'erreur demande une vérification à la main.
+- **Carte** : la demande de la Saga n'en transmet pas. Tous les paiements utilisent la carte de test
+  `STRIPE_PAYMENT_METHOD` : `pm_card_visa` est acceptée, `pm_card_visa_chargeDeclined` est refusée. Le montant ne change pas
+  la réponse, contrairement au Mock. Une carte qui exige 3-D Secure est refusée.
+- **Repli vers le Mock** : remettre `PAYMENT_PROVIDER=mock` et relancer le service. Les nouvelles commandes passent par le
+  Mock ; un paiement déjà commencé chez Stripe est abandonné, pas repayé.
+- **Message relancé depuis la `.dlq`** : le faire dans les 24 heures. Ensuite, Stripe peut oublier la clé d'idempotence et
+  créer un second paiement.
 
 ## Commandes
 
@@ -96,3 +114,6 @@ uv run python src/manage.py makemigrations payments --name <nom>
 Sans Docker, définir `DATABASE_HOST` et les autres variables d'`env.example` : les tests utilisent alors ce serveur
 PostgreSQL. Ils y créent puis suppriment une base `test_payments` ; le compte doit avoir le droit d'en créer une. De même,
 `RABBITMQ_URL` leur donne un broker. **Ils y suppriment les files `payment-service.*`** : ne pas donner un broker partagé.
+
+Stripe est testé face à un faux serveur local, sans Internet. Pour vérifier les mêmes cas face au vrai Stripe, avec sa
+propre clé de test dans `STRIPE_API_KEY` : `uv run pytest tests/test_stripe_sandbox.py`. Sans clé, ces tests sont ignorés.

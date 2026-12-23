@@ -19,6 +19,10 @@ DATABASES = {
 
 # Les noms possibles sont dans payments/provider_selection.py.
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
+# Clé secrète d'un sandbox Stripe : ne jamais l'écrire dans les logs.
+STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
+# Carte de test utilisée pour tous les paiements : la demande de la Saga n'en transmet pas.
+STRIPE_PAYMENT_METHOD = os.environ.get("STRIPE_PAYMENT_METHOD", "pm_card_visa")
 
 # Messages de la Saga. L'adresse contient un mot de passe : ne jamais l'écrire dans les logs.
 RABBITMQ_URL = os.environ.get("RABBITMQ_URL", "amqp://localhost:5672/")

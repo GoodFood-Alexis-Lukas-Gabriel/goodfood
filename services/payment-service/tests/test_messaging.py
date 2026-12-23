@@ -190,6 +190,7 @@ def test_an_unavailable_provider_is_retried_then_abandoned(broker, start_worker)
     assert Payment.objects.get(order_id=command["orderId"]).status == PaymentStatus.UNAVAILABLE
     assert len(provider.requests) == 1 + MAX_RETRIES
     assert len({request.idempotency_key for request in provider.requests}) == 1
+    assert provider.canceled_requests == provider.requests[-1:]
 
 
 def test_a_retry_can_succeed(broker, start_worker):

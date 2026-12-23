@@ -84,5 +84,5 @@ def test_the_configuration_selects_the_provider(settings):
 def test_an_unknown_provider_is_an_error(settings, name):
     settings.PAYMENT_PROVIDER = name
 
-    with pytest.raises(ImproperlyConfigured, match="Valeurs possibles : mock"):
+    with pytest.raises(ImproperlyConfigured, match="Valeurs possibles : mock, stripe"):
         configured_payment_provider()

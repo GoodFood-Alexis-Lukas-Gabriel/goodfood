@@ -53,3 +53,11 @@ class PaymentProvider(ABC):
     @abstractmethod
     def authorize(self, request: PaymentRequest) -> PaymentResult:
         """Demande le paiement. Un refus, un timeout ou une panne se rend en résultat, pas en exception."""
+
+    @abstractmethod
+    def cancel(self, request: PaymentRequest) -> bool:
+        """
+        Annule une demande sans réponse sûre, pour ne laisser aucun argent bloqué chez le client.
+
+        Rend False si l'annulation n'est pas certaine. Annuler deux fois est sans effet.
+        """

@@ -36,11 +36,11 @@ def handle_payment_command(body: bytes, provider: PaymentProvider, is_last_attem
     # d'idempotence, donc le client n'est pas débité deux fois.
     payment = find_or_start_payment(command.order_id, amount, provider.name)
     # Un paiement déjà clos ne rappelle pas le prestataire : sa réponse est seulement republiée.
-    result = provider.authorize(payment.to_request()) if payment.status == PaymentStatus.PENDING else None
+    result = authorize(payment, provider) if payment.status == PaymentStatus.PENDING else None
     provider_unavailable = result is not None and result.outcome is PaymentOutcome.ERROR
     if provider_unavailable and not is_last_attempt:
         raise ProviderUnavailableError(result.reason)
-    settle_and_answer(command, payment.pk, result)
+    settle_and_answer(command, payment.pk, provider, result)
 
 
 def requested_amount(command: MessageEnvelope) -> Decimal:
@@ -73,8 +73,18 @@ def find_or_start_payment(order_id: UUID, amount: Decimal, provider_name: str) -
     return payment
 
 
+def authorize(payment: Payment, provider: PaymentProvider) -> PaymentResult:
+    if payment.provider != provider.name:
+        # PAYMENT_PROVIDER a changé pendant les essais. L'ancien prestataire a peut-être déjà bloqué l'argent :
+        # le demander aussi au nouveau pourrait faire payer deux fois.
+        return PaymentResult.error("PROVIDER_CHANGED")
+    return provider.authorize(payment.to_request())
+
+
 @transaction.atomic
-def settle_and_answer(command: MessageEnvelope, payment_id: UUID, result: PaymentResult | None) -> None:
+def settle_and_answer(
+    command: MessageEnvelope, payment_id: UUID, provider: PaymentProvider, result: PaymentResult | None
+) -> None:
     """
     Enregistre ensemble le statut du paiement, le message traité et la réponse : tout, ou rien.
 
@@ -88,10 +98,23 @@ def settle_and_answer(command: MessageEnvelope, payment_id: UUID, result: Paymen
 
     if payment.status == PaymentStatus.PENDING:
         if result.outcome is PaymentOutcome.ERROR:
+            # Sous le verrou : un autre consommateur ne peut pas enregistrer un succès pendant l'annulation.
+            cancel_uncertain_payment(payment, provider)
             payment.give_up(result.reason)
         else:
             payment.record_result(result)
     record_answer(command, payment)
+
+
+def cancel_uncertain_payment(payment: Payment, provider: PaymentProvider) -> None:
+    is_canceled = payment.provider == provider.name and provider.cancel(payment.to_request())
+    if not is_canceled:
+        logger.error(
+            "Paiement %s abandonné sans annulation confirmée chez %s : à vérifier à la main (commande %s)",
+            payment.pk,
+            payment.provider,
+            payment.order_id,
+        )
 
 
 def record_answer(command: MessageEnvelope, payment: Payment) -> None:

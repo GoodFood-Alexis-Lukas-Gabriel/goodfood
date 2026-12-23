@@ -19,9 +19,11 @@ info:
     Points à trancher :
     - Capture : le choix du 17/12 (docs/test-strategy.md, APP-4) prélève le client quand un livreur
       accepte. S'il est confirmé, il faudra aussi des messages de capture et d'annulation.
-    - UNAVAILABLE : après un timeout, le client a peut-être une autorisation en cours. Sans relecture
-      du statut ni annulation chez le prestataire, annuler la commande ne libère pas son argent.
-      Sans effet avec le Mock ; à régler avant Stripe (GF-47).
+    - UNAVAILABLE : Payment relit le statut puis annule chez le prestataire avant de répondre. Si
+      l'annulation échoue aussi, il l'écrit seulement dans ses logs : faut-il le dire à la Saga, pour
+      qu'elle passe en MANUAL_INTERVENTION (APP-4) ?
+    - Carte : InitiatePayment n'en transmet pas la référence, donc Stripe utilise une carte de test
+      fixe. La faire choisir par le client demanderait un champ de plus, jamais un numéro de carte.
 
 defaultContentType: application/json
 

@@ -25,3 +25,7 @@ class MockPaymentProvider(PaymentProvider):
         if request.amount > CARD_LIMIT:
             return PaymentResult.declined("CARD_LIMIT_EXCEEDED")
         return PaymentResult.authorized(f"mock_{request.idempotency_key}")
+
+    def cancel(self, request: PaymentRequest) -> bool:
+        # Un timeout du Mock n'a jamais rien bloqué.
+        return True
