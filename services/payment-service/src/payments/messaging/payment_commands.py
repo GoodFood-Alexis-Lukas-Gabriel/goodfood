@@ -13,7 +13,7 @@ from payments.messaging.envelope import MessageEnvelope, UnprocessableMessageErr
 from payments.messaging.topology import PAYMENT_AUTHORIZED_KEY, PAYMENT_FAILED_KEY
 from payments.metrics import PROVIDER_DURATION
 from payments.models import OutboxMessage, Payment, PaymentStatus, ProcessedMessage
-from payments.providers import PaymentOutcome, PaymentProvider, PaymentResult
+from payments.providers import AlreadyPaidError, PaymentOutcome, PaymentProvider, PaymentResult
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +77,7 @@ def find_or_start_payment(order_id: UUID, amount: Decimal, provider_name: str) -
 
 def authorize(payment: Payment, provider: PaymentProvider) -> PaymentResult:
     if payment.provider != provider.name:
-        # PAYMENT_PROVIDER a changé pendant les essais. L'ancien prestataire a peut-être déjà bloqué l'argent :
+        # PAYMENT_PROVIDER a changé pendant les essais. L'ancien prestataire a peut-être déjà pris l'argent :
         # le demander aussi au nouveau pourrait faire payer deux fois.
         return PaymentResult.error("PROVIDER_CHANGED")
 
@@ -105,16 +105,21 @@ def settle_and_answer(
     if payment.status == PaymentStatus.PENDING:
         if result.outcome is PaymentOutcome.ERROR:
             # Sous le verrou : un autre consommateur ne peut pas enregistrer un succès pendant l'annulation.
-            cancel_uncertain_payment(payment, provider)
-            payment.give_up(result.reason)
+            close_uncertain_payment(payment, provider, result.reason)
         else:
             payment.record_result(result)
     record_answer(command, payment)
     return True
 
 
-def cancel_uncertain_payment(payment: Payment, provider: PaymentProvider) -> None:
-    is_canceled = payment.provider == provider.name and provider.cancel(payment.to_request())
+def close_uncertain_payment(payment: Payment, provider: PaymentProvider, reason: str) -> None:
+    """Annule le paiement. S'il était en fait passé, l'enregistre : un client débité garde sa commande."""
+    try:
+        is_canceled = payment.provider == provider.name and provider.cancel(payment.to_request())
+    except AlreadyPaidError as error:
+        payment.record_result(PaymentResult.authorized(error.provider_reference))
+        return
+
     if not is_canceled:
         logger.error(
             "Paiement %s abandonné sans annulation confirmée chez %s : à vérifier à la main (commande %s)",
@@ -122,6 +127,7 @@ def cancel_uncertain_payment(payment: Payment, provider: PaymentProvider) -> Non
             payment.provider,
             payment.order_id,
         )
+    payment.give_up(reason)
 
 
 def record_answer(command: MessageEnvelope, payment: Payment) -> None:

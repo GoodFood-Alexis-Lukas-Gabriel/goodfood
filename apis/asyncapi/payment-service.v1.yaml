@@ -16,9 +16,10 @@ info:
     - Un nouvel InitiatePayment (autre eventId) pour une commande déjà payée ou refusée ne relance
       rien : Payment republie sa réponse. Avec un autre montant, le message part en DLQ.
 
+    - Paiement en une fois (décision de GF-70) : InitiatePayment autorise et prélève. PaymentAuthorized
+      veut donc dire que le client est débité.
+
     Points à trancher :
-    - Capture : le choix du 17/12 (docs/test-strategy.md, APP-4) prélève le client quand un livreur
-      accepte. S'il est confirmé, il faudra aussi des messages de capture et d'annulation.
     - UNAVAILABLE : Payment relit le statut puis annule chez le prestataire avant de répondre. Si
       l'annulation échoue aussi, il l'écrit seulement dans ses logs : faut-il le dire à la Saga, pour
       qu'elle passe en MANUAL_INTERVENTION (APP-4) ?

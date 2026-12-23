@@ -17,7 +17,7 @@ from payments.providers import PaymentResult
 pytestmark = pytest.mark.django_db
 
 SECRET = "secret-de-test"
-AUTHORIZED_EVENT = "payment_intent.amount_capturable_updated"
+AUTHORIZED_EVENT = "payment_intent.succeeded"
 FAILED_EVENT = "payment_intent.payment_failed"
 
 
@@ -126,8 +126,8 @@ def test_a_signed_body_that_is_not_json_is_refused(client):
     assert send(client, "{", signature_of("{")) == 400
 
 
-def test_a_late_authorization_does_not_revive_a_canceled_payment(client, pending_payment, provider):
-    provider.cancel(pending_payment.to_request())
+def test_a_late_authorization_does_not_revive_a_canceled_payment(client, pending_payment, fake_stripe):
+    fake_stripe.payment_intents["pi_1"]["status"] = "canceled"
 
     assert send_event(client, AUTHORIZED_EVENT, pending_payment.order_id) == 204
     assert status_of(pending_payment) == PaymentStatus.PENDING

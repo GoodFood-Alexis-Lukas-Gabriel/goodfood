@@ -18,6 +18,9 @@ APP-11 de `docs/test-strategy.md` (GF-73).
 - En `requires_capture` (autorisé, pas encore prélevé), l'annulation rend
   automatiquement le montant bloqué. Après l'annulation, aucun autre débit
   n'est possible sur ce PaymentIntent.
+- Avec `capture_method=automatic`, la carte est débitée dès la confirmation et le
+  statut passe à `succeeded`, qui n'est pas annulable (vérifié le 23/12 dans la
+  doc, pour GF-70 : https://docs.stripe.com/api/payment_intents/cancel).
 - Une annulation d'un PaymentIntent déjà annulé ou non annulable renvoie une
   erreur : la compensation doit relire le statut avant d'annuler.
 - Webhooks (vérifié le 17/12, pour APP-17) : un même événement peut arriver plus

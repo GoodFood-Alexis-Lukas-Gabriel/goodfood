@@ -12,7 +12,7 @@ from payments.messaging.payment_commands import ProviderUnavailableError, handle
 from payments.mock_provider import MockPaymentProvider
 from payments.models import OutboxMessage, Payment, PaymentStatus
 from payments.provider_selection import configured_payment_provider
-from payments.providers import PaymentOutcome, PaymentRequest, PaymentResult
+from payments.providers import AlreadyPaidError, PaymentOutcome, PaymentRequest, PaymentResult
 from payments.stripe_provider import StripePaymentProvider
 
 
@@ -20,7 +20,7 @@ def new_request(amount: str = "27.30") -> PaymentRequest:
     return PaymentRequest(idempotency_key=uuid4(), order_id=uuid4(), amount=Decimal(amount))
 
 
-def test_an_authorization_holds_the_amount_without_capturing_it(fake_stripe, provider):
+def test_an_authorization_takes_the_money_at_once(fake_stripe, provider):
     request = new_request("27.30")
 
     result = provider.authorize(request)
@@ -28,7 +28,7 @@ def test_an_authorization_holds_the_amount_without_capturing_it(fake_stripe, pro
     assert result == PaymentResult.authorized("pi_1")
     payment_intent = fake_stripe.payment_intents["pi_1"]
     assert (payment_intent["amount"], payment_intent["currency"]) == ("2730", "eur")
-    assert (payment_intent["capture_method"], payment_intent["status"]) == ("manual", "requires_capture")
+    assert (payment_intent["capture_method"], payment_intent["status"]) == ("automatic", "succeeded")
     assert payment_intent["metadata[order_id]"] == str(request.order_id)
 
 
@@ -82,15 +82,25 @@ def test_a_slow_answer_is_an_error(fake_stripe, monkeypatch):
 
 
 def test_a_canceled_payment_is_never_authorized_again(fake_stripe, provider):
-    """Rejouer la clé rendrait l'ancienne réponse, « autorisé » : le statut actuel doit l'emporter."""
+    """Rejouer la clé de création rendrait l'ancienne réponse, « à confirmer » : le statut actuel doit l'emporter."""
     request = new_request()
-    provider.authorize(request)
 
     assert provider.cancel(request)
     assert provider.cancel(request)
 
     assert fake_stripe.payment_intents["pi_1"]["status"] == "canceled"
     assert provider.authorize(request) == PaymentResult.error("CANCELED")
+
+
+def test_a_paid_payment_can_no_longer_be_canceled(fake_stripe, provider):
+    request = new_request()
+    provider.authorize(request)
+
+    with pytest.raises(AlreadyPaidError) as raised:
+        provider.cancel(request)
+
+    assert raised.value.provider_reference == "pi_1"
+    assert "cancel" not in fake_stripe.calls
 
 
 def test_a_failed_cancellation_is_reported(fake_stripe, provider):
@@ -113,15 +123,26 @@ def test_the_saga_receives_the_answer_of_stripe(provider):
 
 
 @pytest.mark.django_db
-def test_an_abandoned_payment_releases_the_held_amount(fake_stripe, provider):
-    """Service arrêté après l'accord de Stripe, puis Stripe injoignable au dernier essai."""
+def test_a_payment_found_paid_at_the_last_attempt_keeps_the_order(fake_stripe, provider):
+    """Service arrêté après le prélèvement, puis Stripe injoignable au dernier essai : le client est déjà débité."""
     order_id = uuid4()
     interrupted_payment = Payment.start(order_id, Decimal("27.30"), provider.name)
     provider.authorize(interrupted_payment.to_request())
-    assert fake_stripe.payment_intents["pi_1"]["status"] == "requires_capture"
+    assert fake_stripe.payment_intents["pi_1"]["status"] == "succeeded"
     fake_stripe.outages = ["retrieve"]
 
     handle_payment_command(initiate_payment(order_id), provider, is_last_attempt=True)
+
+    payment = Payment.objects.get()
+    assert (payment.status, payment.provider_reference) == (PaymentStatus.AUTHORIZED, "pi_1")
+    assert OutboxMessage.objects.get().body["eventType"] == "PaymentAuthorized"
+
+
+@pytest.mark.django_db
+def test_an_abandoned_payment_can_no_longer_take_the_money(fake_stripe, provider):
+    fake_stripe.outages = ["confirm"]
+
+    handle_payment_command(initiate_payment(), provider, is_last_attempt=True)
 
     assert Payment.objects.get().status == PaymentStatus.UNAVAILABLE
     assert fake_stripe.payment_intents["pi_1"]["status"] == "canceled"
