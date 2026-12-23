@@ -1,6 +1,5 @@
 """Prestataire Stripe face à un faux serveur Stripe local. Le vrai Stripe : `test_stripe_sandbox.py`."""
 
-import logging
 from decimal import Decimal
 from uuid import uuid4
 
@@ -126,8 +125,7 @@ def test_an_abandoned_payment_releases_the_held_amount(fake_stripe, provider):
 
 
 @pytest.mark.django_db
-def test_an_unconfirmed_cancellation_is_logged(fake_stripe, provider, monkeypatch, caplog):
-    monkeypatch.setattr(logging.getLogger("payments"), "propagate", True)
+def test_an_unconfirmed_cancellation_is_logged(fake_stripe, provider, caplog):
     fake_stripe.outages = ["confirm", "cancel"]
 
     handle_payment_command(initiate_payment(), provider, is_last_attempt=True)

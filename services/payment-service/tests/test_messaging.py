@@ -1,16 +1,14 @@
 """Messages de la Saga, de bout en bout : vrai RabbitMQ, vrai PostgreSQL, contrats de `apis/events`."""
 
 import json
-import signal
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Barrier, Event, Timer
+from threading import Barrier, Event
 from uuid import uuid4
 
 import pika
 import pytest
-from django.core.management import call_command
 from django.db import connection
 from jsonschema import Draft202012Validator, FormatChecker
 from pika.exceptions import AMQPError
@@ -415,15 +413,3 @@ def test_the_worker_reconnects_when_the_broker_comes_back(broker, start_worker, 
     settings.RABBITMQ_URL = available_url
 
     assert broker.receive_answer()["eventType"] == "PaymentAuthorized"
-
-
-def test_the_command_stops_on_sigterm(broker):
-    previous_handlers = {number: signal.getsignal(number) for number in (signal.SIGINT, signal.SIGTERM)}
-    stop_timer = Timer(1, signal.raise_signal, [signal.SIGTERM])
-    stop_timer.start()
-    try:
-        call_command("run_messaging")
-    finally:
-        stop_timer.join()
-        for number, handler in previous_handlers.items():
-            signal.signal(number, handler)

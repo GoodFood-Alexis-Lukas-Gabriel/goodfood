@@ -6,6 +6,7 @@ from django.utils import timezone
 from pika.adapters.blocking_connection import BlockingChannel
 
 from payments.messaging.topology import EVENTS_EXCHANGE
+from payments.metrics import MESSAGES_PUBLISHED
 from payments.models import OutboxMessage
 
 BATCH_SIZE = 20
@@ -39,5 +40,6 @@ def publish_pending_messages(channel: BlockingChannel) -> None:
                 timestamp=int(message.created_at.timestamp()),
             ),
         )
+        MESSAGES_PUBLISHED.labels(message.body["eventType"]).inc()
         message.published_at = timezone.now()
         message.save(update_fields=["published_at"])

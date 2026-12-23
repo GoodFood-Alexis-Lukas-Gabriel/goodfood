@@ -23,6 +23,7 @@ from payments.messaging.topology import (
     RETRY_QUEUE,
     declare_topology,
 )
+from payments.metrics import MESSAGES_HANDLED
 from payments.providers import PaymentProvider
 
 logger = logging.getLogger(__name__)
@@ -73,7 +74,8 @@ def process_message(
     retry_count = retry_count_of(properties)
     is_last_attempt = retry_count >= settings.RABBITMQ_MAX_RETRIES
     try:
-        handle_payment_command(body, provider, is_last_attempt)
+        was_applied = handle_payment_command(body, provider, is_last_attempt)
+        MESSAGES_HANDLED.labels("applied" if was_applied else "already_done").inc()
     except UnprocessableMessageError as error:
         move_to_dead_letters(channel, properties, body, str(error))
     except Exception as error:
@@ -89,6 +91,7 @@ def process_message(
             move_to_dead_letters(channel, properties, body, type(error).__name__)
         else:
             republish(channel, DEFAULT_EXCHANGE, RETRY_QUEUE, properties, body, {RETRY_COUNT_HEADER: retry_count + 1})
+            MESSAGES_HANDLED.labels("retried").inc()
 
 
 def retry_count_of(properties: pika.BasicProperties) -> int:
@@ -99,6 +102,7 @@ def retry_count_of(properties: pika.BasicProperties) -> int:
 def move_to_dead_letters(channel: BlockingChannel, properties: pika.BasicProperties, body: bytes, reason: str) -> None:
     logger.error("Message mis en DLQ (%s) : %s", DEAD_LETTER_QUEUE, reason)
     republish(channel, DEAD_LETTER_EXCHANGE, DEAD_LETTER_QUEUE, properties, body, {ERROR_HEADER: reason})
+    MESSAGES_HANDLED.labels("dead_lettered").inc()
 
 
 def republish(

@@ -1,10 +1,11 @@
 import uuid
 from decimal import Decimal
 
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from payments.metrics import PAYMENTS
 from payments.providers import PaymentOutcome, PaymentRequest, PaymentResult
 
 
@@ -98,6 +99,7 @@ class Payment(models.Model):
         self.refresh_from_db()
         if settled_count == 0:
             raise PaymentAlreadySettledError(str(self))
+        transaction.on_commit(PAYMENTS.labels(self.provider, self.status).inc)
 
 
 class ProcessedMessage(models.Model):

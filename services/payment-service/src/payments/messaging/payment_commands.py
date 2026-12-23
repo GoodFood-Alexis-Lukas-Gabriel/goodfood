@@ -1,6 +1,7 @@
 """Traite `InitiatePayment`, la demande de paiement envoyée par la Saga."""
 
 import logging
+import time
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -10,6 +11,7 @@ from django.utils import timezone
 
 from payments.messaging.envelope import MessageEnvelope, UnprocessableMessageError
 from payments.messaging.topology import PAYMENT_AUTHORIZED_KEY, PAYMENT_FAILED_KEY
+from payments.metrics import PROVIDER_DURATION
 from payments.models import OutboxMessage, Payment, PaymentStatus, ProcessedMessage
 from payments.providers import PaymentOutcome, PaymentProvider, PaymentResult
 
@@ -20,9 +22,9 @@ class ProviderUnavailableError(Exception):
     """Le prestataire n'a pas donné de réponse sûre : réessayer plus tard."""
 
 
-def handle_payment_command(body: bytes, provider: PaymentProvider, is_last_attempt: bool) -> None:
+def handle_payment_command(body: bytes, provider: PaymentProvider, is_last_attempt: bool) -> bool:
     """
-    Paie la commande demandée et prépare la réponse à la Saga.
+    Paie la commande demandée et prépare la réponse à la Saga. Rend False si le message avait déjà été traité.
 
     Lève `UnprocessableMessageError` si réessayer ne sert à rien. Toute autre exception est passagère.
     """
@@ -30,7 +32,7 @@ def handle_payment_command(body: bytes, provider: PaymentProvider, is_last_attem
     amount = requested_amount(command)
     if ProcessedMessage.objects.filter(pk=command.event_id).exists():
         logger.info("Message %s déjà traité : ignoré", command.event_id)
-        return
+        return False
 
     # Enregistré avant l'appel au prestataire : après un arrêt brutal, l'essai suivant reprend la même clé
     # d'idempotence, donc le client n'est pas débité deux fois.
@@ -40,7 +42,7 @@ def handle_payment_command(body: bytes, provider: PaymentProvider, is_last_attem
     provider_unavailable = result is not None and result.outcome is PaymentOutcome.ERROR
     if provider_unavailable and not is_last_attempt:
         raise ProviderUnavailableError(result.reason)
-    settle_and_answer(command, payment.pk, provider, result)
+    return settle_and_answer(command, payment.pk, provider, result)
 
 
 def requested_amount(command: MessageEnvelope) -> Decimal:
@@ -78,23 +80,27 @@ def authorize(payment: Payment, provider: PaymentProvider) -> PaymentResult:
         # PAYMENT_PROVIDER a changé pendant les essais. L'ancien prestataire a peut-être déjà bloqué l'argent :
         # le demander aussi au nouveau pourrait faire payer deux fois.
         return PaymentResult.error("PROVIDER_CHANGED")
-    return provider.authorize(payment.to_request())
+
+    started_at = time.perf_counter()
+    result = provider.authorize(payment.to_request())
+    PROVIDER_DURATION.labels(provider.name, result.outcome.value).observe(time.perf_counter() - started_at)
+    return result
 
 
 @transaction.atomic
 def settle_and_answer(
     command: MessageEnvelope, payment_id: UUID, provider: PaymentProvider, result: PaymentResult | None
-) -> None:
+) -> bool:
     """
     Enregistre ensemble le statut du paiement, le message traité et la réponse : tout, ou rien.
 
-    `result` vaut None pour un paiement déjà clos.
+    `result` vaut None pour un paiement déjà clos. Rend False si le message avait déjà été traité.
     """
     # Verrou : deux consommateurs qui traitent la même commande passent ici l'un après l'autre.
     payment = Payment.objects.select_for_update().get(pk=payment_id)
     # Second contrôle : un doublon a pu être traité depuis le premier.
     if ProcessedMessage.objects.filter(pk=command.event_id).exists():
-        return
+        return False
 
     if payment.status == PaymentStatus.PENDING:
         if result.outcome is PaymentOutcome.ERROR:
@@ -104,6 +110,7 @@ def settle_and_answer(
         else:
             payment.record_result(result)
     record_answer(command, payment)
+    return True
 
 
 def cancel_uncertain_payment(payment: Payment, provider: PaymentProvider) -> None:

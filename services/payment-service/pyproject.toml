@@ -7,8 +7,10 @@ dependencies = [
     "django>=5.2,<5.3",
     # La version 2 supprimera BlockingConnection, sur laquelle repose payments/messaging/worker.py.
     "pika>=1.3,<2",
+    "prometheus-client>=0.26.0",
     "psycopg[binary]>=3.2",
     "stripe>=17.1.0",
+    "waitress>=3.0.2",
 ]
 
 [dependency-groups]

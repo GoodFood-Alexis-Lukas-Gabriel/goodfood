@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "payment-service.fullname" . }}
+  labels:
+    {{- include "payment-service.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "payment-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "payment-service.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+      {{- if .Values.metrics.prometheusAnnotations }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.ports.management | quote }}
+        prometheus.io/path: /metrics
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "payment-service.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: payment-service
+          image: {{ include "payment-service.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.ports.http }}
+            - name: management
+              containerPort: {{ .Values.ports.management }}
+          env:
+            - name: HTTP_PORT
+              value: {{ .Values.ports.http | quote }}
+            - name: METRICS_PORT
+              value: {{ .Values.ports.management | quote }}
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "rabbitmq.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.rabbitmq.existingSecret }}
+                  key: {{ .Values.rabbitmq.uriKey }}
+            - name: RABBITMQ_RETRY_DELAY_MS
+              value: {{ .Values.rabbitmq.retryDelayMilliseconds | quote }}
+            - name: RABBITMQ_MAX_RETRIES
+              value: {{ .Values.rabbitmq.maxRetries | quote }}
+            - name: PAYMENT_PROVIDER
+              value: {{ .Values.payment.provider | quote }}
+            {{- if eq .Values.payment.provider "stripe" }}
+            - name: STRIPE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "stripe.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.stripe.existingSecret }}
+                  key: {{ .Values.stripe.apiKeyKey }}
+            - name: STRIPE_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.stripe.existingSecret }}
+                  key: {{ .Values.stripe.webhookSecretKey }}
+            - name: STRIPE_PAYMENT_METHOD
+              value: {{ .Values.stripe.paymentMethod | quote }}
+            {{- end }}
+            {{- include "payment-service.databaseEnv" . | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "payment-service.securityContext" . | nindent 12 }}
+          volumeMounts:
+            # Le système de fichiers est en lecture seule : le serveur HTTP écrit ici ses fichiers temporaires.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

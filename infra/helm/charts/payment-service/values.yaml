@@ -1,0 +1,92 @@
+# Valeurs par défaut du sous-chart Payment Service.
+# Le chart parent (GF-65) pourra les surcharger sous la clé « payment-service ».
+
+replicaCount: 1
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/payment-service
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Ports du conteneur, transmis au service par variables d'environnement.
+ports:
+  # Webhooks Stripe et sondes.
+  http: 8080
+  # Gestion : /metrics, lu par Prometheus directement sur le pod, jamais par la gateway.
+  management: 8081
+
+service:
+  type: ClusterIP
+  port: 8080
+
+database:
+  host: payment-db
+  port: 5432
+  name: payments
+  user: payments
+  # Secret Kubernetes créé hors Git (GF-67), qui porte le mot de passe PostgreSQL.
+  # Exemple : kubectl create secret generic payment-db --from-literal=password='...'
+  existingSecret: payment-db
+  passwordKey: password
+
+migration:
+  # Job lancé avant chaque installation et mise à jour, une seule fois pour tout le déploiement (et non par pod).
+  enabled: true
+  backoffLimit: 3
+
+rabbitmq:
+  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
+  # Exemple : kubectl create secret generic payment-rabbitmq --from-literal=uri='amqp://payment-service:...@rabbitmq:5672/'
+  existingSecret: payment-rabbitmq
+  uriKey: uri
+  # Délai avant un nouvel essai, et nombre de nouveaux essais (apis/asyncapi/payment-service.v1.yaml).
+  retryDelayMilliseconds: 5000
+  maxRetries: 3
+
+payment:
+  # mock (sans Internet) ou stripe. Repli rapide si Stripe tombe : remettre mock et relancer le déploiement.
+  provider: mock
+
+stripe:
+  # Lu seulement si payment.provider vaut stripe. Secret créé hors Git (GF-67), avec une clé de test.
+  # Exemple : kubectl create secret generic payment-stripe --from-literal=api-key='...' --from-literal=webhook-secret='...'
+  existingSecret: payment-stripe
+  apiKeyKey: api-key
+  webhookSecretKey: webhook-secret
+  # Carte de test utilisée pour tous les paiements.
+  paymentMethod: pm_card_visa
+
+metrics:
+  # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
+  prometheusAnnotations: true
+
+# Temps laissé à l'arrêt : au pire, un paiement en cours fait 7 appels de 7 s à Stripe.
+terminationGracePeriodSeconds: 60
+
+# Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    path: /health/ready
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+  startup:
+    path: /health/live
+    periodSeconds: 2
+    timeoutSeconds: 5
+    failureThreshold: 30

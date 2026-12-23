@@ -4,7 +4,8 @@ Paiement des commandes : Stripe Sandbox et Mock local (PostgreSQL). Stack : **Py
 (décisions D-01 et D-09 du [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
 > **État** : l'interface des prestataires et le modèle de paiement (GF-45), le Mock (GF-46), les messages de la Saga
-> (GF-48), Stripe et ses webhooks (GF-47). Restent l'image, les sondes et les métriques (GF-49).
+> (GF-48), Stripe et ses webhooks (GF-47). L'image, les sondes, les métriques et le chart Helm
+> (GF-49) sont écrits, mais pas encore testés.
 
 ## Organisation
 
@@ -43,7 +44,7 @@ payment-service/
 ## Messages de la Saga
 
 Le contrat est dans [`apis/asyncapi/payment-service.v1.yaml`](../../apis/asyncapi/payment-service.v1.yaml). La commande
-`run_messaging` lit les demandes et publie les réponses, dans un seul processus, un message à la fois. Pour traiter plus de
+`run_service` lit les demandes et publie les réponses, dans un seul processus, un message à la fois. Pour traiter plus de
 paiements, on lance plus de pods.
 
 | Situation | Ce qui se passe |
@@ -130,7 +131,7 @@ uv run pytest                          # Docker requis : PostgreSQL et RabbitMQ 
 
 # Base locale : définir les variables d'env.example, puis
 uv run python src/manage.py migrate
-uv run python src/manage.py run_messaging    # Ctrl+C pour arrêter
+uv run python src/manage.py run_service      # Ctrl+C pour arrêter
 
 # Après un changement du modèle
 uv run python src/manage.py makemigrations payments --name <nom>

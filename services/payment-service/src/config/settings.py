@@ -4,8 +4,12 @@ import os
 
 INSTALLED_APPS = ["payments"]
 ROOT_URLCONF = "config.urls"
-# Noms par lesquels le service est appelé, séparés par des virgules.
-ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+
+# Port de l'API (webhooks, sondes) et port de gestion (/metrics), que la gateway ne publie pas.
+HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
+METRICS_PORT = int(os.environ.get("METRICS_PORT", "8081"))
+# Le poste local seulement, par défaut. L'image Docker ouvre le service au réseau du cluster.
+BIND_ADDRESS = os.environ.get("BIND_ADDRESS", "127.0.0.1")
 
 DATABASES = {
     "default": {
@@ -17,6 +21,8 @@ DATABASES = {
         "PASSWORD": os.environ.get("DATABASE_PASSWORD", ""),
         # En secondes : garder la connexion ouverte entre deux messages.
         "CONN_MAX_AGE": 60,
+        # En secondes : sans limite, une base muette bloquerait toutes les requêtes, sondes comprises.
+        "OPTIONS": {"connect_timeout": 3},
     }
 }
 
@@ -40,7 +46,9 @@ LOGGING = {
     "disable_existing_loggers": False,
     "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
     "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
-    "loggers": {"payments": {"handlers": ["console"], "level": "INFO"}},
+    # Bibliothèques : avertissements et erreurs seulement, dont les erreurs 500 de Django.
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {"payments": {"level": "INFO"}},
 }
 
 USE_TZ = True
