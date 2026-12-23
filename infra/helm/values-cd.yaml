@@ -17,3 +17,8 @@ order-service:
   resources:
     requests:
       cpu: 25m
+
+keycloak:
+  resources:
+    requests:
+      cpu: 25m

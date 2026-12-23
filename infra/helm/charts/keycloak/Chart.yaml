@@ -1,0 +1,7 @@
+apiVersion: v2
+name: keycloak
+description: Keycloak de GoodFood - connexion et jetons, avec le realm et les comptes de démonstration.
+type: application
+# Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
+version: 0.1.0
+# Pas d'« appVersion » : la version de Keycloak est celle de l'image, dans values.yaml.
