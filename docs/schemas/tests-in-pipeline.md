@@ -69,7 +69,7 @@ Les tests, la recherche de secrets et, depuis GF-99, la recherche de failles dan
 
 - **Sonar** : l'outil en place ne lit pas le C#. Le seuil de qualité est vert, mais sans avoir jugé ce code (GF-74).
 
-Trivy lit les paquets dans un fichier qui fige leurs versions (`packages.lock.json`), que nos projets n'ont pas : la CI l'écrit juste avant le scan (GF-99). À l'essai sur Catalog, 62 paquets lus au lieu de 0 ; avec un paquet à faille critique ajouté exprès, le contrôle échoue. Avant, seul `dotnet restore` comparait les paquets aux failles connues, et ce n'est qu'un avertissement : il n'arrête rien.
+Trivy lit les paquets dans un fichier qui fige leurs versions (`packages.lock.json`), que nos projets n'ont pas : la CI l'écrit juste avant le scan (GF-99). À l'essai sur Catalog, 62 paquets lus au lieu de 0 ; avec un paquet à faille critique ajouté exprès, le contrôle échoue. Avant, seul `dotnet restore` comparait les paquets aux failles connues, et ce n'est qu'un avertissement : il n'arrête rien. Pour Java, la CI télécharge aussi tous les paquets avant le scan (GF-28), car Trivy saute sans erreur ceux qu'il ne trouve pas.
 
 **« Combien de tests, et comment savoir qu'ils sont bons ? »**
 191 au 22/12 : 66 pour Catalog, 125 pour Order. Le nombre ne suffit pas : chaque nuit, la mutation abîmera le code exprès, et un bon test devra échouer (prévu). La couverture est suivie, mais ce n'est pas un but.

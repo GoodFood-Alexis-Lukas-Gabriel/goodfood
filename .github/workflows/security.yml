@@ -97,6 +97,28 @@ jobs:
             echo "$path: $lock_files lock file(s)"
           done
 
+      # Trivy looks up each package of a pom.xml in the local Maven repository,
+      # then on Maven Central, and skips the ones it cannot get: the job stays
+      # green (docs/recherches/ci-scanner-actions.md). Maven downloads them all
+      # first, and fails the job when it cannot.
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          # Listing this workflow gives the job its own cache: the one of ci.yml
+          # holds what "mvn verify" downloads, not what the next step needs.
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/security.yml
+
+      - name: Download the Maven packages that Trivy reads
+        run: |
+          for pom in $(git ls-files ':(glob)**/pom.xml'); do
+            mvn -B --no-transfer-progress -f "$pom" dependency:resolve
+          done
+
       - name: Trivy filesystem scan (fail on CRITICAL/HIGH)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
