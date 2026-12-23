@@ -170,6 +170,7 @@ apis/
 infra/
 ├── data/
 ├── helm/
+├── jenkins/
 ├── keycloak/
 ├── minikube/
 ├── monitoring/

@@ -297,8 +297,13 @@ la DoD le vérifie.
 ### Deuxième solution CI/CD
 
 La seconde solution est Jenkins ([CI/CD](ci-cd.md#seconde-solution-cicd--jenkins)).
-Elle lance les mêmes tests de l'étage PR. La comparaison porte donc sur une même
-suite : durée, résultat identique, lisibilité d'un échec.
+Elle refait de l'étage PR les scans de Gitleaks et de Trivy et, pour les modules
+.NET seulement, la construction et les tests. Elle ne refait ni l'analyse Sonar
+(l'offre gratuite ne couvre que `dev` et les PR qui la visent,
+[sonar.md](sonar.md)), ni le contrôle des charts, ni celui des workflows, et son
+scan de Trivy ne lit pas toutes les bibliothèques Java
+([Jenkins](../infra/jenkins/README.md#limites)). La comparaison porte sur ce que
+les deux font : durée, résultat identique, lisibilité d'un échec.
 
 ## 9. Ce qu'on ne teste pas, ou qu'on teste moins, et pourquoi
 

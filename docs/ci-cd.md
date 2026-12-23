@@ -106,11 +106,12 @@ Couverture dans Sonar : celle des modules Maven est branchée. `sonar.yml` la me
 
 La consigne écrite demande **deux solutions CI/CD**, comparées avec leurs avantages et leurs inconvénients. GitHub Actions est la principale ; la seconde est **Jenkins** ([livret Scrum](livret-scrum.md), D-08).
 
-- **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire.
-- **Ce qu'il fait** : les mêmes étapes que GitHub Actions (détection des modules, construction et tests, Gitleaks, Trivy, images), décrites dans un `Jenkinsfile`. Les commandes sont dans des scripts que les deux solutions appellent, sinon la comparaison ne prouverait rien.
+- **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire. Le démarrer, lire un build, l'arrêter : [`infra/jenkins/`](../infra/jenkins/README.md).
+- **Ce qu'il fait** : les mêmes étapes que GitHub Actions, décrites dans un `Jenkinsfile` : détection des modules, Gitleaks, Trivy, puis, pour les modules .NET seulement, construction, tests et images. Il ne publie et ne déploie rien. L'analyse Sonar, le contrôle des charts, celui des workflows et celui des failles dans les bibliothèques Java restent à GitHub Actions.
+- **Ce que les deux partagent**, sinon la comparaison ne prouverait rien : la détection des modules (`.github/scripts/detect-modules.sh`), la construction et les tests (`.github/scripts/build-and-test.sh`), et ce qui fait échouer un scan Trivy (`.github/trivy-blocking.yaml`). L'appel de Gitleaks et de Trivy reste propre à chacune : leurs versions dans Jenkins se changent avec leur action ([livret Scrum](livret-scrum.md), DL-28).
 - **Ce qu'on compare** : durée, résultat identique, lisibilité d'un échec, secrets, coût. Le protocole et les options écartées sont dans la [recherche](recherches/ci-cd-solutions-comparison.md).
 
-Rien n'est encore en place : l'essai et la comparaison sont suivis dans GF-98.
+Restent à faire dans GF-98 : les mesures et la comparaison.
 
 ## Références d'actions à surveiller
 
