@@ -4,7 +4,7 @@ Maquettes faites au bloc 1 (janvier 2026), reprises telles quelles pour servir d
 
 | Application | Format | Tickets |
 |---|---|---|
-| [Web client](customer-web/) | 8 images PNG, textes en anglais. Une version HTML est citée dans les tickets, mais n'a pas été retrouvée (recherche du 23/12/2026) | GF-56, GF-57 |
+| [Web client](customer-web/) | 8 images PNG, textes en anglais. Pas de version HTML | GF-56, GF-57 |
 | [Mobile livreur](courier-mobile/) | 10 écrans HTML cliquables, textes en français | GF-59, GF-60 |
 
 ## Ouvrir les maquettes
