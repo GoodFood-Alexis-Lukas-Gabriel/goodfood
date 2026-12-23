@@ -1,0 +1,53 @@
+# Les deux brokers à comparer, et le programme qui leur envoie les mêmes messages. Mode d'emploi : README.md.
+# Aucun port n'est ouvert sur le poste : les trois conteneurs se parlent dans leur propre réseau.
+name: broker-comparison
+
+services:
+  rabbitmq:
+    image: docker.io/library/rabbitmq:4.4-management
+    mem_limit: 512m
+    # Le contrôle ouvre seulement le port : un rabbitmqctl lancé pendant le démarrage fait tomber RabbitMQ.
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/5672"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  kafka:
+    image: docker.io/apache/kafka:4.4.0
+    mem_limit: 640m
+    # Dès qu'on donne un réglage par une variable KAFKA_…, l'image oublie tous les siens : il faut les redonner tous.
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_SHARE_COORDINATOR_STATE_TOPIC_MIN_ISR: 1
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      # Sans cette ligne, Kafka réserve 1 Gio et dépasse le plafond du conteneur.
+      KAFKA_HEAP_OPTS: -Xms320m -Xmx320m
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/9092"]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+
+  comparison:
+    build: .
+    mem_limit: 384m
+    # Hors de « docker compose up », qui ne démarre que les brokers : on le lance scénario par scénario.
+    profiles: [scenario]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
