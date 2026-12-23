@@ -4,7 +4,7 @@ Paiement des commandes : Stripe Sandbox et Mock local (PostgreSQL). Stack : **Py
 (décisions D-01 et D-09 du [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
 > **État** : l'interface des prestataires et le modèle de paiement (GF-45), le Mock (GF-46), les messages de la Saga
-> (GF-48), Stripe sans ses webhooks (GF-47). Restent les webhooks, puis l'image, les sondes et les métriques (GF-49).
+> (GF-48), Stripe et ses webhooks (GF-47). Restent l'image, les sondes et les métriques (GF-49).
 
 ## Organisation
 
@@ -17,6 +17,7 @@ payment-service/
 ├── src/payments/providers.py   interface PaymentProvider, demande et réponse communes
 ├── src/payments/mock_provider.py       faux prestataire, sans réseau
 ├── src/payments/stripe_provider.py     Stripe, en Sandbox/Test uniquement
+├── src/payments/stripe_webhook.py      route HTTP des webhooks Stripe
 ├── src/payments/provider_selection.py  choix du prestataire par la configuration
 ├── src/payments/models.py      modèle Payment et ses règles, messages traités, outbox
 ├── src/payments/messaging/     messages de la Saga : enveloppe, files, traitement, outbox, boucle
@@ -93,6 +94,30 @@ refusée au démarrage. La clé ne va ni dans Git, ni dans les logs ; en Kuberne
   Mock ; un paiement déjà commencé chez Stripe est abandonné, pas repayé.
 - **Message relancé depuis la `.dlq`** : le faire dans les 24 heures. Ensuite, Stripe peut oublier la clé d'idempotence et
   créer un second paiement.
+
+### Webhooks Stripe
+
+`POST /webhooks/stripe` reçoit les événements de Stripe. Elle débloque un paiement resté en `PENDING` parce que la réponse
+de Stripe s'est perdue. C'est la seule route sans JWT, car Stripe n'en envoie pas : la signature est sa seule protection
+([stratégie de tests](../../docs/test-strategy.md), APP-17).
+
+| Webhook | Réponse | Effet |
+|---|---|---|
+| Signature fausse, absente ou de plus de 5 minutes | `400` | Aucun |
+| Montant bloqué ou carte refusée, paiement en attente | `204` | Le statut est relu chez Stripe, puis enregistré |
+| Reçu deux fois ou en retard, paiement déjà clos ou inconnu, autre événement | `204` | Aucun |
+| Stripe injoignable pour relire le statut | `503` | Aucun ; Stripe renverra le webhook |
+
+La route ne publie rien. La Saga reçoit la réponse quand `InitiatePayment` est traité ou réessayé : si ce message est déjà
+en `.dlq`, il faut le renvoyer.
+
+En local, avec la [Stripe CLI](https://docs.stripe.com/stripe-cli), dans deux terminaux :
+
+```bash
+stripe listen --events payment_intent.amount_capturable_updated,payment_intent.payment_failed \
+  --forward-to localhost:8000/webhooks/stripe        # affiche le secret, à mettre dans STRIPE_WEBHOOK_SECRET
+uv run python src/manage.py runserver --noreload
+```
 
 ## Commandes
 

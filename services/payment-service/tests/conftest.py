@@ -2,6 +2,7 @@ import os
 
 import pytest
 from django.conf import settings
+from fake_stripe import FakeStripe, provider_for
 from testcontainers.community.postgres import PostgresContainer
 from testcontainers.community.rabbitmq import RabbitMqContainer
 
@@ -38,3 +39,14 @@ def rabbitmq_url():
     with RabbitMqContainer(RABBITMQ_IMAGE) as rabbitmq:
         host, port = rabbitmq.get_container_host_ip(), rabbitmq.get_exposed_port(rabbitmq.port)
         yield f"amqp://{rabbitmq.username}:{rabbitmq.password}@{host}:{port}/"
+
+
+@pytest.fixture
+def fake_stripe():
+    with FakeStripe() as server:
+        yield server
+
+
+@pytest.fixture
+def provider(fake_stripe):
+    return provider_for(fake_stripe)

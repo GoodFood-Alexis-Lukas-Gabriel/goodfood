@@ -44,11 +44,11 @@ class StripePaymentProvider(PaymentProvider):
         except stripe.StripeError as error:
             return PaymentResult.error(type(error).__name__)
 
-        if payment_intent.status == "requires_capture":
-            return PaymentResult.authorized(payment_intent.id)
-        if payment_intent.status == "requires_payment_method":
-            return declined(payment_intent.last_payment_error, payment_intent.id)
-        return PaymentResult.error(payment_intent.status.upper())
+        return result_of(payment_intent)
+
+    def read_result(self, payment_intent_id: str) -> PaymentResult:
+        """Le résultat actuel d'un paiement déjà demandé. Lève `StripeError` si Stripe ne répond pas."""
+        return result_of(self._payment_intents.retrieve(payment_intent_id))
 
     def cancel(self, request: PaymentRequest) -> bool:
         try:
@@ -88,6 +88,14 @@ class StripePaymentProvider(PaymentProvider):
             {"idempotency_key": f"{request.idempotency_key}-create"},
         )
         return self._payment_intents.retrieve(created.id)
+
+
+def result_of(payment_intent: stripe.PaymentIntent) -> PaymentResult:
+    if payment_intent.status == "requires_capture":
+        return PaymentResult.authorized(payment_intent.id)
+    if payment_intent.status == "requires_payment_method":
+        return declined(payment_intent.last_payment_error, payment_intent.id)
+    return PaymentResult.error(payment_intent.status.upper())
 
 
 def declined(card_error: stripe.ErrorObject, provider_reference: str) -> PaymentResult:

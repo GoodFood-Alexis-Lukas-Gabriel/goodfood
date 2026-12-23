@@ -6,6 +6,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import parse_qsl
 
+from payments.stripe_provider import StripePaymentProvider
+
 DECLINED_CARD = "pm_card_visa_chargeDeclinedInsufficientFunds"
 
 
@@ -108,3 +110,7 @@ class FakeStripe:
                 pass
 
         return Handler
+
+
+def provider_for(fake_stripe: FakeStripe, payment_method: str = "pm_card_visa") -> StripePaymentProvider:
+    return StripePaymentProvider("cle-de-test", payment_method, fake_stripe.url)

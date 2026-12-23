@@ -3,6 +3,9 @@
 import os
 
 INSTALLED_APPS = ["payments"]
+ROOT_URLCONF = "config.urls"
+# Noms par lesquels le service est appelé, séparés par des virgules.
+ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
 DATABASES = {
     "default": {
@@ -23,6 +26,8 @@ PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
 STRIPE_API_KEY = os.environ.get("STRIPE_API_KEY", "")
 # Carte de test utilisée pour tous les paiements : la demande de la Saga n'en transmet pas.
 STRIPE_PAYMENT_METHOD = os.environ.get("STRIPE_PAYMENT_METHOD", "pm_card_visa")
+# Secret qui prouve qu'un webhook vient de Stripe. Sans lui, tous les webhooks sont refusés.
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 
 # Messages de la Saga. L'adresse contient un mot de passe : ne jamais l'écrire dans les logs.
 RABBITMQ_URL = os.environ.get("RABBITMQ_URL", "amqp://localhost:5672/")

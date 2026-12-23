@@ -1,13 +1,13 @@
 """Prestataire Stripe face à un faux serveur Stripe local. Le vrai Stripe : `test_stripe_sandbox.py`."""
 
-import json
 import logging
 from decimal import Decimal
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
-from fake_stripe import DECLINED_CARD, FakeStripe
+from fake_stripe import DECLINED_CARD, provider_for
+from initiate_payment import initiate_payment
 
 from payments.messaging.payment_commands import ProviderUnavailableError, handle_payment_command
 from payments.mock_provider import MockPaymentProvider
@@ -15,21 +15,6 @@ from payments.models import OutboxMessage, Payment, PaymentStatus
 from payments.provider_selection import configured_payment_provider
 from payments.providers import PaymentOutcome, PaymentRequest, PaymentResult
 from payments.stripe_provider import StripePaymentProvider
-
-
-@pytest.fixture
-def fake_stripe():
-    with FakeStripe() as server:
-        yield server
-
-
-@pytest.fixture
-def provider(fake_stripe):
-    return provider_for(fake_stripe)
-
-
-def provider_for(fake_stripe: FakeStripe, payment_method: str = "pm_card_visa") -> StripePaymentProvider:
-    return StripePaymentProvider("cle-de-test", payment_method, fake_stripe.url)
 
 
 def new_request(amount: str = "27.30") -> PaymentRequest:
@@ -110,19 +95,6 @@ def test_a_failed_cancellation_is_reported(fake_stripe, provider):
     fake_stripe.outages = ["cancel"]
 
     assert not provider.cancel(new_request())
-
-
-def initiate_payment(order_id: UUID | None = None) -> bytes:
-    command = {
-        "eventId": str(uuid4()),
-        "eventType": "InitiatePayment",
-        "eventVersion": 1,
-        "correlationId": "test",
-        "orderId": str(order_id or uuid4()),
-        "occurredAt": "2026-12-23T12:00:00Z",
-        "payload": {"amount": 27.3, "currency": "EUR"},
-    }
-    return json.dumps(command).encode()
 
 
 @pytest.mark.django_db
