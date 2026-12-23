@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:goodfood:events:payment-failed:v1",
+  "$id": "https://goodfood.example/events/payment-failed.v1.schema.json",
   "title": "PaymentFailed v1",
   "description": "Événement publié par Payment Service quand le paiement n'aboutira pas. Il est définitif : la Saga annule la commande.",
   "allOf": [
     {
-      "$ref": "urn:goodfood:events:envelope:v1"
+      "$ref": "envelope.v1.schema.json"
     },
     {
       "properties": {
