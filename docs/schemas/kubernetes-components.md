@@ -89,7 +89,7 @@ Tous les composants de Kubernetes dessinés en trait plein ont déjà tourné su
 | `helm upgrade` d'Order, ses pods et son Service | Les charts de Catalog et d'Order sont écrits (PR #33 et #37), jamais installés. Il manque le chart commun (GF-65), les secrets (GF-67) et les bases (GF-72) | Order tourne sur le cluster, dans la CD ou en recette |
 | Un pod qui tombe et revient | À montrer (GF-81) | la démonstration a été jouée une fois |
 | HPA | Aucun HPA écrit ; les charts ont déjà les demandes de CPU et de mémoire dont il a besoin (GF-68, GF-80) | le nombre de pods a changé sous la charge |
-| Client par la gateway | La gateway n'a pas encore de code (GF-28) | une commande est passée par la gateway |
+| Client par la gateway | Il manque l'image et le chart de la gateway (GF-29) | une commande est passée par la gateway |
 
 Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).
 

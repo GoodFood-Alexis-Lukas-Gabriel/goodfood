@@ -10,7 +10,9 @@ sans la recopier ici.
 > **État** : mise en place en cours (GF-74). Aujourd'hui, `sonar.yml` analyse
 > encore tout le dépôt comme un seul projet (`sonar-project.properties`), sur
 > `dev` et les PR qui la visent ; il lit `SONAR_TOKEN` et `SONAR_ORGANIZATION`
-> ([ci-cd.md](ci-cd.md)). Ce fichier décrit la cible.
+> ([ci-cd.md](ci-cd.md)). Avant l'analyse, il construit et teste les modules
+> Maven (GF-28) : Sonar lit leurs classes compilées et leur couverture. Ce
+> fichier décrit la cible.
 
 ## Choix de l'équipe
 

@@ -11,8 +11,8 @@ Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plu
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
 | `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node, Python). Un module .NET (`*.sln`, `*.slnx` ou `*.csproj`) doit avoir un `global.json` : la CI installe le SDK qui y est déclaré. Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
-| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : `dotnet restore --use-lock-file` dans chaque module .NET, pour écrire les `packages.lock.json` que Trivy lit (il ne lit pas un `.csproj`), puis Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
-| `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
+| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : `dotnet restore --use-lock-file` dans chaque module .NET, pour écrire les `packages.lock.json` que Trivy lit (il ne lit pas un `.csproj`), et `mvn dependency:resolve` sur chaque `pom.xml`, pour télécharger les paquets Java que Trivy cherche (il saute sans erreur ceux qu'il n'obtient pas), puis Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
+| `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Construit et teste d'abord les modules Maven (`mvn verify`) : Sonar lit leurs classes compilées et leur couverture. Puis analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré par le script de [`infra/minikube/`](../infra/minikube/README.md) avec les ressources du runner + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/verify-actions-lockfile.yml` | push `dev` et `main`, PR | **`actions-lockfile`** : vérifie avec l'action officielle de l'extension `gh actions-lock` (`--verify`) que le fichier de verrouillage `actions.lock` est complet, à jour, et que ses entrées viennent bien de leur source (risque DEV-3 de la [stratégie de tests](test-strategy.md)). À part des autres workflows, pour tourner même quand GitHub en refuse un qui ne correspond plus au fichier. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
@@ -47,7 +47,7 @@ Settings → Actions → General :
 
 Settings → Advanced Security :
 - *Dependabot alerts* et *Dependabot security updates* : **activés** depuis le 13/12/2026. Les alertes signalent une faille publiée après la fusion, que Trivy ne verrait qu'au passage suivant ; les correctifs ouvrent une PR vers la branche par défaut (`dev`).
-- *Dependency graph → Automatic dependency submission* : **désactivé** depuis le 13/12/2026. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build, mais il échoue (contrôle `submit-nuget` rouge) tant qu'aucun module n'existe. À réactiver quand le premier module .NET ou Java existe ([recherche](recherches/ci-scanner-actions.md)).
+- *Dependency graph → Automatic dependency submission* : **activé** depuis le 23/12/2026, une fois le premier module dans `dev` : sans module, son contrôle échouait. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build ([recherche](recherches/ci-scanner-actions.md)).
 
 ### 3. Protection de `dev` et `main`
 
@@ -87,7 +87,7 @@ Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du
 
 Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (nécessite `jq` + Git Bash sous Windows).
 
-Brancher la couverture : décommenter les lignes `sonar.coverage.*` dans `sonar-project.properties` et publier les rapports depuis `ci.yml`.
+Couverture dans Sonar : celle des modules Maven est branchée. `sonar.yml` la mesure lui-même avec `mvn verify` ; le `pom.xml` du module doit avoir le plugin JaCoCo, qui écrit le rapport (exemple : celui de la [gateway](../gateway/spring-cloud-gateway/pom.xml)). Pour un autre langage : décommenter sa ligne dans `sonar-project.properties` et publier le rapport depuis `ci.yml`.
 
 ## Seconde solution CI/CD : Jenkins
 
