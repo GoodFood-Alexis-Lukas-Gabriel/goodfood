@@ -44,7 +44,10 @@ def test_a_declined_card_is_a_refusal_even_when_asked_again(fake_stripe):
 def test_the_same_request_twice_creates_one_payment(fake_stripe, provider):
     request = new_request()
 
-    assert provider.authorize(request) == provider.authorize(request)
+    first_answer = provider.authorize(request)
+    second_answer = provider.authorize(request)
+
+    assert first_answer == second_answer
     assert len(fake_stripe.payment_intents) == 1
     assert fake_stripe.calls.count("confirm") == 1
 

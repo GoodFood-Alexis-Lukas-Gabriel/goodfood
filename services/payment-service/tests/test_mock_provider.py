@@ -35,7 +35,10 @@ def test_the_amount_decides_the_answer(amount, expected_outcome, expected_reason
 def test_the_same_request_gets_the_same_answer_from_another_instance(amount):
     request = request_for(amount)
 
-    assert MockPaymentProvider().authorize(request) == MockPaymentProvider().authorize(request)
+    first_answer = MockPaymentProvider().authorize(request)
+    second_answer = MockPaymentProvider().authorize(request)
+
+    assert first_answer == second_answer
 
 
 def test_two_payments_have_different_references():

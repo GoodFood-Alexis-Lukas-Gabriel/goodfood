@@ -11,7 +11,8 @@ WORKDIR /app
 
 # Dépendances seules d'abord : cette couche reste en cache tant qu'elles ne changent pas.
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --locked --no-dev --no-cache
+# --no-build : aucun script d'installation d'une dépendance n'est exécuté.
+RUN uv sync --locked --no-dev --no-cache --no-build
 
 COPY src/ src/
 # Compilé ici : à l'exécution, le système de fichiers est en lecture seule.
