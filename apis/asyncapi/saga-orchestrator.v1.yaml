@@ -1,0 +1,213 @@
+asyncapi: 3.0.0
+info:
+  title: GoodFood Saga Orchestrator, messages RabbitMQ
+  version: 1.0.0
+  description: |
+    Ce que la Saga écoute et envoie (GF-70, 23/12/2026). La machine d'état (états, délais,
+    persistance) relève de GF-41. Conventions communes : apis/asyncapi/README.md.
+
+    Flux nominal :
+      OrderPlaced -> InitiatePayment -> PaymentAuthorized -> CreateDelivery
+      -> DeliveryCreated -> DeliveryCompleted -> CompleteOrder
+
+    Échecs :
+    - PaymentFailed (DECLINED ou UNAVAILABLE) : CancelOrder. Rien n'a été prélevé.
+    - DeliveryFailed : MANUAL_INTERVENTION. Le paiement est fait en une fois (décision D-23) :
+      le client est déjà débité, le remboursement se fait à la main.
+    - Pas de réponse de Payment ou de Delivery dans le délai de l'étape (APP-14) : nouvel essai
+      avec le même message (même eventId), puis la même suite qu'en cas d'échec.
+
+    Chaque message envoyé reprend le correlationId et l'orderId d'OrderPlaced. Un message qui ne
+    correspond plus à l'état de la Saga (reçu en double, en retard ou dans le désordre) est
+    ignoré et tracé, sans faire reculer l'état (APP-15).
+
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: Broker du cluster Minikube. L'adresse réelle vient de la configuration.
+
+channels:
+  sagaEvents:
+    address: saga-orchestrator.events
+    description: |
+      File de la Saga, liée à l'exchange goodfood.events par les routing keys order.placed,
+      payment.authorized, payment.failed, delivery.created, delivery.failed et
+      delivery.completed. Erreur passagère : saga-orchestrator.events.retry. Après 3 essais ou
+      message non traitable : saga-orchestrator.events.dlq, par l'exchange goodfood.dlx.
+    messages:
+      orderPlaced:
+        $ref: '#/components/messages/OrderPlaced'
+      paymentAuthorized:
+        $ref: '#/components/messages/PaymentAuthorized'
+      paymentFailed:
+        $ref: '#/components/messages/PaymentFailed'
+      deliveryCreated:
+        $ref: '#/components/messages/DeliveryCreated'
+      deliveryFailed:
+        $ref: '#/components/messages/DeliveryFailed'
+      deliveryCompleted:
+        $ref: '#/components/messages/DeliveryCompleted'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: saga-orchestrator.events
+          durable: true
+          exclusive: false
+          autoDelete: false
+
+  initiatePayment:
+    address: payment.initiate
+    description: Exchange goodfood.commands, routing key payment.initiate, vers payment-service.commands.
+    messages:
+      initiatePayment:
+        $ref: '#/components/messages/InitiatePayment'
+    bindings:
+      amqp: &commandsExchange
+        is: routingKey
+        exchange:
+          name: goodfood.commands
+          type: direct
+          durable: true
+          autoDelete: false
+
+  createDelivery:
+    address: delivery.create
+    description: Exchange goodfood.commands, routing key delivery.create, vers delivery-service.commands.
+    messages:
+      createDelivery:
+        $ref: '#/components/messages/CreateDelivery'
+    bindings:
+      amqp: *commandsExchange
+
+  cancelOrder:
+    address: order.cancel
+    description: Exchange goodfood.commands, routing key order.cancel, vers order-service.commands.
+    messages:
+      cancelOrder:
+        $ref: '#/components/messages/CancelOrder'
+    bindings:
+      amqp: *commandsExchange
+
+  completeOrder:
+    address: order.complete
+    description: Exchange goodfood.commands, routing key order.complete, vers order-service.commands.
+    messages:
+      completeOrder:
+        $ref: '#/components/messages/CompleteOrder'
+    bindings:
+      amqp: *commandsExchange
+
+operations:
+  receiveOrderPlaced:
+    action: receive
+    channel:
+      $ref: '#/channels/sagaEvents'
+    summary: Une commande est créée, la Saga commence et demande le paiement.
+    messages:
+      - $ref: '#/channels/sagaEvents/messages/orderPlaced'
+
+  receivePaymentResult:
+    action: receive
+    channel:
+      $ref: '#/channels/sagaEvents'
+    summary: Réponse de Payment. Autorisé, la Saga demande la livraison ; refusé, elle annule.
+    messages:
+      - $ref: '#/channels/sagaEvents/messages/paymentAuthorized'
+      - $ref: '#/channels/sagaEvents/messages/paymentFailed'
+
+  receiveDeliveryResult:
+    action: receive
+    channel:
+      $ref: '#/channels/sagaEvents'
+    summary: Réponse de Delivery. Créée, la Saga attend la livraison ; impossible, MANUAL_INTERVENTION.
+    messages:
+      - $ref: '#/channels/sagaEvents/messages/deliveryCreated'
+      - $ref: '#/channels/sagaEvents/messages/deliveryFailed'
+
+  receiveDeliveryCompleted:
+    action: receive
+    channel:
+      $ref: '#/channels/sagaEvents'
+    summary: Le livreur a confirmé la livraison, la Saga clôture la commande.
+    messages:
+      - $ref: '#/channels/sagaEvents/messages/deliveryCompleted'
+
+  sendInitiatePayment:
+    action: send
+    channel:
+      $ref: '#/channels/initiatePayment'
+    summary: Après OrderPlaced. Montant et devise repris d'OrderPlaced.
+    messages:
+      - $ref: '#/channels/initiatePayment/messages/initiatePayment'
+
+  sendCreateDelivery:
+    action: send
+    channel:
+      $ref: '#/channels/createDelivery'
+    summary: Après PaymentAuthorized. Client, restaurant et adresses repris d'OrderPlaced.
+    messages:
+      - $ref: '#/channels/createDelivery/messages/createDelivery'
+
+  sendCancelOrder:
+    action: send
+    channel:
+      $ref: '#/channels/cancelOrder'
+    summary: Après PaymentFailed, ou sans réponse de Payment après le dernier essai.
+    messages:
+      - $ref: '#/channels/cancelOrder/messages/cancelOrder'
+
+  sendCompleteOrder:
+    action: send
+    channel:
+      $ref: '#/channels/completeOrder'
+    summary: Après DeliveryCompleted.
+    messages:
+      - $ref: '#/channels/completeOrder/messages/completeOrder'
+
+components:
+  messages:
+    OrderPlaced:
+      name: OrderPlaced
+      payload:
+        $ref: '../events/order-placed.v1.schema.json'
+    PaymentAuthorized:
+      name: PaymentAuthorized
+      payload:
+        $ref: '../events/payment-authorized.v1.schema.json'
+    PaymentFailed:
+      name: PaymentFailed
+      payload:
+        $ref: '../events/payment-failed.v1.schema.json'
+    DeliveryCreated:
+      name: DeliveryCreated
+      payload:
+        $ref: '../events/delivery-created.v1.schema.json'
+    DeliveryFailed:
+      name: DeliveryFailed
+      payload:
+        $ref: '../events/delivery-failed.v1.schema.json'
+    DeliveryCompleted:
+      name: DeliveryCompleted
+      payload:
+        $ref: '../events/delivery-completed.v1.schema.json'
+    InitiatePayment:
+      name: InitiatePayment
+      payload:
+        $ref: '../events/initiate-payment.v1.schema.json'
+    CreateDelivery:
+      name: CreateDelivery
+      payload:
+        $ref: '../events/create-delivery.v1.schema.json'
+    CancelOrder:
+      name: CancelOrder
+      payload:
+        $ref: '../events/cancel-order.v1.schema.json'
+    CompleteOrder:
+      name: CompleteOrder
+      payload:
+        $ref: '../events/complete-order.v1.schema.json'

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:goodfood:events:envelope:v1",
+  "$id": "https://goodfood.example/events/envelope.v1.schema.json",
   "title": "Enveloppe commune des messages GoodFood (v1)",
   "description": "Champs imposés à tout message RabbitMQ de la Saga (docs/architecture-technique.md §4). Le contenu propre au message est dans payload.",
   "type": "object",
