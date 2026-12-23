@@ -1,6 +1,8 @@
 import json
+import time
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -81,8 +83,10 @@ def test_the_simulation_stops_when_the_delivery_is_confirmed(
     service_on_test_database, store, database, accepted, monkeypatch
 ):
     store.confirm_pickup(accepted.id, COURIER)
-    # Le livreur confirme pendant la première pause.
-    monkeypatch.setattr(simulate_courier.time, "sleep", lambda _: store.confirm_delivery(accepted.id, COURIER))
+    # Le livreur confirme pendant la première pause. Seule l'horloge de la commande est remplacée : les autres threads
+    # du test appellent aussi time.sleep.
+    clock = SimpleNamespace(monotonic=time.monotonic, sleep=lambda _: store.confirm_delivery(accepted.id, COURIER))
+    monkeypatch.setattr(simulate_courier, "time", clock)
 
     simulate(accepted.order_id)
 
