@@ -10,7 +10,7 @@ Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plu
 
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
-| `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node). Un module .NET (`*.sln`, `*.slnx` ou `*.csproj`) doit avoir un `global.json` : la CI installe le SDK qui y est déclaré. Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
+| `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node, Python). Un module .NET (`*.sln`, `*.slnx` ou `*.csproj`) doit avoir un `global.json` : la CI installe le SDK qui y est déclaré. Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
 | `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : `dotnet restore --use-lock-file` dans chaque module .NET, pour écrire les `packages.lock.json` que Trivy lit (il ne lit pas un `.csproj`), puis Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
 | `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré par le script de [`infra/minikube/`](../infra/minikube/README.md) avec les ressources du runner + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
@@ -79,7 +79,8 @@ Settings → General, réglages que GitHub applique :
 
 Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du service contienne :
 
-- un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, ou `package.json` ;
+- un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `package.json` ou `pyproject.toml` ;
+- pour un module Python : `uv.lock` et `.python-version`, avec `pytest` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
 - un `Dockerfile` (pour être livré par `cd.yml`) ;
 - des tests produisant du JUnit XML / TRX ;
 - à terme, un chart sous `infra/helm` référencé par l'umbrella.

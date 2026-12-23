@@ -68,6 +68,12 @@ jobs:
         with:
           node-version: '20'
 
+      # The runner's own pipx installs uv: astral-sh/setup-uv is not in the repository's allowed actions.
+      # uv then installs the Python version declared by the module (.python-version).
+      - name: Set up uv
+        if: matrix.module.type == 'python'
+        run: pipx install uv==0.12.15
+
       - name: Build & test
         working-directory: ${{ matrix.module.path }}
         run: |
@@ -86,6 +92,11 @@ jobs:
               npm run lint --if-present
               npm test --if-present
               npm run build --if-present ;;
+            python)
+              # --no-build: never run a dependency's setup script, only install prebuilt wheels.
+              uv sync --locked --no-build
+              uv run --locked --no-build ruff check .
+              uv run --locked --no-build pytest --junitxml=test-results/pytest.xml ;;
           esac
 
       - name: Publish test report
