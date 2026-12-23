@@ -18,8 +18,8 @@ Le Scrum Master est garant de la tenue du livret ; chaque développeur y contrib
 | _à désigner_ | Référent technique | Cohérence des contrats OpenAPI/AsyncAPI et des décisions | — |
 | _à désigner_ | Référent qualité / sécurité | Suivi Sonar, scans, Quality Gate | — |
 | Gabriel (dév. Spring Boot) | — | Gateway, Keycloak, Notification, plateforme (EP-01, EP-09, EP-10) | `spring`, `infra` |
-| Alexis (dév. ASP.NET Core) | — | Catalog et Order (EP-02, EP-03, décision D-01) ; Saga, web et mobile à répartir (D-01, D-03) | `dotnet`, `react` \| `mobile` |
-| Lukas (dév. Django) | — | Payment et Delivery (EP-05, EP-06, décision D-01) ; Saga, web et mobile à répartir (D-01, D-03) | `django`, `react` \| `mobile` |
+| Alexis (dév. ASP.NET Core) | — | Catalog et Order (EP-02, EP-03, décision D-01) ; Saga (EP-04, D-01), web (EP-07, D-03) et contrats RabbitMQ (D-06) proposés le 23/12/2026, à confirmer ; mobile à répartir (D-03) | `dotnet`, `react` \| `mobile` |
+| Lukas (dév. Django) | — | Payment et Delivery (EP-05, EP-06, décision D-01) ; mobile à répartir (D-03) | `django`, `react` \| `mobile` |
 
 Une personne peut tenir plusieurs rôles ; les responsabilités doivent rester écrites et visibles ici.
 
@@ -232,13 +232,13 @@ ouverts du [cadrage §5](cadrage-poc.md#5-points-restant-à-décider-en-équipe)
 
 | # | Date | Sujet | Décision | Alternatives écartées | Statut | Story liée |
 |---|---|---|---|---|---|---|
-| D-01 | 2026-12-18 | Répartition des 5 microservices obligatoires | Catalog et Order : Alexis, en ASP.NET Core. Payment et Delivery : Lukas, en Python (Django). Saga : attribuée une fois les autres services développés | | Décidé, sauf la Saga | GF-20 |
+| D-01 | 2026-12-18 | Répartition des 5 microservices obligatoires | Catalog et Order : Alexis, en ASP.NET Core. Payment et Delivery : Lukas, en Python (Django). Saga : attribuée une fois les autres services développés ; Gabriel propose le 23/12/2026 de la donner à Alexis dès maintenant, en ASP.NET Core comme Order, parce que le rendu est le 8 janvier 2027 et que le code de Catalog et d'Order est déjà en PR (#31 à #37). À confirmer par Alexis et Lukas | | Décidé, sauf la Saga (proposée) | GF-20, GF-41 |
 | D-02 | _—_ | Runtime Jakarta EE (ex. WildFly, Payara, Open Liberty, Quarkus…) | Sans objet : Jakarta EE est remplacé par Python (Django), voir D-09 | | Caduc | — |
-| D-03 | _—_ | Répartition React Web / React Native | _à décider_ | | Ouvert | GF-56, GF-59 |
+| D-03 | 2026-12-23 | Répartition React Web / React Native | Proposé par Gabriel, à confirmer par Alexis et Lukas. Web : Alexis, après la Saga. Mobile : au premier qui a fini ses tickets | | Ouvert (proposé) | GF-56, GF-59 |
 | D-04 | _—_ | Techno temps réel Delivery Service (WebSocket / SSE / polling) | _à décider_ | | Ouvert | GF-50 |
 | D-05 | _—_ | Provider d'itinéraire simulé | _à décider_ | | Ouvert | GF-54 |
-| D-06 | _—_ | Responsable RabbitMQ + contrats AsyncAPI | _à décider_ | | Ouvert | GF-70 |
-| D-07 | _—_ | Responsable Prometheus/Grafana + test de charge | _à décider_ | | Ouvert | GF-80 |
+| D-06 | 2026-12-23 | Responsable RabbitMQ + contrats AsyncAPI | Proposé par Gabriel, à confirmer par Alexis et Lukas. Contrats : Alexis (GF-70), qui a déjà écrit ceux d'Order (PR #36). Installation de RabbitMQ dans le cluster : Gabriel, avec la plateforme (EP-10) | | Ouvert (proposé) | GF-70 |
+| D-07 | 2026-12-23 | Responsable Prometheus/Grafana + test de charge | Proposé par Gabriel, à confirmer par Alexis et Lukas. Au premier qui a fini ses tickets, après le mobile (D-03) | | Ouvert (proposé) | GF-80 |
 | D-08 | 2026-12-22 | Deuxième solution CI/CD | Jenkins, à comparer à GitHub Actions, qui reste la solution principale. C'est un serveur que l'équipe installe elle-même, sur un poste et hors de Minikube, dont il prendrait la mémoire. Il refait les mêmes étapes que GitHub Actions (trouver les modules, construire et tester, Gitleaks, Trivy, images), décrites dans un `Jenkinsfile`. Raison : un serveur à soi face à un service en ligne donne le plus à comparer, sans compte ni copie du code chez un autre hébergeur ([recherche](recherches/ci-cd-solutions-comparison.md)). Si Jenkins bloque dès le premier service, l'équipe passe à GitLab CI, avec les mêmes scripts | GitLab CI (trop proche de GitHub Actions) ; Argo CD (déploie, mais ne construit pas et ne lance aucun test) ; une seule solution, avec l'accord écrit de l'intervenant (3 points en jeu) | Décidé | GF-69, GF-98 |
 | D-09 | 2026-12-13 | Stack du développeur Jakarta EE | Revirement : il passe de Jakarta EE à Python (Django). Raison : _à compléter par ce développeur_ | Jakarta EE | Décidé | GF-87 |
 | D-10 | 2026-12-13 | Branches et recette | Les PR des stories vont dans `dev`, avec la CI (build, tests unitaires, lint) comme premier filtre. Un autre membre que l'auteur teste `dev` sur son poste (recette). `dev` passe dans `main` à la Sprint Review, quand toutes ses stories sont validées : le Product Owner ouvre la PR `dev` → `main`, un autre membre la relit. `dev` est la branche par défaut du dépôt : les PR, Dependabot compris, la visent sans réglage. Fusion en squash vers `dev`, par commit de fusion de `dev` vers `main`, pour garder sur `main` les commits des stories et leurs auteurs ; chaque ruleset donne la méthode de sa branche ([recherche](recherches/github-merge-methods.md)), sans l'imposer : DL-06 | `main` seule, avec des tags `v*` pour les versions validées ; recette dans la PR, avant la fusion | Décidé | GF-26 |
