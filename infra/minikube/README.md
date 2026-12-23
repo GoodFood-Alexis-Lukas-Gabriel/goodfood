@@ -15,6 +15,8 @@ Les valeurs (versions, CPU, mémoire, noms) ne sont écrites que dans
   n'a par défaut que la moitié de la mémoire du PC (« Si le script s'arrête » montre comment lui en
   donner plus) ;
 - `jq` ;
+- `openssl`, pour déployer : il tire au hasard les mots de passe et la clé de Keycloak. Git pour Windows
+  l'apporte, macOS a LibreSSL sous le même nom, et sous Linux il vient avec les paquets du système ;
 - minikube, à la version exacte de `cluster-settings.sh` : le script refuse les autres ;
 - pour déployer ensuite, Helm, à la version exacte du même fichier. `kubectl` n'est pas nécessaire :
   les scripts prennent celui de minikube (« Se servir du cluster »).
@@ -121,6 +123,10 @@ servent de RabbitMQ lisent leur file (une minute au plus). Il affiche enfin les 
 elles viennent. Le relancer met le cluster à jour : les données, les messages et les mots de passe
 restent.
 
+Au premier lancement, il tire aussi au hasard les trois Secrets de Keycloak, le serveur de connexion : le
+compte de sa console, le mot de passe des comptes de démonstration et la clé qui signe les jetons. Les
+lire, s'en servir, les changer : [`infra/keycloak/`](../keycloak/README.md).
+
 ### Le jeton GitHub, au premier lancement
 
 Nos images sont privées. Dans un cluster neuf, le script demande donc un compte GitHub de l'équipe et un
@@ -192,6 +198,7 @@ panne comme pour un téléchargement trop long.
 | « another operation … is in progress » | Une installation a été coupée. | Trouver laquelle : `helm list --pending --kube-context <profil> -n <namespace>`. L'effacer : `helm uninstall <nom> --kube-context <profil> -n <namespace>`. Puis relancer : les données et les mots de passe restent. |
 | « password authentication failed » | Le Secret d'une base a été recréé, mais son disque a gardé l'ancien mot de passe. | [Redonner à la base le mot de passe de son Secret](../data/README.md#redonner-à-une-base-le-mot-de-passe-de-son-secret). Rien n'est perdu. |
 | Le pod `rabbitmq-0` en `CrashLoopBackOff` ou en `Error` | Un droit est mal écrit. Dans son journal, « Failed to set permissions for user … » nomme le compte. | Corriger `rabbitmq.accounts` dans [`infra/data/values.yaml`](../data/values.yaml), puis relancer. |
+| Le pod de Keycloak en `CrashLoopBackOff`, en `Error` ou jamais prêt, avec « Failed to update database », « Duplicate resource error » ou, en dernière ligne, « Updating database » | Il a été arrêté pendant son tout premier démarrage, par exemple avec le cluster : sa base n'est créée qu'à moitié. | Supprimer ce pod : un neuf repart d'une base vide. `minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete pod -l app.kubernetes.io/name=keycloak`. Puis relancer. |
 | « Toujours aucun lecteur … » | Les services sont prêts, mais personne ne lit la file nommée, ou le service nommé n'en a créé aucune. | Voir dessous. |
 
 #### RabbitMQ refuse un service
