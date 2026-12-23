@@ -44,6 +44,9 @@ public class OutboxMessage
         var payload = new OrderPlacedPayload(
             order.CustomerId,
             order.RestaurantId,
+            order.RestaurantName,
+            order.PickupAddress,
+            order.DeliveryAddress,
             order.TotalAmount,
             OrderMessages.Currency,
             order.Items.Select(i => new OrderPlacedItem(i.MenuItemId, i.ProductName, i.UnitPrice, i.Quantity)).ToList());

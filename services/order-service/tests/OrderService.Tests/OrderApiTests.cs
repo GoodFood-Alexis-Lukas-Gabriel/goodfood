@@ -26,6 +26,7 @@ public class OrderApiTests : IDisposable
     {
         restaurantId = restaurant,
         items = items.Select(i => new { menuItemId = i.Item, quantity = i.Quantity }),
+        deliveryAddress = TestDelivery.CustomerAddressJson,
     };
 
     private static object BurgerAndFries() => Cart(Lille, (LilleBurger, 2), (LilleFries, 1));
@@ -93,6 +94,7 @@ public class OrderApiTests : IDisposable
             customerId = Bob,
             totalAmount = 0.01m,
             items = new[] { new { menuItemId = LilleBurger, quantity = 1, unitPrice = 0.01m, productName = "Gratuit" } },
+            deliveryAddress = TestDelivery.CustomerAddressJson,
         };
 
         var order = (await (await PostAsync(Customer(), tampered)).Content.ReadFromJsonAsync<OrderResponse>())!;
@@ -110,10 +112,15 @@ public class OrderApiTests : IDisposable
 
         await PostAsync(client, BurgerAndFries());
 
-        var request = Assert.Single(_factory.Catalog.Requests);
-        Assert.Equal($"http://catalog.test/restaurants/{Lille}/menu", request.RequestUri!.ToString());
-        Assert.Equal(client.DefaultRequestHeaders.Authorization, request.Headers.Authorization);
-        Assert.Equal("demo-correlation", request.Headers.GetValues(CatalogClient.CorrelationHeader).Single());
+        // Le restaurant (son adresse devient l'adresse de retrait), puis sa carte.
+        Assert.Equal(
+            [$"http://catalog.test/restaurants/{Lille}", $"http://catalog.test/restaurants/{Lille}/menu"],
+            _factory.Catalog.Requests.Select(r => r.RequestUri!.ToString()));
+        Assert.All(_factory.Catalog.Requests, request =>
+        {
+            Assert.Equal(client.DefaultRequestHeaders.Authorization, request.Headers.Authorization);
+            Assert.Equal("demo-correlation", request.Headers.GetValues(CatalogClient.CorrelationHeader).Single());
+        });
     }
 
     [Fact]
@@ -177,8 +184,8 @@ public class OrderApiTests : IDisposable
     [Fact]
     public async Task A_total_seen_by_the_customer_is_checked()
     {
-        var matching = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 2 } }, expectedTotal = 23.8m };
-        var outdated = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 2 } }, expectedTotal = 22.00m };
+        var matching = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 2 } }, expectedTotal = 23.8m, deliveryAddress = TestDelivery.CustomerAddressJson };
+        var outdated = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 2 } }, expectedTotal = 22.00m, deliveryAddress = TestDelivery.CustomerAddressJson };
 
         Assert.Equal(HttpStatusCode.Created, (await PostAsync(Customer(), matching)).StatusCode);
         await AssertRefusedAsync(await PostAsync(Customer(), outdated), "TotalMismatch");
@@ -422,5 +429,71 @@ public class OrderApiTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/ready")).StatusCode);
+    }
+
+    // --- Adresses (D-22) ------------------------------------------------------------------
+
+    [Fact]
+    public async Task An_order_without_delivery_address_is_refused_without_calling_the_catalog()
+    {
+        var withoutAddress = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 1 } } };
+
+        await AssertRefusedAsync(await PostAsync(Customer(), withoutAddress), "MissingDeliveryAddress");
+        Assert.Empty(_factory.Catalog.Requests);
+        Assert.Equal(0, OrderCount());
+    }
+
+    [Fact]
+    public async Task A_delivery_address_outside_the_franchise_is_refused()
+    {
+        var berlin = new
+        {
+            restaurantId = Lille,
+            items = new[] { new { menuItemId = LilleBurger, quantity = 1 } },
+            deliveryAddress = new { street = "1 Unter den Linden", postalCode = "10117", city = "Berlin", country = "DE" },
+        };
+
+        await AssertRefusedAsync(await PostAsync(Customer(), berlin), "InvalidDeliveryAddress");
+    }
+
+    [Fact]
+    public async Task The_order_shows_the_restaurant_from_the_catalog_and_the_customer_address()
+    {
+        var order = (await (await PostAsync(Customer(), BurgerAndFries())).Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        Assert.Equal("GoodFood Lille Centre", order.RestaurantName);
+        Assert.Equal(new AddressDto("12 rue Faidherbe", null, "Lille", null), order.PickupAddress);
+        Assert.Equal(AddressDto.From(TestDelivery.CustomerAddress), order.DeliveryAddress);
+    }
+
+    [Fact]
+    public async Task The_order_placed_message_carries_both_addresses()
+    {
+        await PostAsync(Customer(), BurgerAndFries());
+
+        var payload = Assert.Single(Outbox()).Envelope().Payload;
+        Assert.Equal("GoodFood Lille Centre", payload.GetProperty("restaurantName").GetString());
+        Assert.Equal("12 rue Faidherbe", payload.GetProperty("pickupAddress").GetProperty("street").GetString());
+        // Champ absent plutôt que null : le contrat n'accepte pas null.
+        Assert.False(payload.GetProperty("pickupAddress").TryGetProperty("postalCode", out _));
+        Assert.Equal("59800", payload.GetProperty("deliveryAddress").GetProperty("postalCode").GetString());
+    }
+
+    [Fact]
+    public async Task The_same_idempotency_key_with_another_address_is_a_conflict()
+    {
+        var key = Guid.NewGuid().ToString();
+        await PostAsync(Customer(), BurgerAndFries(), key);
+        var elsewhere = new
+        {
+            restaurantId = Lille,
+            items = new[] { new { menuItemId = LilleBurger, quantity = 2 }, new { menuItemId = LilleFries, quantity = 1 } },
+            deliveryAddress = new { street = "1 rue Nationale", postalCode = "59000", city = "Lille", country = "FR" },
+        };
+
+        var response = await PostAsync(Customer(), elsewhere, key);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(1, OrderCount());
     }
 }

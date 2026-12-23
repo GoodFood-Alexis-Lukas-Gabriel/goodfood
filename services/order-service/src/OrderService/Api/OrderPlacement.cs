@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -68,12 +69,24 @@ public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvid
             throw new OrderRuleException(OrderRuleViolation.EmptyOrder, "Une commande contient au moins un article.");
         }
 
+        if (request.DeliveryAddress is null)
+        {
+            throw new OrderRuleException(OrderRuleViolation.MissingDeliveryAddress, "Adresse de livraison absente.");
+        }
+
+        var unknownRestaurant = new OrderRuleException(OrderRuleViolation.UnknownRestaurant, $"Le restaurant {request.RestaurantId} n'existe pas.");
+        var restaurant = await catalog.GetRestaurantAsync(request.RestaurantId, authorization, correlationId, cancellationToken)
+            ?? throw unknownRestaurant;
         var menu = await catalog.GetMenuAsync(request.RestaurantId, authorization, correlationId, cancellationToken)
-            ?? throw new OrderRuleException(OrderRuleViolation.UnknownRestaurant, $"Le restaurant {request.RestaurantId} n'existe pas.");
+            ?? throw unknownRestaurant;
         var menuById = menu.ToDictionary(m => m.Id);
 
         var lines = items.Select(item => ToLine(item, menuById)).ToList();
-        var order = Order.Place(customerId, request.RestaurantId, lines, clock.GetUtcNow(), request.ExpectedTotal, idempotency);
+        var delivery = new OrderDelivery(
+            restaurant.Name,
+            new PostalAddress(restaurant.Address, PostalCode: null, restaurant.City, Country: null),
+            request.DeliveryAddress.ToDomain());
+        var order = Order.Place(customerId, request.RestaurantId, delivery, lines, clock.GetUtcNow(), request.ExpectedTotal, idempotency);
 
         // Même transaction que la commande : pas de commande sans son OrderPlaced, ni l'inverse (outbox).
         db.Orders.Add(order);
@@ -126,8 +139,8 @@ public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvid
     }
 
     /// <summary>
-    /// Empreinte du panier : restaurant, articles triés et quantités, total attendu. L'ordre
-    /// des articles dans la requête ne change pas l'empreinte.
+    /// Empreinte du panier : restaurant, articles triés et quantités, total attendu, adresse de
+    /// livraison. L'ordre des articles dans la requête ne change pas l'empreinte.
     /// </summary>
     public static string Fingerprint(PlaceOrderRequest request, IEnumerable<PlaceOrderItem> items)
     {
@@ -139,6 +152,8 @@ public class OrderPlacement(OrderDbContext db, CatalogClient catalog, TimeProvid
             .Append('|')
             // 23.8 et 23.80 sont le même total : on normalise l'écriture.
             .Append(request.ExpectedTotal?.ToString("0.00####", CultureInfo.InvariantCulture) ?? "-")
+            .Append('|')
+            .Append(JsonSerializer.Serialize(request.DeliveryAddress))
             .ToString();
 
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));

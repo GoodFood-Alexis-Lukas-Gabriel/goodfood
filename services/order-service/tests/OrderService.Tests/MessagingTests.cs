@@ -146,6 +146,7 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
         {
             restaurantId = Lille,
             items = new[] { new { menuItemId = LilleBurger, quantity = 2 }, new { menuItemId = LilleFries, quantity = 1 } },
+            deliveryAddress = TestDelivery.CustomerAddressJson,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<OrderResponse>())!;
