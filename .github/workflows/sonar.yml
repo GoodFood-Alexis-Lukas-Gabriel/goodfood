@@ -14,6 +14,10 @@ name: Sonar
 # of its own run, so coverage reports are out of reach of a separate workflow.
 on:
   workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        # Not required: without it, the guard step skips the analysis with a warning.
+        required: false
 
 permissions:
   contents: read

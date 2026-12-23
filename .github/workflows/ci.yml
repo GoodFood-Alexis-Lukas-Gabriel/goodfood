@@ -131,7 +131,9 @@ jobs:
       !cancelled() && needs.detect.result == 'success' && needs.build.result != 'failure'
       && (github.base_ref == 'dev' || github.ref == 'refs/heads/dev')
     uses: ./.github/workflows/sonar.yml
-    secrets: inherit
+    # Only the secret it needs, not `inherit`: the other secrets stay out of reach of its actions.
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   ci-gate:
     # Single status check to require in the branch protection ruleset.
