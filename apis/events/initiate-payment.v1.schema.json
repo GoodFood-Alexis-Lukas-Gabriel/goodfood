@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:goodfood:events:initiate-payment:v1",
+  "$id": "https://goodfood.example/events/initiate-payment.v1.schema.json",
   "title": "InitiatePayment v1",
   "description": "Commande envoyée par la Saga à Payment Service pour payer une commande. Aucune donnée de carte n'y figure.",
   "allOf": [
     {
-      "$ref": "urn:goodfood:events:envelope:v1"
+      "$ref": "envelope.v1.schema.json"
     },
     {
       "properties": {

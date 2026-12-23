@@ -32,14 +32,15 @@ payment-service/
   pas si le paiement est passé, donc ce n'est ni un succès ni un refus.
 - **Statut du paiement** : `PENDING`, puis `AUTHORIZED`, `DECLINED` ou `UNAVAILABLE`, qui ne changent plus. Une `ERROR` le
   laisse en `PENDING` ; un nouvel essai reprend la même clé d'idempotence (l'`id` du paiement). Après le dernier essai sans
-  réponse, la demande est annulée chez le prestataire et il passe en `UNAVAILABLE`.
+  réponse, la demande est annulée chez le prestataire et il passe en `UNAVAILABLE`. Si le client a en fait déjà été débité, il
+  passe en `AUTHORIZED`.
 - **Un seul paiement par commande** : garanti par une contrainte d'unicité en base, même si deux demandes arrivent
   en même temps.
 - **Aucune donnée de carte** : ni dans la demande, ni en base. Seuls la référence du prestataire, le montant et le statut
   sont gardés.
 
-`PaymentProvider` sait autoriser et annuler. La capture dépend d'un choix à confirmer en équipe
-([stratégie de tests](../../docs/test-strategy.md), §10, APP-4) ; elle s'ajoutera à l'interface s'il est confirmé.
+Le paiement se fait en une fois : `AUTHORIZED` veut dire accepté **et prélevé** (décision de GF-70). Il n'y a ni capture
+séparée, ni remboursement automatique : si la livraison échoue ensuite, le remboursement se fait à la main.
 
 ## Messages de la Saga
 
@@ -84,10 +85,10 @@ sont dans `mock_provider.py`. Un test de charge doit rester sous 100 €.
 Il faut `PAYMENT_PROVIDER=stripe` et `STRIPE_API_KEY`, la clé secrète de test de son propre sandbox. Une clé réelle est
 refusée au démarrage. La clé ne va ni dans Git, ni dans les logs ; en Kubernetes, elle vient d'un Secret (GF-67).
 
-- **Autoriser sans prélever** : le montant est bloqué sur la carte. Sans capture, Stripe le libère au bout de 7 jours par
-  défaut. Personne n'est donc débité tant que la capture n'est pas écrite.
+- **Prélèvement immédiat** : Stripe prélève dès que la carte est acceptée. Un paiement prélevé ne s'annule plus.
 - **Réponse perdue** : le statut est relu chez Stripe avant de conclure. S'il reste inconnu au dernier essai, le paiement
-  est annulé. Si l'annulation échoue aussi, un message d'erreur demande une vérification à la main.
+  est annulé, sauf s'il se révèle déjà prélevé : il est alors enregistré comme payé. Si l'annulation
+  échoue aussi, un message d'erreur demande une vérification à la main.
 - **Carte** : la demande de la Saga n'en transmet pas. Tous les paiements utilisent la carte de test
   `STRIPE_PAYMENT_METHOD` : `pm_card_visa` est acceptée, `pm_card_visa_chargeDeclined` est refusée. Le montant ne change pas
   la réponse, contrairement au Mock. Une carte qui exige 3-D Secure est refusée.
@@ -105,7 +106,7 @@ de Stripe s'est perdue. C'est la seule route sans JWT, car Stripe n'en envoie pa
 | Webhook | Réponse | Effet |
 |---|---|---|
 | Signature fausse, absente ou de plus de 5 minutes | `400` | Aucun |
-| Montant bloqué ou carte refusée, paiement en attente | `204` | Le statut est relu chez Stripe, puis enregistré |
+| Montant prélevé ou carte refusée, paiement en attente | `204` | Le statut est relu chez Stripe, puis enregistré |
 | Reçu deux fois ou en retard, paiement déjà clos ou inconnu, autre événement | `204` | Aucun |
 | Stripe injoignable pour relire le statut | `503` | Aucun ; Stripe renverra le webhook |
 
@@ -115,7 +116,7 @@ en `.dlq`, il faut le renvoyer.
 En local, avec la [Stripe CLI](https://docs.stripe.com/stripe-cli), dans deux terminaux :
 
 ```bash
-stripe listen --events payment_intent.amount_capturable_updated,payment_intent.payment_failed \
+stripe listen --events payment_intent.succeeded,payment_intent.payment_failed \
   --forward-to localhost:8000/webhooks/stripe        # affiche le secret, à mettre dans STRIPE_WEBHOOK_SECRET
 uv run python src/manage.py runserver --noreload
 ```

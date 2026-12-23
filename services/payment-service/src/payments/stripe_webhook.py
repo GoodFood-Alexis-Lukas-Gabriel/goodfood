@@ -14,8 +14,8 @@ from payments.stripe_provider import StripePaymentProvider, configured_stripe_pr
 
 logger = logging.getLogger(__name__)
 
-# Montant bloqué sur la carte, ou carte refusée.
-SETTLING_EVENTS = {"payment_intent.amount_capturable_updated", "payment_intent.payment_failed"}
+# Montant prélevé, ou carte refusée.
+SETTLING_EVENTS = {"payment_intent.succeeded", "payment_intent.payment_failed"}
 
 
 @require_POST

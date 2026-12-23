@@ -6,7 +6,7 @@ import stripe
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 
-from payments.providers import PaymentProvider, PaymentRequest, PaymentResult
+from payments.providers import AlreadyPaidError, PaymentProvider, PaymentRequest, PaymentResult
 
 TEST_KEY_PREFIXES = ("sk_test_", "rk_test_")
 # Une demande enchaîne au plus 7 appels (4 pour autoriser, 3 pour annuler). Leur total doit rester sous le délai de
@@ -16,7 +16,7 @@ REQUEST_TIMEOUT_SECONDS = 7
 
 class StripePaymentProvider(PaymentProvider):
     """
-    Bloque le montant sur la carte sans le prélever (`capture_method="manual"`).
+    Autorise et prélève en une fois (`capture_method="automatic"`).
 
     Rejouer une clé d'idempotence rend l'ancienne réponse de Stripe, même si le paiement a changé depuis. La clé sert
     donc à retrouver le paiement, et son statut est toujours relu avant de décider.
@@ -53,6 +53,8 @@ class StripePaymentProvider(PaymentProvider):
     def cancel(self, request: PaymentRequest) -> bool:
         try:
             payment_intent = self._find_or_create(request)
+            if payment_intent.status == "succeeded":
+                raise AlreadyPaidError(payment_intent.id)
             if payment_intent.status != "canceled":
                 payment_intent = self._payment_intents.cancel(payment_intent.id)
         except stripe.StripeError:
@@ -74,13 +76,13 @@ class StripePaymentProvider(PaymentProvider):
             return self._payment_intents.retrieve(payment_intent_id)
 
     def _find_or_create(self, request: PaymentRequest) -> stripe.PaymentIntent:
-        """Le paiement de cette demande, avec son statut actuel. Le créer ne bloque encore aucun argent."""
+        """Le paiement de cette demande, avec son statut actuel. Le créer ne prélève encore rien."""
         amount_in_cents = int(request.amount * 100)
         created = self._payment_intents.create(
             {
                 "amount": amount_in_cents,
                 "currency": "eur",
-                "capture_method": "manual",
+                "capture_method": "automatic",
                 "payment_method_types": ["card"],
                 "payment_method": self._payment_method,
                 "metadata": {"order_id": str(request.order_id)},
@@ -91,7 +93,7 @@ class StripePaymentProvider(PaymentProvider):
 
 
 def result_of(payment_intent: stripe.PaymentIntent) -> PaymentResult:
-    if payment_intent.status == "requires_capture":
+    if payment_intent.status == "succeeded":
         return PaymentResult.authorized(payment_intent.id)
     if payment_intent.status == "requires_payment_method":
         return declined(payment_intent.last_payment_error, payment_intent.id)

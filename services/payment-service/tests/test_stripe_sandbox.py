@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from fake_stripe import DECLINED_CARD
 
-from payments.providers import PaymentOutcome, PaymentRequest, PaymentResult
+from payments.providers import AlreadyPaidError, PaymentOutcome, PaymentRequest, PaymentResult
 from payments.stripe_provider import TEST_KEY_PREFIXES, StripePaymentProvider
 
 API_KEY = os.environ.get("STRIPE_API_KEY", "")
@@ -22,13 +22,20 @@ def request_to_pay():
     return PaymentRequest(idempotency_key=uuid4(), order_id=uuid4(), amount=Decimal("27.30"))
 
 
-def test_the_same_request_twice_gives_the_same_payment_then_can_be_canceled(request_to_pay):
+def test_the_same_request_twice_gives_the_same_payment_which_can_no_longer_be_canceled(request_to_pay):
     provider = StripePaymentProvider(API_KEY, "pm_card_visa")
 
     first_answer = provider.authorize(request_to_pay)
 
     assert first_answer.outcome is PaymentOutcome.AUTHORIZED
     assert provider.authorize(request_to_pay) == first_answer
+    with pytest.raises(AlreadyPaidError):
+        provider.cancel(request_to_pay)
+
+
+def test_a_payment_canceled_before_being_paid_is_never_authorized(request_to_pay):
+    provider = StripePaymentProvider(API_KEY, "pm_card_visa")
+
     assert provider.cancel(request_to_pay)
     assert provider.cancel(request_to_pay)
     assert provider.authorize(request_to_pay) == PaymentResult.error("CANCELED")

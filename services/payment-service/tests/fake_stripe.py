@@ -70,12 +70,15 @@ class FakeStripe:
             card_error = {"type": "card_error", "code": "card_declined", "decline_code": "insufficient_funds"}
             payment_intent.update(status="requires_payment_method", last_payment_error=card_error)
             return 402, {"error": {**card_error, "payment_intent": payment_intent}}
-        payment_intent["status"] = "requires_capture"
+        payment_intent["status"] = "succeeded"
         return 200, payment_intent
 
     def _cancel(self, payment_intent_id: str, _) -> tuple[int, dict]:
-        self.payment_intents[payment_intent_id]["status"] = "canceled"
-        return 200, self.payment_intents[payment_intent_id]
+        payment_intent = self.payment_intents[payment_intent_id]
+        if payment_intent["status"] == "succeeded":
+            return 400, {"error": {"type": "invalid_request_error", "code": "payment_intent_unexpected_state"}}
+        payment_intent["status"] = "canceled"
+        return 200, payment_intent
 
     def _request_handler(fake) -> type[BaseHTTPRequestHandler]:  # noqa: N805 (self est celui de la classe interne)
         class Handler(BaseHTTPRequestHandler):

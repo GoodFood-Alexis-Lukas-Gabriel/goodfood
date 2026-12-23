@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:goodfood:events:payment-authorized:v1",
+  "$id": "https://goodfood.example/events/payment-authorized.v1.schema.json",
   "title": "PaymentAuthorized v1",
   "description": "Événement publié par Payment Service quand le paiement est autorisé. Lu par la Saga, qui lance la livraison.",
   "allOf": [
     {
-      "$ref": "urn:goodfood:events:envelope:v1"
+      "$ref": "envelope.v1.schema.json"
     },
     {
       "properties": {

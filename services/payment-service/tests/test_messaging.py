@@ -56,7 +56,7 @@ def euros(amount: float) -> dict:
 def assert_matches_contract(message: dict, schema_name: str) -> None:
     schemas = [json.loads(path.read_text(encoding="utf-8")) for path in EVENTS_DIRECTORY.glob("*.schema.json")]
     registry = Registry().with_resources((schema["$id"], Resource.from_contents(schema)) for schema in schemas)
-    schema = {"$ref": f"urn:goodfood:events:{schema_name}"}
+    schema = {"$ref": f"https://goodfood.example/events/{schema_name}.schema.json"}
     Draft202012Validator(schema, registry=registry, format_checker=FormatChecker()).validate(message)
 
 
@@ -149,14 +149,14 @@ def wait_until_all_is_processed(broker: Broker, *event_ids: str) -> None:
 
 def test_an_authorized_payment_is_announced(broker, start_worker):
     command = initiate_payment()
-    assert_matches_contract(command, "initiate-payment:v1")
+    assert_matches_contract(command, "initiate-payment.v1")
     start_worker(MockPaymentProvider())
 
     broker.send(command)
 
     properties, body = broker.receive()
     answer = json.loads(body)
-    assert_matches_contract(answer, "payment-authorized:v1")
+    assert_matches_contract(answer, "payment-authorized.v1")
     payment = Payment.objects.get(order_id=command["orderId"])
     assert payment.status == PaymentStatus.AUTHORIZED
     assert answer["payload"] == {"paymentId": str(payment.pk)}
@@ -171,7 +171,7 @@ def test_a_declined_payment_is_announced(broker, start_worker):
     broker.send(initiate_payment(payload=euros(150)))
 
     answer = broker.receive_answer()
-    assert_matches_contract(answer, "payment-failed:v1")
+    assert_matches_contract(answer, "payment-failed.v1")
     assert (answer["payload"]["failure"], answer["payload"]["reason"]) == ("DECLINED", "CARD_LIMIT_EXCEEDED")
 
 
@@ -183,7 +183,7 @@ def test_an_unavailable_provider_is_retried_then_abandoned(broker, start_worker)
     broker.send(command)
 
     answer = broker.receive_answer()
-    assert_matches_contract(answer, "payment-failed:v1")
+    assert_matches_contract(answer, "payment-failed.v1")
     assert (answer["payload"]["failure"], answer["payload"]["reason"]) == ("UNAVAILABLE", "TIMEOUT")
     assert Payment.objects.get(order_id=command["orderId"]).status == PaymentStatus.UNAVAILABLE
     assert len(provider.requests) == 1 + MAX_RETRIES
