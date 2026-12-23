@@ -28,6 +28,8 @@ class Identity:
     # Identifiant Keycloak de l'utilisateur (claim « sub »).
     user_id: str
     roles: frozenset[str]
+    # En secondes depuis 1970 (claim « exp »).
+    token_expires_at: float
 
 
 class TokenVerifier:
@@ -63,7 +65,7 @@ class TokenVerifier:
             raise SigningKeysUnavailableError from error
         except jwt.PyJWTError as error:
             raise InvalidTokenError from error
-        return Identity(user_id=claims["sub"], roles=realm_roles(claims))
+        return Identity(user_id=claims["sub"], roles=realm_roles(claims), token_expires_at=float(claims["exp"]))
 
 
 def realm_roles(claims: dict) -> frozenset[str]:

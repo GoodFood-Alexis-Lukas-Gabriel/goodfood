@@ -10,6 +10,7 @@ from deliveries.delivery import (
     DeliveryNotFoundError,
     InvalidTransitionError,
     NotAssignedCourierError,
+    NotOwnOrderError,
 )
 from deliveries.position import InvalidPositionError
 
@@ -38,6 +39,8 @@ class ProblemMiddleware:
                 return problem(404, "Mission inconnue", "DELIVERY_NOT_FOUND")
             case NotAssignedCourierError():
                 return problem(403, "Cette mission n'est pas la vôtre", "NOT_ASSIGNED_COURIER")
+            case NotOwnOrderError():
+                return problem(403, "Cette commande n'est pas la vôtre", "NOT_OWN_ORDER")
             case AlreadyAcceptedError():
                 return problem(409, "Un autre livreur a déjà pris cette mission", "ALREADY_ACCEPTED")
             case InvalidTransitionError():

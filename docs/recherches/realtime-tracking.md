@@ -38,11 +38,13 @@ Lues avec Context7 le 23/12/2026 :
   [délais](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/docs/modules/ROOT/pages/spring-cloud-gateway-server-webflux/http-timeouts-configuration.adoc)
   et [WebSocket](https://github.com/spring-cloud/spring-cloud-gateway/blob/main/docs/modules/ROOT/pages/spring-cloud-gateway-server-webflux/global-filters.adoc) :
   `response-timeout: -1` par route, route `ws://`. Le code de la version MVC transmet `text/event-stream` au fil de l'eau.
+- Uvicorn, [`server.py`](https://github.com/kludex/uvicorn/blob/main/uvicorn/server.py) : un flux SSE ouvert retient l'arrêt du
+  serveur jusqu'à `timeout_graceful_shutdown`, sans limite par défaut. Il faut donc le régler.
 - PyMongo, [transactions](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/crud/transactions/).
 
 ## Limites
 
-- Rien n'a été essayé : ni flux à travers la gateway, qui n'existe pas encore, ni coupure à l'expiration du jeton.
+- Rien n'a été essayé à travers la gateway, qui n'existe pas encore. Le flux seul est testé dans Delivery Service (GF-53).
 - De mémoire, sans source lue : ni `EventSource` ni `WebSocket` n'acceptent d'en-tête `Authorization` dans un navigateur, et
   les transactions MongoDB exigent un replica set.
 - La lecture d'un flux avec `fetch` dans React Native n'a pas été vérifiée. Elle ne sert que si le mobile affiche le suivi,

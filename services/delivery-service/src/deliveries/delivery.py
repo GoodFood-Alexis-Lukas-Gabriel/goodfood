@@ -67,5 +67,9 @@ class NotAssignedCourierError(Exception):
     """Ce livreur n'est pas celui qui a accepté la mission."""
 
 
+class NotOwnOrderError(Exception):
+    """Cette commande est celle d'un autre client."""
+
+
 class InvalidTransitionError(Exception):
     """La mission n'en est pas à l'étape qui permet cette action."""

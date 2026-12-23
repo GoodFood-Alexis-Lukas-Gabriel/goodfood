@@ -3,17 +3,19 @@ API du livreur et suivi du client (contrat : apis/openapi/delivery-service.v1.js
 jeton.
 """
 
+from functools import partial
 from uuid import UUID
 
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from deliveries.access import ADMIN_ROLE, COURIER_ROLE, CUSTOMER_ROLE, allow_roles
 from deliveries.database import delivery_store, position_store
-from deliveries.delivery import Delivery
+from deliveries.delivery import Delivery, NotOwnOrderError
 from deliveries.position import Position, read_position
-from deliveries.problems import problem
+from deliveries.tokens import Identity
 from deliveries.tracking import record_position
+from deliveries.tracking_stream import stream_tracking
 
 
 @allow_roles(COURIER_ROLE)
@@ -58,12 +60,30 @@ def send_position(request: HttpRequest, delivery_id: UUID) -> HttpResponse:
 @allow_roles(CUSTOMER_ROLE, ADMIN_ROLE)
 @require_GET
 def track_order(request: HttpRequest, order_id: UUID) -> JsonResponse:
-    """Statut et dernière position. Un client ne suit que ses commandes ; un administrateur les suit toutes."""
+    """Statut et dernière position. Sert de repli quand le flux est coupé."""
+    check_can_track(request.identity, order_id)
+    return JsonResponse(read_tracking(order_id))
+
+
+@allow_roles(CUSTOMER_ROLE, ADMIN_ROLE)
+@require_GET
+def stream_order(request: HttpRequest, order_id: UUID) -> StreamingHttpResponse:
+    """Le même suivi, envoyé à chaque changement. Demande un serveur ASGI."""
+    check_can_track(request.identity, order_id)
+    events = stream_tracking(partial(read_tracking, order_id), request.identity.token_expires_at)
+    return StreamingHttpResponse(events, content_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+def check_can_track(identity: Identity, order_id: UUID) -> None:
+    """Un client ne suit que ses commandes ; un administrateur les suit toutes."""
+    is_own_order = delivery_store().get_by_order(order_id).customer_id == identity.user_id
+    if not is_own_order and ADMIN_ROLE not in identity.roles:
+        raise NotOwnOrderError
+
+
+def read_tracking(order_id: UUID) -> dict:
     delivery = delivery_store().get_by_order(order_id)
-    is_own_order = delivery.customer_id == request.identity.user_id
-    if not is_own_order and ADMIN_ROLE not in request.identity.roles:
-        return problem(403, "Cette commande n'est pas la vôtre", "NOT_OWN_ORDER")
-    return JsonResponse(to_tracking(delivery, position_store().latest(delivery.id)))
+    return to_tracking(delivery, position_store().latest(delivery.id))
 
 
 def to_tracking(delivery: Delivery, last_position: Position | None) -> dict:

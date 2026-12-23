@@ -568,6 +568,85 @@
           }
         ]
       }
+    },
+    "/deliveries/by-order/{orderId}/stream": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "StreamOrderTracking",
+        "summary": "Suivre la livraison en temps réel (SSE)",
+        "description": "Flux Server-Sent Events. Chaque événement « tracking » porte dans « data » un objet Tracking en JSON : le premier donne l'état actuel, les suivants chaque changement. Le flux se ferme quand la commande est livrée, quand le jeton expire ou quand la base ne répond plus. S'il se ferme avant DELIVERED, se reconnecter avec un jeton valide, ou relire GET /deliveries/by-order/{orderId} à intervalle régulier. Le jeton se passe dans l'en-tête Authorization : lire le flux avec fetch, pas avec EventSource.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le flux",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "event: tracking\ndata: {\"deliveryId\": \"0b6f1c2a-0001-4000-8000-000000000001\", \"orderId\": \"0b6f1c2a-0002-4000-8000-000000000002\", \"status\": \"IN_TRANSIT\", \"lastPosition\": {\"longitude\": 3.06, \"latitude\": 50.63, \"recordedAt\": \"2026-12-23T12:00:00+00:00\"}}\n\n"
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle non autorisé (ROLE_NOT_ALLOWED), ou commande d'un autre client (NOT_OWN_ORDER)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mission inconnue (DELIVERY_NOT_FOUND)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {

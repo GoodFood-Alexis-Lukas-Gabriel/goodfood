@@ -3,9 +3,9 @@
 Missions de livraison et suivi GPS (MongoDB). Stack : **Python 3.13, Django** (décisions D-01 et D-09 du
 [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
-> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que l'enregistrement et la
-> lecture des positions GPS (GF-52), testés en CI mais jamais déployés. Le flux temps réel (GF-53), l'image,
-> les sondes et les métriques (GF-55) viendront ensuite.
+> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que le suivi GPS (GF-52) et
+> son flux temps réel (GF-53), testés en CI mais jamais déployés ni essayés à travers la gateway. L'image, les sondes et les
+> métriques (GF-55) viendront ensuite.
 
 ## Organisation
 
@@ -24,6 +24,7 @@ delivery-service/
 ├── src/deliveries/position.py        position GPS et ses contrôles
 ├── src/deliveries/position_store.py  historique des positions dans MongoDB
 ├── src/deliveries/tracking.py        qui peut envoyer une position, et quand
+├── src/deliveries/tracking_stream.py flux temps réel du suivi (SSE)
 ├── src/deliveries/database.py        connexion à MongoDB
 ├── src/deliveries/messaging/         messages de la Saga : enveloppe, files, lecture, publication, boucle
 └── tests/                      tests, sur de vrais MongoDB et RabbitMQ
@@ -79,6 +80,7 @@ Le contrat est dans [`apis/openapi/delivery-service.v1.json`](../../apis/openapi
 | `POST /deliveries/{id}/complete` | Confirmer la remise au client |
 | `POST /deliveries/{id}/positions` | Envoyer sa position |
 | `GET /deliveries/by-order/{orderId}` | Pour le client : statut et dernière position du livreur |
+| `GET /deliveries/by-order/{orderId}/stream` | Le même suivi, en temps réel (SSE) |
 
 - **Accès** : un JWT Keycloak avec le rôle `COURIER`. Le suivi d'une commande est réservé à son client et aux `ADMIN`. Une route qui ne déclare pas ses rôles ne répond à personne.
 - **Refus** : `400` position invalide, `401` jeton invalide, `403` autre rôle, mission d'un autre livreur ou commande d'un autre client, `409` mission déjà prise ou étape sautée,
@@ -97,6 +99,16 @@ Le contrat est dans [`apis/openapi/delivery-service.v1.json`](../../apis/openapi
 - **Horloge** : une position datée de plus d'une minute dans le futur est refusée ; elle resterait sinon « la dernière ».
 - **Limite** : les positions sont gardées sans limite de durée ([stratégie de tests](../../docs/test-strategy.md)).
 
+### Temps réel
+
+Le flux SSE (décision D-04) envoie l'état actuel à la connexion, puis chaque changement, relu dans MongoDB toutes les 2 s.
+
+- **Fin du flux** : commande livrée, jeton expiré ou base injoignable.
+- **Coupure** : le client se reconnecte et reçoit d'abord l'état actuel, donc rien n'est perdu. Repli : relire
+  `GET /deliveries/by-order/{orderId}` à intervalle régulier.
+- **Navigateur** : lire le flux avec `fetch`, car le jeton passe par l'en-tête `Authorization`.
+- **Gateway** (GF-32) : la route ne doit pas avoir de délai de réponse maximal.
+
 ## Commandes
 
 Depuis ce dossier, avec [uv](https://docs.astral.sh/uv/) :
@@ -107,7 +119,7 @@ uv run ruff check .
 uv run pytest          # Docker requis : MongoDB et RabbitMQ jetables
 
 # Lancer l'API : définir les variables d'env.example, puis
-uv run python src/manage.py runserver --noreload
+uv run uvicorn --app-dir src config.asgi:application --port 8000 --lifespan off --timeout-graceful-shutdown 5
 
 # Dans un autre terminal, avec les mêmes variables : les messages de la Saga
 uv run python src/manage.py run_messaging      # Ctrl+C pour arrêter
