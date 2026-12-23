@@ -1,12 +1,13 @@
 # Minikube : le cluster de GoodFood sur son poste
 
-`start-cluster.sh` démarre un cluster Kubernetes sur son PC, pour y déployer et y tester les services.
-Les postes de l'équipe et la CD lancent ce même script : mêmes versions, mêmes addons
-(décision D-11 du [livret](../../docs/livret-scrum.md)).
+`start-cluster.sh` démarre un cluster Kubernetes sur son PC, et `deploy-goodfood.sh` y installe les
+services, pour les tester. Les postes de l'équipe et la CD lancent ces mêmes scripts : mêmes versions,
+mêmes addons (décision D-11 du [livret](../../docs/livret-scrum.md)).
 
-Les valeurs (versions, CPU, mémoire, nom du profil) ne sont écrites que dans
+Les valeurs (versions, CPU, mémoire, noms) ne sont écrites que dans
 [`cluster-settings.sh`](cluster-settings.sh). Plus bas, `<profil>` est la valeur de
-`GOODFOOD_MINIKUBE_PROFILE` ; le script affiche à la fin les commandes avec le vrai nom.
+`GOODFOOD_MINIKUBE_PROFILE`, `<namespace>` celle de `GOODFOOD_NAMESPACE`, et `<release>` celle de
+`GOODFOOD_RELEASE`. `start-cluster.sh` affiche à la fin les commandes avec le vrai nom du profil.
 
 ## Prérequis
 
@@ -15,8 +16,8 @@ Les valeurs (versions, CPU, mémoire, nom du profil) ne sont écrites que dans
   donner plus) ;
 - `jq` ;
 - minikube, à la version exacte de `cluster-settings.sh` : le script refuse les autres ;
-- pour déployer ensuite, Helm à la version du même fichier, et `kubectl`. Docker Desktop apporte
-  `kubectl` ; sous Linux, voir « Se servir du cluster ».
+- pour déployer ensuite, Helm, à la version exacte du même fichier. `kubectl` n'est pas nécessaire :
+  les scripts prennent celui de minikube (« Se servir du cluster »).
 
 Toutes les commandes se lancent depuis la racine du dépôt et, sous Windows, dans **Git Bash**.
 
@@ -106,6 +107,115 @@ mémoire, par exemple 8192.
 Un cluster garde les CPU et la mémoire de sa création : redonner les mêmes valeurs à chaque
 démarrage, ou les écrire avec `export` dans son `~/.bashrc`.
 
+## Déployer
+
+Une fois le cluster démarré :
+
+```bash
+bash infra/minikube/deploy-goodfood.sh
+```
+
+Le script installe les bases et RabbitMQ ([`infra/data/`](../data/README.md)), puis tous les services de
+la branche qui ont un chart dans `infra/helm/charts/`. Il attend qu'ils soient prêts, et que ceux qui se
+servent de RabbitMQ lisent leur file (une minute au plus). Il affiche enfin les images installées et d'où
+elles viennent. Le relancer met le cluster à jour : les données, les messages et les mots de passe
+restent.
+
+### Le jeton GitHub, au premier lancement
+
+Nos images sont privées. Dans un cluster neuf, le script demande donc un compte GitHub de l'équipe et un
+jeton. Pour le créer :
+
+1. Sur GitHub, dans son compte : *Settings → Developer settings → Personal access tokens → Tokens
+   (classic)*, puis *Generate new token → Generate new token (classic)*.
+2. Cocher `read:packages`, rien d'autre, et choisir une date de fin.
+3. Le coller dans le terminal quand le script le demande. Il ne s'affiche pas. Dans la fenêtre de Git
+   Bash, coller par un clic droit puis *Paste*, ou par Maj+Inser : Ctrl+V n'y colle rien.
+
+Ne pas l'écrire devant la commande : il resterait dans l'historique du terminal. Le cluster le garde
+dans son Secret `ghcr-pull`, et le script ne le redemande plus. Pour en changer, par exemple quand il a
+expiré, effacer ce Secret, puis relancer le script :
+
+```bash
+minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret ghcr-pull
+```
+
+### Essayer sa branche
+
+Sans option, chaque service prend l'image que la CD a publiée pour le dernier commit de `dev` contenu
+dans la branche. Pour faire tourner un service écrit ou modifié sur la branche, demander au script de
+le construire :
+
+```bash
+bash infra/minikube/deploy-goodfood.sh --build order-service
+```
+
+- Plusieurs services : un `--build` pour chacun.
+- Une option de Helm se met après, par exemple `--set order-service.replicaCount=2`. Elle ne vaut que
+  pour ce lancement.
+- Pour revenir à l'image de `dev`, relancer sans `--build`.
+- Chaque `--build` laisse une image sur le poste et une dans le cluster. Pour faire de la place, les
+  retirer toutes, puis relancer le script : les pods tournent toujours, mais ne pourraient plus
+  redémarrer sans leur image.
+
+  ```bash
+  docker image ls --format '{{.Repository}}:{{.Tag}}' 'localhost/goodfood/*' | xargs docker image rm
+  minikube image ls -p <profil> | grep '^localhost/goodfood/' | xargs minikube image rm -p <profil>
+  ```
+
+**Le cluster suit la branche.** Un service qu'elle n'a pas est retiré ; le disque et le mot de passe de
+sa base restent. Les tables et les files, elles, ne reviennent pas en arrière :
+
+- une base garde les migrations de la dernière branche essayée. Avant de revenir à `dev`,
+  [la vider](../data/README.md#vider-une-base), puis relancer le script, qui recrée les tables ;
+- une file reste, avec les réglages de la branche qui l'a créée. Si une autre branche les change,
+  RabbitMQ refuse le service (`precondition_failed`). Si une autre branche ne lit plus cette file, le
+  script s'arrête sur elle, « Toujours aucun lecteur … ». [Plus bas](#rabbitmq-refuse-un-service), quoi
+  faire dans les deux cas.
+
+### Si le déploiement échoue
+
+Un refus finit par « Rien n'a été modifié. » et dit quoi faire. Après un échec, le script affiche les
+pods, les derniers événements d'alerte et les journaux des pods qui ne sont pas prêts. Se guider sur
+l'état des pods, pas sur la phrase de Helm : « context deadline exceeded » s'affiche pour un service en
+panne comme pour un téléchargement trop long.
+
+| Affiché | Cause | À faire |
+|---|---|---|
+| Un pod `…-migrate-…` en `Error` | Une migration a raté : aucun service n'a été mis à jour. | Lire son journal. |
+| Un autre pod en `CrashLoopBackOff` ou en `Error`, ou `Running` mais `0/1` | Ce service ne démarre pas ; les autres tournent. | Lire son journal. Relancer n'y change rien. |
+| Un pod en `CreateContainerConfigError`, avec « secret "…" not found » | Le service lit un Secret que rien ne crée : une étape de son ajout manque. | Ajouter sa base, son compte RabbitMQ ou son autre Secret ([étapes 2 à 4](../../docs/ci-cd.md#ajouter-un-service-au-cluster)), puis relancer. |
+| `ErrImagePull` ou `ImagePullBackOff`, avec « 403 Forbidden », « unauthorized » ou « denied » | Le jeton est faux ou expiré, ou l'organisation refuse les jetons classiques. Le script ne le redemande pas tout seul. | [Changer le jeton](#le-jeton-github-au-premier-lancement). |
+| `ErrImagePull` ou `ImagePullBackOff`, avec « not found » | La CD n'a pas publié d'image pour ce commit. | Attendre la fin de la CD. Si elle a échoué, prendre un commit de `dev` dont la CD est verte : `GOODFOOD_IMAGE_TAG=sha-<commit> bash infra/minikube/deploy-goodfood.sh`. |
+| Un pod encore en `ContainerCreating`, sans erreur d'image | Le téléchargement est trop long. | Relancer. |
+| « Insufficient cpu » | Les pods demandent plus de CPU que le cluster n'en a. C'est le cas à craindre dans la CD, qui n'en a que 2. | Baisser la demande du service dans [`values-cd.yaml`](../helm/values-cd.yaml). |
+| « another operation … is in progress » | Une installation a été coupée. | Trouver laquelle : `helm list --pending --kube-context <profil> -n <namespace>`. L'effacer : `helm uninstall <nom> --kube-context <profil> -n <namespace>`. Puis relancer : les données et les mots de passe restent. |
+| « password authentication failed » | Le Secret d'une base a été recréé, mais son disque a gardé l'ancien mot de passe. | [Redonner à la base le mot de passe de son Secret](../data/README.md#redonner-à-une-base-le-mot-de-passe-de-son-secret). Rien n'est perdu. |
+| Le pod `rabbitmq-0` en `CrashLoopBackOff` ou en `Error` | Un droit est mal écrit. Dans son journal, « Failed to set permissions for user … » nomme le compte. | Corriger `rabbitmq.accounts` dans [`infra/data/values.yaml`](../data/values.yaml), puis relancer. |
+| « Toujours aucun lecteur … » | Les services sont prêts, mais personne ne lit la file nommée, ou le service nommé n'en a créé aucune. | Voir dessous. |
+
+#### RabbitMQ refuse un service
+
+Un service se dit prêt dès que sa base répond, même quand RabbitMQ le refuse. La raison est dans le
+journal de RabbitMQ, plus claire que dans celui du service. Le script la montre quand une file reste sans
+lecteur. Pour la chercher à un autre moment, par exemple quand un service ne publie rien :
+
+```bash
+minikube kubectl -p <profil> -- --context <profil> -n <namespace> logs rabbitmq-0 |
+  grep -iE 'access_refused|precondition_failed|login refused|Failed to set permissions'
+```
+
+| Dans le journal | Cause | À faire |
+|---|---|---|
+| `access_refused` | Il manque un droit. La ligne nomme le compte, et la file ou l'échange. | Compléter `rabbitmq.accounts` dans [`infra/data/values.yaml`](../data/values.yaml), puis relancer. |
+| `login refused` | Le Secret du compte a été recréé, et le service garde l'ancien mot de passe. | Recréer ses pods : `minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-<service>`. |
+| `precondition_failed` | La file existe déjà avec d'autres réglages, ceux d'une autre branche. | La supprimer [dans la console](../data/README.md#ouvrir-la-console-de-rabbitmq), ses messages avec elle : le service la recrée. |
+| Aucun refus, et la file nommée n'est plus dans le code du service | Elle vient d'une autre branche. | La supprimer aussi dans la console, puis relancer. |
+| Aucun refus, dans les autres cas | Le service a un autre problème. | Lire son journal. |
+
+« Successfully changed password for user » s'affiche à chaque démarrage de RabbitMQ : ce n'est pas une
+panne.
+
 ## Se servir du cluster
 
 - **`kubectl` et Helm** visent ce cluster dès que le script a fini. Pour y revenir depuis un autre
@@ -125,15 +235,19 @@ démarrage, ou les écrire avec `export` dans son `~/.bashrc`.
 
   La première affiche l'adresse à ouvrir. La seconde ouvre `http://localhost:8080`, si le service
   écoute sur le port 80.
+- **Voir les files et les messages** : [la console de RabbitMQ](../data/README.md#ouvrir-la-console-de-rabbitmq).
 - **Arrêter** le cluster, en gardant ses données : `minikube stop -p <profil>`.
 - **Effacer** le cluster et ses données : `minikube delete -p <profil>`.
 
 ## Si le script s'arrête
 
+Pour `start-cluster.sh`. Les échecs de l'autre script sont dans « Si le déploiement échoue ».
+
 | Message | À faire |
 |---|---|
 | « Introuvable dans le PATH » ou « minikube … trouvé, … attendu » | Installer l'outil ou la version demandée (« Prérequis »), puis rouvrir le terminal. |
 | Un message de WSL, comme « execvpe(/bin/bash) failed », ou un outil « Introuvable » alors qu'il est installé | Sous Windows, c'est le `bash` de WSL qui a répondu : passer dans Git Bash (« Démarrer »). |
+| « … : un nombre entier est attendu » | Donner la mémoire en Mio, sans unité : `8192`, pas `8g`. |
 | « Docker ne répond pas » | Démarrer Docker Desktop. Sous Linux, voir « Prérequis ». |
 | « Mémoire libre : … » | Fermer des programmes, ou demander moins de mémoire (« Démarrer »). |
 | « Docker n'a que … Mio en tout » | Demander moins de mémoire, ou en donner plus à Docker, qui n'a par défaut que la moitié de celle du PC (voir dessous). |
@@ -153,14 +267,17 @@ Donner à Docker un peu plus que la mémoire demandée par le script (10 Go dans
 
 - sinon : réglages de Docker Desktop, *Resources*.
 
-Le code de sortie est 0 quand le cluster est prêt. Les codes propres au script sont les constantes
-`EXIT_*`, en tête de [`start-cluster.sh`](start-cluster.sh). Tout autre code vient de minikube, de
-Docker ou d'une erreur imprévue : le message est juste au-dessus.
+Les deux scripts rendent 0 quand tout est prêt. Leurs codes à eux sont les constantes `EXIT_*`, en tête de
+[`startup-checks.sh`](../startup-checks.sh), pour un refus, et de [`start-cluster.sh`](start-cluster.sh).
+Tout autre code vient de minikube, de Docker, de Helm, d'une file sans lecteur ou d'une erreur imprévue :
+le message est juste au-dessus.
 
 ## Limites
 
-- Sous Windows, le script a été essayé avec un Docker installé dans WSL 2, sur une machine de GitHub
-  (22/12/2026). Il ne l'a pas encore été avec Docker Desktop, ni sur un PC de l'équipe.
+- Sous Windows, `start-cluster.sh` a été essayé avec un Docker installé dans WSL 2, sur une machine de
+  GitHub (22/12/2026). Il ne l'a pas encore été avec Docker Desktop, ni sur un PC de l'équipe.
+- `deploy-goodfood.sh` n'a été essayé que sous Linux, avec des images construites sur le poste
+  (23/12/2026). Ni Git Bash, ni le téléchargement de nos images avec un vrai jeton ne l'ont été.
 - La mémoire libre n'est mesurée que sous Linux. Ailleurs, le script ne vérifie que la mémoire
   totale de Docker.
 - Les CPU et la mémoire demandés sont des plafonds que Docker applique au cluster. Kubernetes, lui,
@@ -176,7 +293,7 @@ Docker ou d'une erreur imprévue : le message est juste au-dessus.
 
 ## Changer une version, écrire un autre script
 
-Une version se change seulement dans `cluster-settings.sh` ; la CD la lit au même endroit.
+Une version se change seulement dans `cluster-settings.sh` ; la CI et la CD la lisent au même endroit.
 
 Un script qui vise ce cluster (déploiement, secrets, supervision, HPA) charge ce fichier et lit ses
 variables, au lieu d'écrire le nom du profil ou une version :

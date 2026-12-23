@@ -1,0 +1,146 @@
+{{- define "goodfood-data.postgresql.selectorLabels" -}}
+app.kubernetes.io/name: postgresql
+app.kubernetes.io/instance: {{ . }}
+{{- end }}
+
+{{- /*
+Par TCP : pendant la création de la base, l'image lance un serveur provisoire qui n'écoute que
+sur son socket (docker-entrypoint.sh, docker_temp_server_start). Une sonde par ce socket dirait
+prête une base qui va encore redémarrer.
+*/}}
+{{- define "goodfood-data.postgresql.probe" -}}
+exec:
+  command: ["sh", "-c", 'pg_isready -h 127.0.0.1 -U "$POSTGRES_USER"']
+{{- end }}
+
+{{- range $name, $database := .Values.databases }}
+{{- /*
+Le mot de passe est tiré à la première installation, puis relu dans le Secret : PostgreSQL ne
+lit POSTGRES_PASSWORD qu'à la création du disque, un autre mot de passe serait refusé.
+*/}}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" $.Release.Namespace $name }}
+{{- $password = .data.password | b64dec }}
+{{- end }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  annotations:
+    # Gardé par « helm uninstall », comme le disque : la base ne s'ouvre qu'avec lui.
+    helm.sh/resource-policy: keep
+stringData:
+  database: {{ $database | quote }}
+  username: {{ $database | quote }}
+  password: {{ $password | quote }}
+  connection-string: {{ printf "Host=%s;Port=5432;Database=%s;Username=%s;Password=%s" $name $database $database $password | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    {{- include "goodfood-data.postgresql.selectorLabels" $name | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  # Sans Parallel, un pod cassé par une mise à jour reste en place, même une fois le chart corrigé.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "goodfood-data.postgresql.selectorLabels" $name | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "goodfood-data.postgresql.selectorLabels" $name | nindent 8 }}
+        app.kubernetes.io/part-of: goodfood
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # 70 : le compte postgres de l'image alpine.
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ $.Values.postgresql.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: username
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: database
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: password
+            # Un sous-dossier du disque : PostgreSQL veut être propriétaire du sien.
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          startupProbe:
+            {{- include "goodfood-data.postgresql.probe" $ | nindent 12 }}
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            {{- include "goodfood-data.postgresql.probe" $ | nindent 12 }}
+            periodSeconds: 5
+          livenessProbe:
+            {{- include "goodfood-data.postgresql.probe" $ | nindent 12 }}
+            periodSeconds: 10
+          resources:
+            {{- toYaml $.Values.postgresql.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            # Le reste du système de fichiers est en lecture seule : PostgreSQL écrit ici son
+            # socket et ses fichiers temporaires.
+            - name: run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ $.Values.postgresql.storage }}
+{{- end }}
