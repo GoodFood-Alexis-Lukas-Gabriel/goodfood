@@ -5,24 +5,18 @@ name: Sonar
 # Config lives in sonar-project.properties (sonar.qualitygate.wait=true).
 #
 # Bootstrap note: while SONAR_TOKEN is not set this job self-skips with a warning
-# so `dev` stays green. The dev ruleset requires "sonar"; the main ruleset does
-# not, because this workflow only runs for `dev` and the PRs that target it.
+# so `dev` stays green. The dev ruleset requires "sonar / sonar" (calling job / job);
+# the main ruleset does not, because ci.yml only calls it for `dev` and the PRs that target it.
 
 # SonarQube Cloud Free analyses only the main branch (`dev`) and the PRs
 # that target it (docs/sonar.md).
+# Called by ci.yml once the tests have run: download-artifact only sees the artifacts
+# of its own run, so coverage reports are out of reach of a separate workflow.
 on:
-  push:
-    branches: [dev]
-  pull_request:
-    branches: [dev]
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-
-concurrency:
-  group: sonar-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   sonar:

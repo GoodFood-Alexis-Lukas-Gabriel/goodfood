@@ -12,7 +12,7 @@ Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plu
 |---|---|---|
 | `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node, Python). Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
 | `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
-| `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
+| `.github/workflows/sonar.yml` | appelé par `ci.yml` après les tests, pour `dev` et les PR qui la visent | Analyse SonarQube/SonarCloud Python et JS/TS (pas encore le C#, voir [sonar.md](sonar.md)), avec la couverture des tests du même run, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré par le script de [`infra/minikube/`](../infra/minikube/README.md) avec les ressources du runner + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/verify-actions-lockfile.yml` | push `dev` et `main`, PR | **`actions-lockfile`** : vérifie avec l'action officielle de l'extension `gh actions-lock` (`--verify`) que le fichier de verrouillage `actions.lock` est complet, à jour, et que ses entrées viennent bien de leur source (risque DEV-3 de la [stratégie de tests](test-strategy.md)). À part des autres workflows, pour tourner même quand GitHub en refuse un qui ne correspond plus au fichier. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
@@ -59,7 +59,7 @@ Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rule
 
 | Fichier | Cible | Ce qu'il exige |
 |---|---|---|
-| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar` et `actions-lockfile`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar / sonar` et `actions-lockfile`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
 | `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
 | `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
 
@@ -80,14 +80,14 @@ Settings → General, réglages que GitHub applique :
 Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du service contienne :
 
 - un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `package.json` ou `pyproject.toml` ;
-- pour un module Python : `uv.lock` et `.python-version`, avec `pytest` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
+- pour un module Python : `uv.lock` et `.python-version`, avec `pytest`, `pytest-cov` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
 - un `Dockerfile` (pour être livré par `cd.yml`) ;
 - des tests produisant du JUnit XML / TRX ;
 - à terme, un chart sous `infra/helm` référencé par l'umbrella.
 
 Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (nécessite `jq` + Git Bash sous Windows).
 
-Brancher la couverture : décommenter les lignes `sonar.coverage.*` dans `sonar-project.properties` et publier les rapports depuis `ci.yml`.
+Couverture : `ci.yml` la mesure pour les modules Python et `sonar.yml` l'envoie à Sonar ; le module dit quoi mesurer dans `[tool.coverage.run]` de son `pyproject.toml`. Pour un autre langage, écrire le rapport dans un dossier que `ci.yml` publie déjà, et ajouter son chemin dans `sonar-project.properties`.
 
 ## Seconde solution CI/CD : Jenkins
 

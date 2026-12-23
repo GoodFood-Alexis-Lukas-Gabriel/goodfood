@@ -9,7 +9,7 @@ sans la recopier ici.
 
 > **État** : mise en place en cours (GF-74). Aujourd'hui, `sonar.yml` analyse
 > encore tout le dépôt comme un seul projet (`sonar-project.properties`), sur
-> `dev` et les PR qui la visent ; il lit `SONAR_TOKEN` et `SONAR_ORGANIZATION`
+> `dev` et les PR qui la visent, avec la couverture des modules Python (GF-92) ; il lit `SONAR_TOKEN` et `SONAR_ORGANIZATION`
 > ([ci-cd.md](ci-cd.md)). Ce fichier décrit la cible.
 
 ## Choix de l'équipe

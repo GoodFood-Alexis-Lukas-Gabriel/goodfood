@@ -17,6 +17,7 @@ dependencies = [
 dev = [
     "jsonschema>=4.23",
     "pytest>=8",
+    "pytest-cov>=6",
     "pytest-django>=4.9",
     "rfc3339-validator>=0.1.4",
     "ruff>=0.9",
@@ -31,6 +32,10 @@ exclude-newer = "14 days"
 DJANGO_SETTINGS_MODULE = "config.settings"
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
 
 [tool.ruff]
 line-length = 120

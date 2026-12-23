@@ -95,7 +95,7 @@ jobs:
               # --no-build: never run a dependency's setup script, only install prebuilt wheels.
               uv sync --locked --no-build
               uv run --locked --no-build ruff check .
-              uv run --locked --no-build pytest --junitxml=test-results/pytest.xml ;;
+              uv run --locked --no-build pytest --junitxml=test-results/pytest.xml --cov --cov-report=xml:coverage/coverage.xml ;;
           esac
 
       - name: Publish test report
@@ -122,6 +122,15 @@ jobs:
             ${{ matrix.module.path }}/**/target/site/jacoco/**
           if-no-files-found: ignore
           retention-days: 7
+
+  sonar:
+    needs: [detect, build]
+    # Runs without any module too, but not after failed tests: their coverage would be wrong.
+    if: >-
+      !cancelled() && needs.detect.result == 'success' && needs.build.result != 'failure'
+      && (github.base_ref == 'dev' || github.ref == 'refs/heads/dev')
+    uses: ./.github/workflows/sonar.yml
+    secrets: inherit
 
   ci-gate:
     # Single status check to require in the branch protection ruleset.
