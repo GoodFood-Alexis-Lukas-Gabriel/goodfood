@@ -55,11 +55,12 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Set up .NET 8
+      # The SDK version is defined once, in the module's global.json (required for .NET modules).
+      - name: Set up .NET (module global.json)
         if: matrix.module.type == 'dotnet'
         uses: actions/setup-dotnet@v6.1.0
         with:
-          dotnet-version: '8.0.x'
+          global-json-file: ${{ matrix.module.path }}/global.json
 
       - name: Set up Node 20
         if: matrix.module.type == 'node'

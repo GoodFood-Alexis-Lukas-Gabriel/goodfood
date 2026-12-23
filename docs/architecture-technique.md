@@ -8,13 +8,13 @@ Ces composants ne sont pas comptés comme microservices métier :
 |---|---|---|
 | Spring Cloud Gateway | Routage, CORS, validation des JWT, corrélation des requêtes et routage WebSocket | Développeur Spring Boot |
 | Keycloak | Gestion des utilisateurs, mots de passe, rôles et tokens OIDC/JWT | Développeur Spring Boot |
-| RabbitMQ | Échanges asynchrones et commandes de la Saga | À répartir / responsabilité partagée |
-| PostgreSQL | Données relationnelles isolées logiquement par service | À répartir / responsabilité partagée |
-| MongoDB | Missions et historique des positions GPS | Avec Delivery Service |
+| RabbitMQ | Échanges asynchrones et commandes de la Saga | Contrats : Alexis ; installation : développeur Spring Boot ([livret](livret-scrum.md), D-06) |
+| PostgreSQL | Données relationnelles isolées logiquement par service | Installation, avec les bases de Catalog et d'Order : développeur Spring Boot (GF-65) ; remise à zéro et sauvegarde : Alexis (GF-72) |
+| MongoDB | Missions et historique des positions GPS | Avec Delivery Service ; installation : Alexis (GF-72) |
 | Minikube | Cluster Kubernetes local | Développeur Spring Boot |
 | Helm | Installation reproductible dans Minikube | Développeur Spring Boot |
 | GitHub Actions | Build, tests, scans, images et déploiement local | Développeur Spring Boot |
-| Prometheus et Grafana | Métriques, dashboards et visualisation du scaling | À répartir |
+| Prometheus et Grafana | Métriques, dashboards et visualisation du scaling | Au premier qui a fini ses tickets, après le mobile ([livret](livret-scrum.md), D-07) |
 | Metrics Server | Mesures nécessaires au HPA Minikube | Avec l'infrastructure Minikube |
 
 ## 2. Authentification
