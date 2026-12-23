@@ -205,3 +205,14 @@ def test_a_step_cannot_be_skipped(store, action):
 def test_an_unknown_delivery_is_reported(store, action):
     with pytest.raises(DeliveryNotFoundError):
         getattr(store, action)(uuid4(), COURIER)
+
+
+def test_looking_for_pending_events_does_not_read_the_other_deliveries(store, database):
+    create_delivery(store)
+    [event] = store.list_pending_events()
+    store.mark_published(event)
+
+    search = database["deliveries"].find({"pendingEvents.eventId": {"$exists": True}}).explain()
+
+    assert store.list_pending_events() == []
+    assert search["executionStats"]["totalDocsExamined"] == 0

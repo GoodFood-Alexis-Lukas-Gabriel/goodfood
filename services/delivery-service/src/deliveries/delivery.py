@@ -1,6 +1,7 @@
 """Mission de livraison : ses statuts, ses données et les refus possibles."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -39,6 +40,19 @@ class Delivery:
     status: DeliveryStatus
     # None tant qu'aucun livreur n'a accepté la mission.
     courier_id: str | None
+
+
+@dataclass(frozen=True)
+class PendingEvent:
+    """Événement enregistré avec sa mission, pas encore publié sur RabbitMQ."""
+
+    delivery_id: UUID
+    order_id: UUID
+    correlation_id: str
+    event_id: UUID
+    event_type: str
+    occurred_at: datetime
+    payload: dict
 
 
 class DeliveryNotFoundError(Exception):

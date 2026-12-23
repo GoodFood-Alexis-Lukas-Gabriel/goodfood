@@ -20,9 +20,12 @@ from deliveries.delivery import (
     DeliveryStatus,
     InvalidTransitionError,
     NotAssignedCourierError,
+    PendingEvent,
 )
 
 AVAILABLE_LIST_LIMIT = 50
+# Nombre de missions dont les événements sont publiés à chaque passage.
+PENDING_EVENTS_BATCH_SIZE = 20
 IN_PROGRESS_STATUSES = [DeliveryStatus.ACCEPTED, DeliveryStatus.PICKED_UP, DeliveryStatus.IN_TRANSIT]
 
 
@@ -35,6 +38,8 @@ class DeliveryStore:
         self._deliveries.create_index("orderId", unique=True)
         self._deliveries.create_index([("status", ASCENDING), ("createdAt", ASCENDING)])
         self._deliveries.create_index([("courierId", ASCENDING), ("status", ASCENDING)])
+        # sparse : l'index ne garde que les missions qui ont un événement à publier.
+        self._deliveries.create_index("pendingEvents.eventId", sparse=True)
 
     def create(self, request: DeliveryRequest) -> bool:
         """
@@ -165,6 +170,28 @@ class DeliveryStore:
         if not has_reached(current.status, new_status):
             raise InvalidTransitionError(f"{current.status} ne permet pas de passer à {new_status}")
         return current
+
+    def list_pending_events(self) -> list[PendingEvent]:
+        """Les événements à publier. Ceux d'une même mission sont dans l'ordre où ils se sont produits."""
+        documents = self._deliveries.find({"pendingEvents.eventId": {"$exists": True}}).limit(PENDING_EVENTS_BATCH_SIZE)
+        return [
+            PendingEvent(
+                delivery_id=document["_id"],
+                order_id=document["orderId"],
+                correlation_id=document["correlationId"],
+                event_id=event["eventId"],
+                event_type=event["eventType"],
+                occurred_at=event["occurredAt"],
+                payload=event["payload"],
+            )
+            for document in documents
+            for event in document["pendingEvents"]
+        ]
+
+    def mark_published(self, event: PendingEvent) -> None:
+        self._deliveries.update_one(
+            {"_id": event.delivery_id}, {"$pull": {"pendingEvents": {"eventId": event.event_id}}}
+        )
 
     def _get(self, delivery_id: UUID) -> Delivery:
         document = self._deliveries.find_one({"_id": delivery_id})

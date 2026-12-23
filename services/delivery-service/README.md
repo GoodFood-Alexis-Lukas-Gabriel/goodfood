@@ -3,8 +3,8 @@
 Missions de livraison et suivi GPS (MongoDB). Stack : **Python 3.13, Django** (décisions D-01 et D-09 du
 [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
-> **État** : les missions et l'API du livreur existent (GF-51, en cours). Il manque les messages RabbitMQ : sans eux, aucune
-> mission n'est créée et aucun événement n'est publié. Le suivi GPS (GF-52, GF-53) et l'image (GF-55) viendront ensuite.
+> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), testés en CI mais jamais déployés.
+> Le suivi GPS (GF-52, GF-53), l'image, les sondes et les métriques (GF-55) viendront ensuite.
 
 ## Organisation
 
@@ -21,7 +21,8 @@ delivery-service/
 ├── src/deliveries/delivery.py        mission, statuts et refus possibles
 ├── src/deliveries/delivery_store.py  missions dans MongoDB et changements de statut
 ├── src/deliveries/database.py        connexion à MongoDB
-└── tests/                      tests, sur un vrai MongoDB
+├── src/deliveries/messaging/         messages de la Saga : enveloppe, files, lecture, publication, boucle
+└── tests/                      tests, sur de vrais MongoDB et RabbitMQ
 ```
 
 ## Règles
@@ -42,6 +43,24 @@ delivery-service/
 - **Une mission est un seul document**, avec ses événements à publier (`pendingEvents`) et les demandes déjà traitées
   (`handledRequestIds`). Le statut et son événement s'enregistrent donc ensemble, sans transaction : les transactions de
   MongoDB demanderaient un replica set.
+
+## Messages de la Saga
+
+Le contrat est dans [`apis/asyncapi/delivery-service.v1.yaml`](../../apis/asyncapi/delivery-service.v1.yaml). La commande
+`run_messaging` lit les demandes et publie les événements, un message à la fois.
+
+| Situation | Ce qui se passe |
+|---|---|
+| `CreateDelivery` | La mission est créée, puis `DeliveryCreated` est publié |
+| Même message reçu deux fois (`eventId` déjà traité) | Ignoré |
+| Nouvelle demande pour une commande qui a déjà sa mission | `DeliveryCreated` est republié |
+| Base injoignable ou erreur imprévue | 3 nouveaux essais, à 5 s d'intervalle par défaut, puis `DeliveryFailed` |
+| Message illisible ou contraire au contrat | File `.dlq` tout de suite, avec la raison dans l'en-tête `x-error` ; aucune réponse |
+| RabbitMQ arrêté | Les événements restent dans la mission, publiés à son retour |
+
+- **Doublons** : un événement peut partir deux fois avec le même `eventId`. Celui qui le reçoit doit ignorer le second.
+- **Limite** : si la base se coupe juste après avoir enregistré la mission, et ne revient pas avant le dernier essai,
+  `DeliveryFailed` part alors que la mission existe. `DeliveryCreated` suivra au retour de la base.
 
 ## API du livreur
 
@@ -67,11 +86,15 @@ Depuis ce dossier, avec [uv](https://docs.astral.sh/uv/) :
 ```bash
 uv sync
 uv run ruff check .
-uv run pytest          # Docker requis : MongoDB jetable
+uv run pytest          # Docker requis : MongoDB et RabbitMQ jetables
 
 # Lancer l'API : définir les variables d'env.example, puis
 uv run python src/manage.py runserver --noreload
+
+# Dans un autre terminal, avec les mêmes variables : les messages de la Saga
+uv run python src/manage.py run_messaging      # Ctrl+C pour arrêter
 ```
 
 Sans Docker, définir `MONGODB_URL` : les tests utilisent alors ce serveur. Ils y créent puis suppriment des bases
-`test_deliveries_*`.
+`test_deliveries_*`. De même, `RABBITMQ_URL` leur donne un broker. **Ils y suppriment les files `delivery-service.*`** : ne
+pas donner un broker partagé.

@@ -15,6 +15,12 @@ AUTH_AUTHORITY = os.environ.get("AUTH_AUTHORITY", "")
 # « false » seulement pour un Keycloak en HTTP sur un réseau local (poste, Minikube).
 AUTH_REQUIRE_HTTPS = os.environ.get("AUTH_REQUIRE_HTTPS", "true").lower() != "false"
 
+# Messages de la Saga. L'adresse contient un mot de passe : ne jamais l'écrire dans les logs.
+RABBITMQ_URL = os.environ.get("RABBITMQ_URL", "amqp://localhost:5672/")
+# Nouveaux essais après une erreur passagère, et délai avant chacun.
+RABBITMQ_MAX_RETRIES = int(os.environ.get("RABBITMQ_MAX_RETRIES", "3"))
+RABBITMQ_RETRY_DELAY_MS = int(os.environ.get("RABBITMQ_RETRY_DELAY_MS", "5000"))
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
