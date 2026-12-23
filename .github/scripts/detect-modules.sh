@@ -28,6 +28,7 @@ for root in "${roots[@]}"; do
     elif compgen -G "$path/build.gradle*" > /dev/null; then add "$name" "$path" gradle
     elif compgen -G "$path/*.sln" > /dev/null || compgen -G "$path/*.csproj" > /dev/null; then add "$name" "$path" dotnet
     elif compgen -G "$path/package.json"  > /dev/null; then add "$name" "$path" node
+    elif [ -f "$path/pyproject.toml" ]; then add "$name" "$path" python
     else
       echo "::notice::Skipping $path (no recognised build file yet)" >&2
     fi
