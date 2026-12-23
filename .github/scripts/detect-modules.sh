@@ -26,7 +26,7 @@ for root in "${roots[@]}"; do
     name="$(basename "$path")"
     if   compgen -G "$path/pom.xml"       > /dev/null; then add "$name" "$path" maven
     elif compgen -G "$path/build.gradle*" > /dev/null; then add "$name" "$path" gradle
-    elif compgen -G "$path/*.sln" > /dev/null || compgen -G "$path/*.csproj" > /dev/null; then add "$name" "$path" dotnet
+    elif compgen -G "$path/*.sln" > /dev/null || compgen -G "$path/*.slnx" > /dev/null || compgen -G "$path/*.csproj" > /dev/null; then add "$name" "$path" dotnet
     elif compgen -G "$path/package.json"  > /dev/null; then add "$name" "$path" node
     else
       echo "::notice::Skipping $path (no recognised build file yet)" >&2
