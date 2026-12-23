@@ -65,10 +65,11 @@ Il lui faut l'application entière, déployée. Sans lui, la CI répond en moins
 C'est la règle de l'équipe. GitHub ne l'impose pas sur notre offre gratuite : voir la même question dans [devsecops-lifecycle.md](devsecops-lifecycle.md#questions-probables-du-jury).
 
 **« Vos contrôles voient-ils vraiment votre code C# ? »**
-Les tests et la recherche de secrets, oui. Deux contrôles passent encore à côté :
+Les tests, la recherche de secrets et, depuis GF-99, la recherche de failles dans les paquets, oui. Un contrôle passe encore à côté :
 
 - **Sonar** : l'outil en place ne lit pas le C#. Le seuil de qualité est vert, mais sans avoir jugé ce code (GF-74).
-- **Trivy** : il lit les paquets dans un fichier qui fige leurs versions (`packages.lock.json`), et nos projets n'en ont pas encore. La CI le créera (GF-99) : à l'essai sur Order, 140 paquets lus au lieu de 0, aucune faille. En attendant, `dotnet restore` compare les paquets aux failles connues à chaque pull request, mais c'est un simple avertissement : il n'arrête rien.
+
+Trivy lit les paquets dans un fichier qui fige leurs versions (`packages.lock.json`), que nos projets n'ont pas : la CI l'écrit juste avant le scan (GF-99). À l'essai sur Catalog, 62 paquets lus au lieu de 0 ; avec un paquet à faille critique ajouté exprès, le contrôle échoue. Avant, seul `dotnet restore` comparait les paquets aux failles connues, et ce n'est qu'un avertissement : il n'arrête rien.
 
 **« Combien de tests, et comment savoir qu'ils sont bons ? »**
 191 au 22/12 : 66 pour Catalog, 125 pour Order. Le nombre ne suffit pas : chaque nuit, la mutation abîmera le code exprès, et un bon test devra échouer (prévu). La couverture est suivie, mais ce n'est pas un but.
