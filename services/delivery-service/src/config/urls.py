@@ -8,6 +8,8 @@ urlpatterns = [
     path("deliveries/<uuid:delivery_id>/accept", views.accept),
     path("deliveries/<uuid:delivery_id>/pickup", views.confirm_pickup),
     path("deliveries/<uuid:delivery_id>/complete", views.confirm_delivery),
+    path("deliveries/<uuid:delivery_id>/positions", views.send_position),
+    path("deliveries/by-order/<uuid:order_id>", views.track_order),
 ]
 
 handler404 = "deliveries.problems.not_found"

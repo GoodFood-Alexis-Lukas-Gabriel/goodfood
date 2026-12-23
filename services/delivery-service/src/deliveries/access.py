@@ -12,7 +12,9 @@ from deliveries.tokens import InvalidTokenError, SigningKeysUnavailableError, To
 
 logger = logging.getLogger(__name__)
 
+CUSTOMER_ROLE = "CUSTOMER"
 COURIER_ROLE = "COURIER"
+ADMIN_ROLE = "ADMIN"
 
 
 def allow_roles(*roles: str) -> Callable:

@@ -3,8 +3,9 @@
 Missions de livraison et suivi GPS (MongoDB). Stack : **Python 3.13, Django** (décisions D-01 et D-09 du
 [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
-> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), testés en CI mais jamais déployés.
-> Le suivi GPS (GF-52, GF-53), l'image, les sondes et les métriques (GF-55) viendront ensuite.
+> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que l'enregistrement et la
+> lecture des positions GPS (GF-52), testés en CI mais jamais déployés. Le flux temps réel (GF-53), l'image,
+> les sondes et les métriques (GF-55) viendront ensuite.
 
 ## Organisation
 
@@ -14,12 +15,15 @@ delivery-service/
 ├── .python-version             version de Python, lue aussi par la CI
 ├── env.example                 modèle de configuration locale
 ├── src/config/                 configuration et routes Django
-├── src/deliveries/views.py           routes du livreur
+├── src/deliveries/views.py           routes du livreur et suivi du client
 ├── src/deliveries/access.py          jeton et rôle exigés avant chaque route
 ├── src/deliveries/tokens.py          vérification des JWT de Keycloak
 ├── src/deliveries/problems.py        réponses d'erreur
 ├── src/deliveries/delivery.py        mission, statuts et refus possibles
 ├── src/deliveries/delivery_store.py  missions dans MongoDB et changements de statut
+├── src/deliveries/position.py        position GPS et ses contrôles
+├── src/deliveries/position_store.py  historique des positions dans MongoDB
+├── src/deliveries/tracking.py        qui peut envoyer une position, et quand
 ├── src/deliveries/database.py        connexion à MongoDB
 ├── src/deliveries/messaging/         messages de la Saga : enveloppe, files, lecture, publication, boucle
 └── tests/                      tests, sur de vrais MongoDB et RabbitMQ
@@ -32,7 +36,7 @@ delivery-service/
 | Demande de la Saga (`CreateDelivery`) | Saga | `AVAILABLE` | `DeliveryCreated` |
 | Mission acceptée | Le premier livreur | `ACCEPTED` | |
 | Commande récupérée au restaurant | Le même livreur | `PICKED_UP` | `DeliveryPickedUp` |
-| En route, à la première position GPS reçue (GF-52) | Le même livreur | `IN_TRANSIT` | |
+| En route, à la première position GPS reçue | Le même livreur | `IN_TRANSIT` | |
 | Commande remise au client | Le même livreur | `DELIVERED` | `DeliveryCompleted` |
 
 - **Un seul livreur par mission** : même si plusieurs acceptent en même temps, MongoDB n'en laisse passer qu'un.
@@ -62,7 +66,7 @@ Le contrat est dans [`apis/asyncapi/delivery-service.v1.yaml`](../../apis/asynca
 - **Limite** : si la base se coupe juste après avoir enregistré la mission, et ne revient pas avant le dernier essai,
   `DeliveryFailed` part alors que la mission existe. `DeliveryCreated` suivra au retour de la base.
 
-## API du livreur
+## API
 
 Le contrat est dans [`apis/openapi/delivery-service.v1.json`](../../apis/openapi/delivery-service.v1.json).
 
@@ -73,11 +77,25 @@ Le contrat est dans [`apis/openapi/delivery-service.v1.json`](../../apis/openapi
 | `POST /deliveries/{id}/accept` | Accepter la mission |
 | `POST /deliveries/{id}/pickup` | Confirmer la récupération au restaurant |
 | `POST /deliveries/{id}/complete` | Confirmer la remise au client |
+| `POST /deliveries/{id}/positions` | Envoyer sa position |
+| `GET /deliveries/by-order/{orderId}` | Pour le client : statut et dernière position du livreur |
 
-- **Accès** : un JWT Keycloak avec le rôle `COURIER`. Une route qui ne déclare pas ses rôles ne répond à personne.
-- **Refus** : `401` jeton invalide, `403` autre rôle ou mission d'un autre livreur, `409` mission déjà prise ou étape sautée,
+- **Accès** : un JWT Keycloak avec le rôle `COURIER`. Le suivi d'une commande est réservé à son client et aux `ADMIN`. Une route qui ne déclare pas ses rôles ne répond à personne.
+- **Refus** : `400` position invalide, `401` jeton invalide, `403` autre rôle, mission d'un autre livreur ou commande d'un autre client, `409` mission déjà prise ou étape sautée,
   `503` MongoDB ou Keycloak injoignable. Le champ `code` précise la cause.
 - **Indications du client** (étage, digicode) : visibles seulement par le livreur qui a accepté la mission.
+
+## Suivi GPS
+
+- **Historique** : chaque position est un document GeoJSON de la collection `positions`, avec le livreur, l'heure du relevé
+  et l'heure de réception.
+- **Dernière position** : celle relevée le plus tard. Une position retardée par le réseau s'ajoute à l'historique, mais ne
+  fait pas reculer le livreur sur la carte.
+- **Coupure du réseau** : le téléphone peut renvoyer une position sans risque. Avec la même heure de relevé, elle n'est
+  gardée qu'une fois.
+- **Quand** : de l'acceptation à la remise au client. Ensuite, les positions sont refusées (`409`).
+- **Horloge** : une position datée de plus d'une minute dans le futur est refusée ; elle resterait sinon « la dernière ».
+- **Limite** : les positions sont gardées sans limite de durée ([stratégie de tests](../../docs/test-strategy.md)).
 
 ## Commandes
 

@@ -16,7 +16,7 @@ from pika.exceptions import AMQPError
 from referencing import Registry, Resource
 
 from deliveries import database as service_database
-from deliveries.database import delivery_store
+from deliveries.database import mission_database
 from deliveries.delivery_store import DeliveryStore
 from deliveries.messaging import worker
 from deliveries.messaging.publisher import publish_pending_events
@@ -305,7 +305,7 @@ def test_an_error_that_never_stops_is_announced_and_does_not_block_the_queue(bro
 def test_a_database_that_stays_down_is_announced(broker, start_worker, monkeypatch, caplog):
     monkeypatch.setattr(service_database, "SERVER_SELECTION_TIMEOUT_MS", 200)
     with override_settings(MONGODB_URL="mongodb://delivery:mot-de-passe-secret@127.0.0.1:1"):
-        delivery_store.cache_clear()
+        mission_database.cache_clear()
         start_worker()
 
         broker.send(create_delivery_message())

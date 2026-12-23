@@ -108,7 +108,7 @@ class DeliveryStore:
         if accepted is not None:
             return to_delivery(accepted)
 
-        current = self._get(delivery_id)
+        current = self.get(delivery_id)
         if current.courier_id != courier_id:
             raise AlreadyAcceptedError
         return current
@@ -164,7 +164,7 @@ class DeliveryStore:
         if advanced is not None:
             return to_delivery(advanced)
 
-        current = self._get(delivery_id)
+        current = self.get(delivery_id)
         if current.courier_id != courier_id:
             raise NotAssignedCourierError
         if not has_reached(current.status, new_status):
@@ -193,8 +193,14 @@ class DeliveryStore:
             {"_id": event.delivery_id}, {"$pull": {"pendingEvents": {"eventId": event.event_id}}}
         )
 
-    def _get(self, delivery_id: UUID) -> Delivery:
-        document = self._deliveries.find_one({"_id": delivery_id})
+    def get(self, delivery_id: UUID) -> Delivery:
+        return self._find({"_id": delivery_id})
+
+    def get_by_order(self, order_id: UUID) -> Delivery:
+        return self._find({"orderId": order_id})
+
+    def _find(self, criteria: dict) -> Delivery:
+        document = self._deliveries.find_one(criteria)
         if document is None:
             raise DeliveryNotFoundError
         return to_delivery(document)

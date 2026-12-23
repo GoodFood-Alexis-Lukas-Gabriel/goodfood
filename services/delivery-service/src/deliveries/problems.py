@@ -11,6 +11,7 @@ from deliveries.delivery import (
     InvalidTransitionError,
     NotAssignedCourierError,
 )
+from deliveries.position import InvalidPositionError
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +42,8 @@ class ProblemMiddleware:
                 return problem(409, "Un autre livreur a déjà pris cette mission", "ALREADY_ACCEPTED")
             case InvalidTransitionError():
                 return problem(409, "La mission n'en est pas à cette étape", "INVALID_TRANSITION")
+            case InvalidPositionError():
+                return problem(400, "Position invalide", "INVALID_POSITION")
             case ConnectionFailure():
                 # Le type seulement : le texte de l'erreur contient l'adresse de la base.
                 logger.warning("Base injoignable (%s)", type(error).__name__)

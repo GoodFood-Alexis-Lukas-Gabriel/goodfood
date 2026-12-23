@@ -8,7 +8,7 @@ from fake_keycloak import FakeKeycloak
 from testcontainers.community.mongodb import MongoDbContainer
 from testcontainers.community.rabbitmq import RabbitMqContainer
 
-from deliveries.database import connect, delivery_store
+from deliveries.database import connect, mission_database
 from deliveries.delivery_store import DeliveryStore
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
@@ -68,9 +68,9 @@ def keycloak():
 def service_on_test_database(mongodb_url, database):
     """Le service lit et écrit dans la base du test."""
     with override_settings(MONGODB_URL=mongodb_url, MONGODB_DATABASE=database.name):
-        delivery_store.cache_clear()
+        mission_database.cache_clear()
         yield
-        delivery_store.cache_clear()
+        mission_database.cache_clear()
 
 
 @pytest.fixture

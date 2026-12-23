@@ -13,7 +13,7 @@ from jsonschema import Draft202012Validator
 
 from config.urls import urlpatterns
 from deliveries import views
-from deliveries.database import delivery_store
+from deliveries.database import mission_database
 from deliveries.delivery import DeliveryStatus
 from deliveries.tokens import TokenVerifier
 
@@ -115,23 +115,35 @@ def test_an_unknown_delivery_or_route_is_reported(api, as_courier):
     assert_problem(api.get("/unknown", headers=as_courier), 404, "ROUTE_NOT_FOUND")
 
 
-def contract_routes() -> list[tuple[str, str]]:
-    return [(method, path) for path, methods in CONTRACT["paths"].items() for method in methods]
+def refused_calls() -> list[tuple[str, str, str | None]]:
+    """Chaque route du contrat, sans jeton puis avec chaque rôle qui n'y a pas droit."""
+    allowed_roles_by_path = {"/deliveries/by-order/{orderId}": {"CUSTOMER", "ADMIN"}}
+    return [
+        (method, path, role)
+        for path, methods in CONTRACT["paths"].items()
+        for method in methods
+        for role in (None, "CUSTOMER", "COURIER", "ADMIN")
+        if role not in allowed_roles_by_path.get(path, {"COURIER"})
+    ]
 
 
 def test_the_contract_lists_every_route():
-    served_paths = {"/" + str(route.pattern).replace("<uuid:delivery_id>", "{deliveryId}") for route in urlpatterns}
+    served_paths = {
+        "/" + str(route.pattern).replace("<uuid:delivery_id>", "{deliveryId}").replace("<uuid:order_id>", "{orderId}")
+        for route in urlpatterns
+    }
 
     assert served_paths == set(CONTRACT["paths"])
 
 
-@pytest.mark.parametrize(("method", "path"), contract_routes())
-@pytest.mark.parametrize("role", [None, "CUSTOMER", "ADMIN"])
-def test_every_route_is_reserved_to_couriers(api, keycloak, method, path, role):
+@pytest.mark.parametrize(("method", "path", "role"), refused_calls())
+def test_every_route_refuses_the_other_roles(api, keycloak, method, path, role):
     """AUTH-1 et AUTH-2 de la stratégie de tests."""
     headers = {} if role is None else bearer(keycloak.token("someone", role))
 
-    response = getattr(api, method)(path.replace("{deliveryId}", str(uuid4())), headers=headers)
+    url = path.replace("{deliveryId}", str(uuid4())).replace("{orderId}", str(uuid4()))
+
+    response = getattr(api, method)(url, headers=headers)
 
     if role is None:
         assert_problem(response, 401, "INVALID_TOKEN")
@@ -185,7 +197,7 @@ def test_nobody_gets_in_when_keycloak_cannot_be_reached(api, as_courier, keycloa
 def test_a_database_failure_is_reported_without_its_address(api, as_courier, caplog):
     unreachable_url = "mongodb://delivery:mot-de-passe-secret@127.0.0.1:1"
     with override_settings(MONGODB_URL=unreachable_url), caplog.at_level(logging.DEBUG, logger="deliveries"):
-        delivery_store.cache_clear()
+        mission_database.cache_clear()
         response = api.get("/deliveries/available", headers=as_courier)
 
     assert_problem(response, 503, "DATABASE_UNAVAILABLE")

@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "GoodFood Delivery API",
-    "description": "Missions du livreur. Le livreur est toujours celui du jeton. Publiée par la gateway (GF-28).",
+    "description": "Missions du livreur et suivi du client. L'utilisateur est toujours celui du jeton. Publiée par la gateway (GF-28).",
     "version": "1.0.0"
   },
   "paths": {
@@ -389,6 +389,185 @@
           }
         ]
       }
+    },
+    "/deliveries/{deliveryId}/positions": {
+      "post": {
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "SendPosition",
+        "summary": "Envoyer sa position",
+        "description": "Par le livreur de la mission, de l'acceptation à la remise. La première position après la récupération passe la mission en IN_TRANSIT. Une position renvoyée avec la même heure n'est gardée qu'une fois.",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Position"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Position enregistrée"
+          },
+          "400": {
+            "description": "Position illisible, hors du globe, sans fuseau horaire ou datée du futur (INVALID_POSITION)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "L'utilisateur n'est pas livreur (ROLE_NOT_ALLOWED), ou n'a pas cette mission (NOT_ASSIGNED_COURIER)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mission inconnue (DELIVERY_NOT_FOUND)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La livraison est terminée (INVALID_TRANSITION)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/deliveries/by-order/{orderId}": {
+      "get": {
+        "tags": [
+          "Tracking"
+        ],
+        "operationId": "TrackOrder",
+        "summary": "Suivre la livraison d'une commande",
+        "description": "Statut et dernière position du livreur. Sert aussi de repli quand le flux temps réel est coupé. Un client ne suit que ses commandes ; un ADMIN les suit toutes.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le suivi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tracking"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rôle non autorisé (ROLE_NOT_ALLOWED), ou commande d'un autre client (NOT_OWN_ORDER)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mission inconnue (DELIVERY_NOT_FOUND)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -482,6 +661,71 @@
             "description": "Code stable, à lire par l'application."
           }
         }
+      },
+      "Position": {
+        "type": "object",
+        "required": [
+          "longitude",
+          "latitude",
+          "recordedAt"
+        ],
+        "properties": {
+          "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Heure du relevé, avec son fuseau."
+          }
+        }
+      },
+      "Tracking": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deliveryId",
+          "orderId",
+          "status",
+          "lastPosition"
+        ],
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "ACCEPTED",
+              "PICKED_UP",
+              "IN_TRANSIT",
+              "DELIVERED"
+            ]
+          },
+          "lastPosition": {
+            "description": "null tant que le livreur n'a rien envoyé.",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -489,7 +733,7 @@
         "type": "http",
         "scheme": "bearer",
         "bearerFormat": "JWT",
-        "description": "Jeton Keycloak du realm goodfood, avec le rôle COURIER."
+        "description": "Jeton Keycloak du realm goodfood."
       }
     }
   }
