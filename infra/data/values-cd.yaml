@@ -1,0 +1,12 @@
+# Valeurs de la CD, ajoutées à values.yaml par infra/minikube/deploy-goodfood.sh quand
+# GOODFOOD_ENVIRONMENT vaut « cd ». Pourquoi si peu de CPU : infra/helm/values-cd.yaml.
+
+postgresql:
+  resources:
+    requests:
+      cpu: 25m
+
+rabbitmq:
+  resources:
+    requests:
+      cpu: 50m

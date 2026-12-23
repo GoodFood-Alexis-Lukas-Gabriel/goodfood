@@ -4,7 +4,7 @@ Piste, pas une décision (voir le README de ce dossier). Ce qui a été retenu p
 
 ## Question
 
-Du 20 au 22/12/2026, pour GF-64 (décision D-11 du [livret](../livret-scrum.md)). Que faut-il figer et vérifier pour que le même cluster Minikube démarre sur chaque poste, sous Linux comme sous Windows, et dans la CD, avec metrics-server ? Qu'est-ce qui peut l'en empêcher ?
+Du 20 au 22/12/2026, pour GF-64 (décision D-11 du [livret](../livret-scrum.md)). Que faut-il figer et vérifier pour que le même cluster Minikube démarre sur chaque poste, sous Linux comme sous Windows, et dans la CD, avec metrics-server ? Qu'est-ce qui peut l'en empêcher ? Complété le 23/12 pour GF-65 : charger une image du poste, et ce que deviennent les disques des pods.
 
 ## Réponse
 
@@ -40,7 +40,7 @@ Mesuré le 22/12 sous Fedora 44 (20 CPU, 31 889 Mio), avec 4 CPU et 8 192 Mio de
 
 ### Mémoire
 
-- `--memory` est un plafond, pas une réservation : le cluster vide prend environ 560 Mio (mesuré avec `docker stats`), le reste est pour les services.
+- `--memory` est un plafond, pas une réservation : le cluster vide prend environ 560 Mio (mesuré avec `docker stats`), le reste est pour les services. Une fois les services installés, Kubernetes en compte 944 en dehors de leurs pods (`kubectl top`, 23/12) : partir de ce chiffre pour savoir ce qui tient.
 - minikube refuse une demande plus grande que la mémoire totale de la machine ou de Docker, et un Docker qui a moins de 1 800 Mio. Il ne regarde pas la mémoire libre, ne garde pas de marge et ne dit pas où donner plus de mémoire à Docker (`DÉDUIT` du code).
 - Quand une machine Linux manque de mémoire, le noyau tue des programmes, Docker compris.
 - La mémoire libre se lit dans `/proc/meminfo` (`MemAvailable`), sous Linux seulement. Le fichier que Git Bash présente n'a pas cette ligne. Son `MemFree` donne la mémoire physique libre de Windows (`DÉDUIT` du code), pas celle de la machine virtuelle de Docker.
@@ -62,7 +62,7 @@ Mesuré le 22/12 sous Fedora 44 (20 CPU, 31 889 Mio), avec 4 CPU et 8 192 Mio de
 - Le runner d'un dépôt privé a 2 CPU et 8 Go. minikube y prend de lui-même 3 072 Mio : un quart de la mémoire, avec ce plancher.
 - `medyagh/setup-minikube` ne se sert de son cache que quand elle démarre elle-même le cluster. S'en passer ne ralentit pas la création : 87 secondes entre l'installation de minikube et « Done! » (run 51153079195), contre 95 avec l'action et son cache (run 50688440141). Un seul run de chaque, donc un ordre de grandeur.
 - Le script attend ensuite les métriques, 71 secondes dans ce run. Le démarrage prend donc environ une minute de plus qu'avec l'action, qui n'attendait pas metrics-server.
-- Dans les deux runs, minikube prévient que le disque du runner est presque plein (« 87% of capacity »), sans s'arrêter. À surveiller dans GF-65, quand les images des services s'y ajouteront.
+- Dans les deux runs, minikube prévient que le disque du runner est presque plein (« 87% of capacity »), sans s'arrêter. À surveiller quand les images des services s'y ajouteront : celles de Catalog, d'Order, de PostgreSQL et de RabbitMQ prennent 617 Mio dans le nœud (mesuré le 23/12).
 - `medyagh/setup-minikube` et `azure/setup-helm` ajoutent elles-mêmes le « v » devant la version.
 - Le `kubectl` de l'image du runner (1.37.4 le 20/12) convient à Kubernetes 1.37.0.
 
@@ -143,6 +143,17 @@ minikube passe par un tunnel sous Windows, sous macOS, dans WSL et avec Docker r
 - `minikube service <service> --url` donne une adresse en `127.0.0.1` qui répond, tant que le terminal reste ouvert ;
 - `kubectl port-forward` répond aussi.
 
+### Charger dans le cluster une image construite sur le poste
+
+- `minikube image load <image>` marche (essayé), mais garde une copie de chaque image dans `~/.minikube/cache/images` : 60 Mo pour Catalog, à chaque construction.
+- Par un fichier (`docker save -o`, puis `minikube image load <fichier>`), rien ne reste sur le poste. Essayé, et retenu dans `deploy-goodfood.sh`.
+- **La commande rend 0 même quand le chargement échoue** (lu dans le code). Un script relit donc les images du cluster avec `minikube image ls`.
+- **`minikube image rm` sur une étiquette retire toutes celles de la même image**, celle en service comprise (essayé le 23/12). Deux constructions sans changement entre elles donnent la même image. Le pod qui tourne continue, mais ne pourrait plus redémarrer. D'où le conseil du [README](../../infra/minikube/README.md#essayer-sa-branche) : les retirer toutes, puis relancer le script.
+
+### Le disque d'un pod peut revenir
+
+Le disque que minikube donne à un pod est un dossier du nœud, nommé d'après le namespace et la demande de disque (PVC). Supprimer cette demande n'efface le dossier que si minikube l'a créé depuis son dernier démarrage : à chaque démarrage, il prend une nouvelle identité, et ne touche plus aux disques de l'ancienne. Après un `minikube stop` et une reprise, le disque suivant du même nom retrouve donc l'ancien contenu, mot de passe d'une base compris. Essayé le 23/12 avec un fichier : sans arrêt entre les deux, le nouveau disque est vide ; après un arrêt, l'ancien fichier est là. Pour repartir de zéro, vider la base elle-même ([`infra/data/`](../../infra/data/README.md#vider-une-base)), ou effacer le cluster.
+
 ### kindnet et les NetworkPolicy
 
 Deux sources se contredisent :
@@ -171,6 +182,7 @@ Code et doc de minikube au tag v1.39.0 (`https://github.com/kubernetes/minikube/
 - CPU et mémoire : `pkg/drivers/kic/oci/oci.go` l.230-258, `pkg/drivers/kic/oci/cgroups_linux.go` l.63-82 (swap), `cmd/minikube/cmd/start.go` l.1131-1217, `cmd/minikube/cmd/start_flags.go` l.115, l.175 et l.413-427 ;
 - variables et codes de sortie : `cmd/minikube/cmd/root.go#setupViper`, `pkg/minikube/reason/exitcodes.go` l.37-59 ;
 - metrics-server : `deploy/addons/metrics-server/metrics-server-deployment.yaml.tmpl` l.38 ;
+- images et disques (23/12) : `pkg/minikube/machine/cache_images.go#DoLoadImages` (« Live pushes are not considered a failure »), `pkg/minikube/cruntime/cri.go#removeCRIImage` (`crictl rmi`), puis containerd 2.3.4, [`image_remove.go`](https://github.com/containerd/containerd/blob/v2.3.4/internal/cri/server/images/image_remove.go) (« Remove all image references. ») ; `pkg/storage/storage_provisioner.go` l.48-54, l.60 et l.103-105 ;
 - Windows et tunnels : `pkg/minikube/detect/detect_nonlinux.go` l.21-24, `pkg/minikube/driver/driver.go#NeedsPortForward`, `site/content/en/docs/drivers/docker.md` ;
 - autres différences entre les postes : `pkg/drivers/kic/oci/cgroups_other.go` l.25-27 et `pkg/drivers/kic/oci/oci.go` l.233-236 (swap), `cmd/minikube/cmd/start_flags.go` l.776-780 et `pkg/minikube/cruntime/containerd.go` l.137 (Docker rootless), puis la doc de Kubernetes sur le [swap](https://kubernetes.io/docs/concepts/cluster-administration/swap-memory-management/) et celle de containerd ([`restrict_oom_score_adj`](https://github.com/containerd/containerd/blob/main/docs/cri/config.md)) ;
 - NetworkPolicy : `site/content/en/docs/handbook/network_policy.md` l.5 et l.18, `pkg/minikube/bootstrapper/images/images.go#KindNet`, puis `kubernetes-sigs/kind` au commit `69b56db7`, `images/kindnetd/cmd/kindnetd/main.go` l.225-264.

@@ -1,0 +1,19 @@
+# Valeurs de la CD, ajoutées à values.yaml par infra/minikube/deploy-goodfood.sh quand
+# GOODFOOD_ENVIRONMENT vaut « cd ».
+#
+# Kubernetes réserve à chaque pod le CPU qu'il demande, et laisse en attente (Pending) celui
+# qui ne tient plus. Le runner de GitHub a 2 CPU ; une fois les pods du système servis, il
+# en reste 1 050m. À 100m par pod, tous les services du POC n'y tiendraient pas.
+# Seule la part réservée baisse : la limite reste celle du chart, un pod peut prendre plus.
+#
+# Un service de plus : ajouter ses lignes ici.
+
+catalog-service:
+  resources:
+    requests:
+      cpu: 25m
+
+order-service:
+  resources:
+    requests:
+      cpu: 25m

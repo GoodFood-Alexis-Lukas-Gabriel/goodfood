@@ -1,0 +1,6 @@
+apiVersion: v2
+name: goodfood-data
+description: Bases PostgreSQL, une instance par service, et RabbitMQ de GoodFood - installés avant les services.
+type: application
+# Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
+version: 0.1.0

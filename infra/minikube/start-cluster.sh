@@ -5,12 +5,14 @@
 # ce même script.
 #
 # Avant de démarrer, il vérifie, sans rien changer :
+#   - que les CPU et la mémoire demandés sont des nombres entiers ;
 #   - que minikube, jq et docker sont installés, et que minikube a la version figée ;
 #   - que Docker répond pour ton utilisateur ;
 #   - qu'un profil du même nom a les mêmes réglages (le script n'efface jamais rien) ;
 #   - que la mémoire libre couvre la mémoire demandée plus une marge (mesurée sous
 #     Linux seulement).
-# Un refus sort avec le code EXIT_PRECHECK_REFUSED, défini plus bas.
+# Un refus sort avec le code EXIT_PRECHECK_REFUSED, défini dans
+# infra/startup-checks.sh avec les contrôles communs aux scripts.
 #
 # Une machine plus petite garde les réglages et donne ses CPU et sa mémoire par
 # l'environnement :
@@ -29,6 +31,8 @@ settings_file="$(dirname "$0")/cluster-settings.sh"
 readme_file="$(dirname "$0")/README.md"
 # shellcheck source=cluster-settings.sh
 source "$settings_file"
+# shellcheck source=../startup-checks.sh
+source "$(dirname "$0")/../startup-checks.sh"
 
 # Marge laissée au système en plus de la mémoire demandée : celle que minikube
 # conseille de garder sur la mémoire totale (minikube v1.39.0,
@@ -45,13 +49,12 @@ METRICS_TIMEOUT_SECONDS=360
 # (deploy/addons/metrics-server/metrics-server-deployment.yaml.tmpl).
 METRICS_POLL_SECONDS=10
 
-# Codes de sortie propres au script. D'après le code de minikube v1.39.0,
-# `minikube start` ne rend que 1, 2 ou un code à partir de 10, et 3 à 7 sont
-# réservés à `minikube status`, que le script ne lance pas
-# (pkg/minikube/reason/exitcodes.go) : ces deux codes ne se confondent pas avec
-# les siens.
-EXIT_PRECHECK_REFUSED=3 # un contrôle refuse le démarrage ; rien n'a été modifié
-EXIT_METRICS_MISSING=4  # le cluster tourne, mais metrics-server n'a pas répondu à temps
+# Codes de sortie propres au script : EXIT_PRECHECK_REFUSED, chargé plus haut, et
+# celui-ci. D'après le code de minikube v1.39.0, `minikube start` ne rend que 1,
+# 2 ou un code à partir de 10, et 3 à 7 sont réservés à `minikube status`, que le
+# script ne lance pas (pkg/minikube/reason/exitcodes.go) : ces deux codes ne se
+# confondent pas avec les siens.
+EXIT_METRICS_MISSING=4 # le cluster tourne, mais metrics-server n'a pas répondu à temps
 
 # Règle pour les erreurs : avant `minikube start`, chaque contrôle est testé
 # (dans un if) et son échec passe par refuse_start, donc rend
@@ -60,37 +63,14 @@ EXIT_METRICS_MISSING=4  # le cluster tourne, mais metrics-server n'a pas répond
 # limite de CPU posée juste après tournent sans test : sous set -e, leur code
 # devient celui du script.
 
-# Tous les refus passent par ici : un refus dit sa raison et ne change rien.
-# Ne pas l'appeler dans un `$(…)` : exit n'y quitterait que le sous-shell.
-refuse_start() {
-  printf '%s\n' "$1" "Rien n'a été modifié." >&2
-  exit "$EXIT_PRECHECK_REFUSED"
-}
-
-# kubectl n'est pas demandé : le script passe par `minikube kubectl`, qui prend
-# un kubectl de la version du cluster.
-require_tools() {
-  local missing_tools="" tool
-  for tool in minikube jq docker; do
-    if ! command -v "$tool" >/dev/null; then
-      missing_tools="$missing_tools $tool"
-    fi
-  done
-  if [ -n "$missing_tools" ]; then
-    refuse_start "Introuvable dans le PATH :$missing_tools. Voir « Prérequis » dans $readme_file."
-  fi
-}
-
 require_pinned_minikube() {
   local expected_version="v$GOODFOOD_MINIKUBE_VERSION"
   local found_version
   if ! found_version="$(minikube version --short)"; then
     refuse_start "minikube ne donne pas sa version (minikube version --short)."
   fi
-  if [ "$found_version" != "$expected_version" ]; then
-    refuse_start "minikube $found_version trouvé, $expected_version attendu ($settings_file).
-Installer $expected_version : https://github.com/kubernetes/minikube/releases/tag/$expected_version"
-  fi
+  require_pinned_version minikube "$found_version" "$expected_version" "$settings_file" \
+    "https://github.com/kubernetes/minikube/releases/tag/$expected_version"
 }
 
 # Garde la mémoire totale de Docker, en octets, dans docker_memory_bytes :
@@ -311,7 +291,11 @@ print_summary() {
     "Effacer le cluster (perd les données) : minikube delete -p $GOODFOOD_MINIKUBE_PROFILE"
 }
 
-require_tools
+require_whole_number GOODFOOD_MINIKUBE_CPUS "$GOODFOOD_MINIKUBE_CPUS"
+require_whole_number GOODFOOD_MINIKUBE_MEMORY_MIB "$GOODFOOD_MINIKUBE_MEMORY_MIB"
+# kubectl n'est pas demandé : le script passe par `minikube kubectl`, qui prend
+# un kubectl de la version du cluster.
+require_tools "$readme_file" minikube jq docker
 require_pinned_minikube
 require_docker_answering
 # Une seule lecture, gardée dans existing_profiles : la commande interroge l'état

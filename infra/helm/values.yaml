@@ -1,0 +1,7 @@
+# Valeurs qui remplacent celles des charts de charts/, rangées sous le nom de chaque service.
+# Helm accepte celles d'un service qui n'est pas encore là.
+
+order-service:
+  catalog:
+    # Helm met le nom de la release, « goodfood », devant celui du service.
+    baseUrl: http://goodfood-catalog-service:8080/
