@@ -54,6 +54,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4.4.0
 
+      # Trivy reads the packages of a .NET project only from a lock file
+      # (packages.lock.json), not from a .csproj, and our projects do not commit
+      # one: without the next three steps it reads no .NET package and the job
+      # stays green (docs/recherches/ci-scanner-actions.md, GF-99).
+      # The .NET modules are the ones ci.yml builds: same detection script.
+      - name: Find the .NET modules and their SDK
+        id: dotnet
+        run: |
+          paths="$(bash .github/scripts/detect-modules.sh | jq -r '.[] | select(.type == "dotnet") | .path')"
+          echo "paths=$(echo $paths)" >> "$GITHUB_OUTPUT"
+          # setup-dotnet reads a single global.json: ask for the newest SDK of
+          # each module's major.minor (10.0.100 -> 10.0.x). A module whose
+          # global.json refuses that SDK makes dotnet restore fail below.
+          {
+            echo 'sdk-versions<<EOF'
+            for path in $paths; do
+              jq -r '.sdk.version | split(".")[0:2] | join(".") + ".x"' "$path/global.json"
+            done | sort -u
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Set up .NET
+        if: steps.dotnet.outputs.paths != ''
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          dotnet-version: ${{ steps.dotnet.outputs.sdk-versions }}
+
+      - name: Write the NuGet lock files that Trivy reads
+        if: steps.dotnet.outputs.paths != ''
+        env:
+          DOTNET_MODULES: ${{ steps.dotnet.outputs.paths }}
+        run: |
+          for path in $DOTNET_MODULES; do
+            # From the module folder, so that its global.json picks the SDK.
+            (cd "$path" && dotnet restore --use-lock-file)
+            lock_files="$(find "$path" -name packages.lock.json -not -path '*/obj/*' | wc -l)"
+            if [ "$lock_files" -eq 0 ]; then
+              echo "::error::$path: no packages.lock.json after restore, Trivy would read no package."
+              exit 1
+            fi
+            echo "$path: $lock_files lock file(s)"
+          done
+
       - name: Trivy filesystem scan (fail on CRITICAL/HIGH)
         uses: aquasecurity/trivy-action@v0.36.0
         with:

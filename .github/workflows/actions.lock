@@ -23,6 +23,7 @@ workflows:
     '.github/workflows/pr-lint.yml': []
     '.github/workflows/security.yml':
         - 'actions/checkout@v4.4.0'
+        - 'actions/setup-dotnet@v6.1.0'
         - 'aquasecurity/trivy-action@v0.36.0'
         - 'gitleaks/gitleaks-action@v3.0.0'
     '.github/workflows/sonar.yml':

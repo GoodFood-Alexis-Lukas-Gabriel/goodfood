@@ -1,0 +1,20 @@
+# Les adresses sont les noms des services de compose.yaml.
+spring:
+  main:
+    banner-mode: "off"
+  rabbitmq:
+    host: rabbitmq
+    # Un message n'est tenu pour envoyé qu'une fois confirmé par le broker, comme avec « acks: all » pour Kafka.
+    publisher-confirm-type: simple
+  kafka:
+    bootstrap-servers: kafka:9092
+    producer:
+      acks: all
+    consumer:
+      # Par défaut, un groupe neuf commence à la fin du journal et ne voit rien de ce qui précède.
+      auto-offset-reset: earliest
+
+# L'écran ne montre que le scénario, et les erreurs s'il y en a.
+logging:
+  level:
+    root: error
