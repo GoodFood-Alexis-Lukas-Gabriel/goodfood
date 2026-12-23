@@ -11,9 +11,9 @@ from uuid import uuid4
 import pytest
 from django.core.management import call_command
 from django.db import OperationalError, connection, transaction
+from initiate_payment import initiate_payment
 from prometheus_client import REGISTRY
 
-from initiate_payment import initiate_payment
 from payments.messaging import worker
 from payments.messaging.payment_commands import handle_payment_command
 from payments.messaging.worker import run_messaging
