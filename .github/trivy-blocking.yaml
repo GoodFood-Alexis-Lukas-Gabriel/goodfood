@@ -1,0 +1,14 @@
+# What makes a Trivy scan fail, written once for every scan that blocks: the
+# repository (.github/workflows/security.yml), the published images
+# (.github/workflows/cd.yml) and both of them in Jenkins (infra/jenkins/Jenkinsfile).
+#
+# Not named trivy.yaml: Trivy reads a file of that name by itself, and the full
+# report of security.yml, which lists every severity, would then be cut down too.
+#
+# Each scan still asks for exit code 1 itself. If this file goes missing,
+# trivy-action does not say so: the scan then fails on more findings, not on fewer.
+severity:
+  - CRITICAL
+  - HIGH
+vulnerability:
+  ignore-unfixed: true

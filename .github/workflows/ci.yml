@@ -103,30 +103,9 @@ jobs:
         if: matrix.module.type == 'python'
         run: pipx install uv==0.12.15
 
+      # Jenkins runs the same script (infra/jenkins/Jenkinsfile).
       - name: Build & test
-        working-directory: ${{ matrix.module.path }}
-        run: |
-          set -euxo pipefail
-          case "${{ matrix.module.type }}" in
-            maven)
-              mvn -B --no-transfer-progress verify ;;
-            gradle)
-              chmod +x ./gradlew && ./gradlew --no-daemon build ;;
-            dotnet)
-              dotnet restore
-              dotnet build --no-restore -c Release
-              dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx" --results-directory TestResults ;;
-            node)
-              npm ci
-              npm run lint --if-present
-              npm test --if-present
-              npm run build --if-present ;;
-            python)
-              # --no-build: never run a dependency's setup script, only install prebuilt wheels.
-              uv sync --locked --no-build
-              uv run --locked --no-build ruff check .
-              uv run --locked --no-build pytest --junitxml=test-results/pytest.xml ;;
-          esac
+        run: bash .github/scripts/build-and-test.sh "${{ matrix.module.path }}" "${{ matrix.module.type }}"
 
       - name: Publish test report
         if: always()

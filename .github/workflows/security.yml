@@ -124,8 +124,7 @@ jobs:
         with:
           scan-type: fs
           scanners: vuln,secret,misconfig
-          severity: CRITICAL,HIGH
-          ignore-unfixed: true
+          trivy-config: .github/trivy-blocking.yaml
           exit-code: '1'
           format: table
 
