@@ -382,8 +382,8 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
     Mock de paiement, jamais avec le sandbox Stripe.
-- `ci.yml` ne reconnaît pas encore les modules Python/Django (GF-87) : leurs
-  tests ne tourneraient pas.
+- `ci.yml` reconnaît les modules Python/Django (GF-87), mais aucun n'existe
+  encore : cette partie de la CI n'a pas encore tourné sur GitHub.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
 - `tests/integration`, `tests/end-to-end` et `tests/performance` ne contiennent
