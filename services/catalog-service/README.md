@@ -26,10 +26,15 @@ catalog-service/
 ├── dotnet-tools.json            outil dotnet-ef, à la même version qu'EF Core
 ├── env.example                  modèle de configuration locale
 ├── src/CatalogService/
+│   ├── Api/                     routes, réponses, sécurité du document OpenAPI
+│   ├── Auth/                    validation des JWT Keycloak, rôles
 │   ├── Domain/                  Restaurant, Product, MenuItem
 │   └── Data/                    DbContext, seed, migrations EF Core (Data/Migrations)
-└── tests/CatalogService.Tests/  tests xUnit
+└── tests/CatalogService.Tests/  tests xUnit (unitaires, API, contrat)
 ```
+
+Le contrat OpenAPI est hors du module, dans
+[`apis/openapi/catalog-service.v1.json`](../../apis/openapi/catalog-service.v1.json).
 
 Les migrations sont dans `src/CatalogService/Data/Migrations` et non dans un dossier
 `migrations/` à la racine du module ([architecture §7](../../docs/architecture-technique.md)) :
@@ -46,6 +51,37 @@ ni écraser les lignes existantes. EF Core l'appelle après chaque migration (`U
 `UseAsyncSeeding`), même s'il n'y avait rien à migrer. Sur une base vierge, une seule
 commande crée le schéma et charge les données.
 
+## API
+
+| Route | Accès | Réponse |
+|---|---|---|
+| `GET /restaurants` | JWT, rôle `CUSTOMER` ou `ADMIN` | Liste des restaurants |
+| `GET /restaurants/{id}` | idem | Un restaurant, ou `404` |
+| `GET /restaurants/{id}/menu` | idem | La carte : prix et disponibilité de chaque produit, ou `404` |
+| `GET /health/live` | anonyme | `200` si le processus répond |
+| `GET /health/ready` | anonyme | `200` si la base répond, sinon `503` |
+
+La gateway publie ces routes sous `/catalog/**` (GF-28). Un produit indisponible reste dans
+la carte avec `isAvailable: false` : le client le voit mais ne peut pas le commander.
+
+**Erreurs** : toutes au format `application/problem+json` (RFC 9457) : `401` sans jeton
+valide, `403` sans rôle admis, `404` pour un restaurant inconnu ou un identifiant mal formé,
+`500` sans détail interne.
+
+**Jeton** : le service valide lui-même le JWT émis par Keycloak, sans faire confiance à la seule
+gateway. Il vérifie la signature (clés publiées par le realm), l'émetteur et l'expiration. Les
+rôles sont lus dans le claim `realm_access.roles` de Keycloak. L'audience (`aud`) n'est pas
+vérifiée pour l'instant : limite DL-10 du [livret Scrum](../../docs/livret-scrum.md).
+
+**Configuration** (voir `env.example`) : `Auth__Authority`, l'URL du realm `goodfood`, et
+`Auth__RequireHttpsMetadata`. Un émetteur en HTTP est refusé au démarrage, sauf si
+`Auth__RequireHttpsMetadata=false` est donné explicitement.
+
+**Contrat** : un test compare le document OpenAPI produit par le code avec le fichier versionné
+sous `apis/openapi/`. Si l'API change, ce test échoue jusqu'à ce que le contrat soit régénéré ;
+le diff du contrat apparaît alors dans la PR pour être relu. Le document n'est servi en direct
+(`/openapi/v1.json`) qu'en environnement Development.
+
 ## Commandes
 
 Depuis ce dossier, avec le SDK .NET 10 :
@@ -55,8 +91,11 @@ dotnet restore
 dotnet build -c Release
 dotnet test -c Release
 
+# Après un changement voulu de l'API : régénérer le contrat, puis relire son diff
+UPDATE_OPENAPI_CONTRACT=1 dotnet test -c Release
+
 # Base PostgreSQL : définir la chaîne de connexion (voir env.example), puis
-dotnet run --project src/CatalogService -- migrate   # migrations + seed, puis arrêt
+dotnet run --project src/CatalogService -- migrate   # migrations + seed, puis arrêt (sans Keycloak)
 
 # Après une modification du modèle : créer une migration
 dotnet tool restore
@@ -69,5 +108,7 @@ chaque réplique le ferait. Le déploiement lancera la commande `migrate` une se
 
 ## Suite
 
-- GF-35 : API `GET /restaurants`, `/restaurants/{id}`, `/restaurants/{id}/menu`, santé, JWT, OpenAPI.
-- GF-36 : tests d'intégration PostgreSQL, Dockerfile, probes, métriques, Helm.
+- GF-36 : tests d'intégration sur un vrai PostgreSQL, Dockerfile (image runtime .NET 10.0.16 ou plus,
+  voir CVE-2026-128145), probes branchées sur `/health/live` et `/health/ready`, métriques, Helm.
+- À vérifier avec Keycloak (GF-30) et la gateway (GF-28) : un vrai jeton du realm `goodfood`
+  donne bien ses rôles dans `realm_access.roles`, et React lit la carte via `/catalog/**`.
