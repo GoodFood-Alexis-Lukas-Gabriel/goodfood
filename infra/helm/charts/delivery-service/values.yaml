@@ -1,0 +1,77 @@
+# Valeurs par défaut du sous-chart Delivery Service.
+# Le chart parent (GF-65) pourra les surcharger sous la clé « delivery-service ».
+
+replicaCount: 1
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/delivery-service
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Ports du conteneur, transmis au service par variables d'environnement.
+ports:
+  # API du livreur, suivi du client et sondes.
+  http: 8080
+  # Gestion : /metrics, lu par Prometheus directement sur le pod, jamais par la gateway.
+  management: 8081
+
+service:
+  type: ClusterIP
+  port: 8080
+
+auth:
+  # URL du realm Keycloak qui émet les jetons (GF-30). À aligner avec le nom du service Keycloak.
+  authority: http://keycloak:8080/realms/goodfood
+  # Keycloak en HTTP à l'intérieur du cluster : la récupération des clés n'est pas en HTTPS.
+  requireHttps: false
+
+mongodb:
+  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse mongodb:// avec son mot de passe.
+  # Exemple : kubectl create secret generic delivery-mongodb --from-literal=uri='mongodb://delivery:...@mongodb:27017/'
+  existingSecret: delivery-mongodb
+  uriKey: uri
+  database: deliveries
+
+rabbitmq:
+  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
+  # Exemple : kubectl create secret generic delivery-rabbitmq --from-literal=uri='amqp://delivery-service:...@rabbitmq:5672/'
+  existingSecret: delivery-rabbitmq
+  uriKey: uri
+  # Délai avant un nouvel essai, et nombre de nouveaux essais (apis/asyncapi/delivery-service.v1.yaml).
+  retryDelayMilliseconds: 5000
+  maxRetries: 3
+
+metrics:
+  # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
+  prometheusAnnotations: true
+
+# Temps laissé à l'arrêt : un message en cours, puis 5 s pour fermer les flux de suivi (run_service.py).
+terminationGracePeriodSeconds: 30
+
+# Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readiness:
+    path: /health/ready
+    periodSeconds: 5
+    timeoutSeconds: 5
+    failureThreshold: 3
+  startup:
+    path: /health/live
+    periodSeconds: 2
+    timeoutSeconds: 5
+    failureThreshold: 30

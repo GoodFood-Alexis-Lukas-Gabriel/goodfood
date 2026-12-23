@@ -22,6 +22,7 @@ from deliveries.delivery import (
     NotAssignedCourierError,
     PendingEvent,
 )
+from deliveries.metrics import DELIVERIES
 
 AVAILABLE_LIST_LIMIT = 50
 # Nombre de missions dont les événements sont publiés à chaque passage.
@@ -69,6 +70,7 @@ class DeliveryStore:
             )
         except DuplicateKeyError:
             return self._answer_again(request)
+        DELIVERIES.labels(DeliveryStatus.AVAILABLE).inc()
         return True
 
     def _answer_again(self, request: DeliveryRequest) -> bool:
@@ -106,6 +108,7 @@ class DeliveryStore:
             return_document=ReturnDocument.AFTER,
         )
         if accepted is not None:
+            DELIVERIES.labels(DeliveryStatus.ACCEPTED).inc()
             return to_delivery(accepted)
 
         current = self.get(delivery_id)
@@ -162,6 +165,7 @@ class DeliveryStore:
             return_document=ReturnDocument.AFTER,
         )
         if advanced is not None:
+            DELIVERIES.labels(new_status).inc()
             return to_delivery(advanced)
 
         current = self.get(delivery_id)

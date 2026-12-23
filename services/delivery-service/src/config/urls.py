@@ -1,8 +1,10 @@
 from django.urls import path
 
-from deliveries import views
+from deliveries import health, views
 
 urlpatterns = [
+    path("health/live", health.live),
+    path("health/ready", health.ready),
     path("deliveries/available", views.list_available),
     path("deliveries/mine", views.list_mine),
     path("deliveries/<uuid:delivery_id>/accept", views.accept),

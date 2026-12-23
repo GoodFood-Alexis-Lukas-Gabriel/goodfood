@@ -14,6 +14,7 @@ import pytest
 import uvicorn
 from delivery_requests import create_delivery
 from django.core.asgi import get_asgi_application
+from prometheus_client import REGISTRY
 from pymongo.errors import AutoReconnect
 
 from deliveries import tracking_stream
@@ -197,3 +198,15 @@ def test_many_open_streams_do_not_block_the_service(open_stream, store, position
     finally:
         for stream in streams:
             stream.__exit__(None, None, None)
+
+
+def test_open_streams_are_counted(open_stream, accepted):
+    def open_count() -> float:
+        return REGISTRY.get_sample_value("goodfood_tracking_streams")
+
+    before = open_count()
+    with open_stream(accepted) as stream:
+        next_tracking(stream)
+        assert open_count() == before + 1
+
+    wait_until(lambda: open_count() == before)

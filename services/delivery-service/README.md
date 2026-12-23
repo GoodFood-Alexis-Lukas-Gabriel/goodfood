@@ -4,8 +4,8 @@ Missions de livraison et suivi GPS (MongoDB). Stack : **Python 3.13, Django** (d
 [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
 > **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que le suivi GPS (GF-52),
-> son flux temps réel (GF-53) et un trajet de démonstration (GF-54), testés en CI mais jamais déployés ni essayés à travers la gateway. L'image, les sondes et les
-> métriques (GF-55) viendront ensuite.
+> son flux temps réel (GF-53) et un trajet de démonstration (GF-54). L'image, les sondes, les métriques et le chart Helm
+> (GF-55) aussi. Tout est testé en CI, mais rien n'est encore déployé dans Minikube ni essayé à travers la gateway.
 
 ## Organisation
 
@@ -53,7 +53,7 @@ delivery-service/
 ## Messages de la Saga
 
 Le contrat est dans [`apis/asyncapi/delivery-service.v1.yaml`](../../apis/asyncapi/delivery-service.v1.yaml). La commande
-`run_messaging` lit les demandes et publie les événements, un message à la fois.
+`run_service` lit les demandes et publie les événements, un message à la fois.
 
 | Situation | Ce qui se passe |
 |---|---|
@@ -123,6 +123,17 @@ Pour voir le livreur avancer sans téléphone, une fois le repas récupéré :
 uv run python src/manage.py simulate_courier <orderId> --duration 120
 ```
 
+## Exploitation
+
+- **Un seul processus** : `run_service` lance l'API, les flux de suivi, les messages de la Saga et les métriques.
+- **Sondes**, sans jeton : `/health/live` (le processus répond) et `/health/ready` (MongoDB répond aussi).
+- **Métriques** : `/metrics`, sur le port de gestion (8081), que la gateway ne publie pas. Missions par statut, positions
+  reçues, flux ouverts, messages reçus et publiés.
+- **Arrêt** : le message en cours est terminé, puis les flux encore ouverts sont coupés au bout de 5 s. Le client se
+  reconnecte à un autre pod.
+- **Helm** : chart [`delivery-service`](../../infra/helm/charts/delivery-service/values.yaml). Il attend deux Secrets créés
+  hors Git : l'adresse de MongoDB et celle de RabbitMQ.
+
 ## Commandes
 
 Depuis ce dossier, avec [uv](https://docs.astral.sh/uv/) :
@@ -132,11 +143,8 @@ uv sync
 uv run ruff check .
 uv run pytest          # Docker requis : MongoDB et RabbitMQ jetables
 
-# Lancer l'API : définir les variables d'env.example, puis
-uv run uvicorn --app-dir src config.asgi:application --port 8000 --lifespan off --timeout-graceful-shutdown 5
-
-# Dans un autre terminal, avec les mêmes variables : les messages de la Saga
-uv run python src/manage.py run_messaging      # Ctrl+C pour arrêter
+# Lancer le service : définir les variables d'env.example, puis
+uv run python src/manage.py run_service      # Ctrl+C pour arrêter
 ```
 
 Sans Docker, définir `MONGODB_URL` : les tests utilisent alors ce serveur. Ils y créent puis suppriment des bases

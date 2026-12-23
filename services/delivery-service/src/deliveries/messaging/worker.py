@@ -24,6 +24,7 @@ from deliveries.messaging.topology import (
     RETRY_QUEUE,
     declare_topology,
 )
+from deliveries.metrics import MESSAGES_HANDLED
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +75,7 @@ def process_message(channel: BlockingChannel, properties: pika.BasicProperties, 
     except UnprocessableMessageError as error:
         logger.error("Message mis en DLQ (%s) : %s", DEAD_LETTER_QUEUE, error)
         republish(channel, DEAD_LETTER_EXCHANGE, DEAD_LETTER_QUEUE, properties, body, {ERROR_HEADER: str(error)})
+        MESSAGES_HANDLED.labels("dead_lettered").inc()
         return
 
     try:
@@ -81,6 +83,7 @@ def process_message(channel: BlockingChannel, properties: pika.BasicProperties, 
     except Exception as error:
         retry_or_give_up(channel, properties, body, request, error)
         return
+    MESSAGES_HANDLED.labels("applied" if was_created else "already_done").inc()
     logger.info(
         "Demande %s %s (commande %s, corrélation %s)",
         request.request_id,
@@ -110,10 +113,12 @@ def retry_or_give_up(
     )
     if retry_count < settings.RABBITMQ_MAX_RETRIES:
         republish(channel, DEFAULT_EXCHANGE, RETRY_QUEUE, properties, body, {RETRY_COUNT_HEADER: retry_count + 1})
+        MESSAGES_HANDLED.labels("retried").inc()
         return
 
     reason = "DATABASE_UNAVAILABLE" if database_unavailable else "INTERNAL_ERROR"
     publish_delivery_failed(channel, request, reason)
+    MESSAGES_HANDLED.labels("failed").inc()
     logger.error("Mission impossible à créer (%s) pour la commande %s", reason, request.order_id)
 
 

@@ -7,6 +7,7 @@ from pymongo import ASCENDING, DESCENDING, GEOSPHERE
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
 
+from deliveries.metrics import POSITIONS
 from deliveries.position import Position
 
 
@@ -35,6 +36,7 @@ class PositionStore:
         except DuplicateKeyError:
             # Déjà enregistrée : le téléphone n'avait pas reçu notre réponse.
             return
+        POSITIONS.inc()
 
     def latest(self, delivery_id: UUID) -> Position | None:
         """La position relevée le plus tard, même si une plus ancienne est arrivée après elle."""

@@ -9,6 +9,7 @@ from collections.abc import AsyncIterator, Callable
 from pymongo.errors import PyMongoError
 
 from deliveries.delivery import DeliveryStatus
+from deliveries.metrics import TRACKING_STREAMS
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +20,13 @@ KEEP_ALIVE_SECONDS = 15
 
 
 async def stream_tracking(read_tracking: Callable[[], dict], token_expires_at: float) -> AsyncIterator[str]:
+    """Le flux de suivi, compté dans les métriques tant qu'il est ouvert."""
+    with TRACKING_STREAMS.track_inprogress():
+        async for event in tracking_events(read_tracking, token_expires_at):
+            yield event
+
+
+async def tracking_events(read_tracking: Callable[[], dict], token_expires_at: float) -> AsyncIterator[str]:
     """
     Envoie le suivi à la connexion, puis à chaque changement. Se termine quand la commande est livrée, quand le jeton
     expire ou quand la base ne répond plus : le client se reconnecte alors, et reçoit d'abord l'état actuel.

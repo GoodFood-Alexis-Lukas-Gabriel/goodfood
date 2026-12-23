@@ -6,6 +6,12 @@ INSTALLED_APPS = ["deliveries"]
 MIDDLEWARE = ["deliveries.access.AccessMiddleware", "deliveries.problems.ProblemMiddleware"]
 ROOT_URLCONF = "config.urls"
 
+# Port de l'API (missions, suivi, sondes) et port de gestion (/metrics), que la gateway ne publie pas.
+HTTP_PORT = int(os.environ.get("HTTP_PORT", "8080"))
+METRICS_PORT = int(os.environ.get("METRICS_PORT", "8081"))
+# Le poste local seulement, par défaut. L'image Docker ouvre le service au réseau du cluster.
+BIND_ADDRESS = os.environ.get("BIND_ADDRESS", "127.0.0.1")
+
 # L'adresse contient un mot de passe : ne jamais l'écrire dans les logs.
 MONGODB_URL = os.environ.get("MONGODB_URL", "mongodb://localhost:27017")
 MONGODB_DATABASE = os.environ.get("MONGODB_DATABASE", "deliveries")

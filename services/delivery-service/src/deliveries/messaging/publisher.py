@@ -11,6 +11,7 @@ from deliveries.delivery import DeliveryRequest
 from deliveries.delivery_store import DeliveryStore
 from deliveries.messaging.envelope import MessageEnvelope
 from deliveries.messaging.topology import EVENT_ROUTING_KEYS, EVENTS_EXCHANGE
+from deliveries.metrics import MESSAGES_PUBLISHED
 
 
 def publish_pending_events(channel: BlockingChannel, store: DeliveryStore) -> None:
@@ -66,3 +67,4 @@ def publish(channel: BlockingChannel, event: MessageEnvelope) -> None:
             timestamp=int(event.occurred_at.timestamp()),
         ),
     )
+    MESSAGES_PUBLISHED.labels(event.event_type).inc()

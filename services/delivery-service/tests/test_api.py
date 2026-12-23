@@ -12,7 +12,7 @@ from fake_keycloak import new_private_key
 from jsonschema import Draft202012Validator
 
 from config.urls import urlpatterns
-from deliveries import views
+from deliveries import health, views
 from deliveries.database import mission_database
 from deliveries.delivery import DeliveryStatus
 from deliveries.tokens import TokenVerifier
@@ -136,8 +136,15 @@ def test_the_contract_lists_every_route():
         "/" + str(route.pattern).replace("<uuid:delivery_id>", "{deliveryId}").replace("<uuid:order_id>", "{orderId}")
         for route in urlpatterns
     }
+    probes = {"/health/live", "/health/ready"}
 
-    assert served_paths == set(CONTRACT["paths"])
+    assert served_paths == set(CONTRACT["paths"]) | probes
+
+
+def test_only_the_probes_are_public():
+    public_views = {route.callback for route in urlpatterns if hasattr(route.callback, "is_public")}
+
+    assert public_views == {health.live, health.ready}
 
 
 @pytest.mark.parametrize(("method", "path", "role"), refused_calls())

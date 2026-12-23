@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "delivery-service.fullname" . }}
+  labels:
+    {{- include "delivery-service.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "delivery-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "delivery-service.labels" . | nindent 8 }}
+        app.kubernetes.io/component: api
+      {{- if .Values.metrics.prometheusAnnotations }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.ports.management | quote }}
+        prometheus.io/path: /metrics
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      securityContext:
+        {{- include "delivery-service.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: delivery-service
+          image: {{ include "delivery-service.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.ports.http }}
+            - name: management
+              containerPort: {{ .Values.ports.management }}
+          env:
+            - name: HTTP_PORT
+              value: {{ .Values.ports.http | quote }}
+            - name: METRICS_PORT
+              value: {{ .Values.ports.management | quote }}
+            - name: RABBITMQ_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "rabbitmq.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.rabbitmq.existingSecret }}
+                  key: {{ .Values.rabbitmq.uriKey }}
+            - name: RABBITMQ_RETRY_DELAY_MS
+              value: {{ .Values.rabbitmq.retryDelayMilliseconds | quote }}
+            - name: RABBITMQ_MAX_RETRIES
+              value: {{ .Values.rabbitmq.maxRetries | quote }}
+            - name: MONGODB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "mongodb.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.mongodb.existingSecret }}
+                  key: {{ .Values.mongodb.uriKey }}
+            - name: MONGODB_DATABASE
+              value: {{ .Values.mongodb.database | quote }}
+            - name: AUTH_AUTHORITY
+              value: {{ required "auth.authority est obligatoire (URL du realm Keycloak)" .Values.auth.authority | quote }}
+            - name: AUTH_REQUIRE_HTTPS
+              value: {{ .Values.auth.requireHttps | quote }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "delivery-service.securityContext" . | nindent 12 }}
+          volumeMounts:
+            # Le système de fichiers est en lecture seule : Python écrit ici ses fichiers temporaires.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

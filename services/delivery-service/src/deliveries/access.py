@@ -1,4 +1,4 @@
-"""Qui peut appeler quelle route. Tout est refusé par défaut : chaque route déclare ses rôles avec `allow_roles`."""
+"""Qui peut appeler quelle route. Tout est refusé par défaut : chaque route déclare `allow_roles` ou `public`."""
 
 import logging
 from collections.abc import Callable
@@ -25,6 +25,12 @@ def allow_roles(*roles: str) -> Callable:
     return declare
 
 
+def public(view: Callable) -> Callable:
+    """Ouvre la route à tous, sans jeton. Réservé aux sondes de Kubernetes."""
+    view.is_public = True
+    return view
+
+
 class AccessMiddleware:
     """Vérifie le jeton, puis le rôle, avant chaque route. L'utilisateur est ensuite dans `request.identity`."""
 
@@ -37,6 +43,8 @@ class AccessMiddleware:
         return self.get_response(request)
 
     def process_view(self, request: HttpRequest, view: Callable, args, kwargs) -> HttpResponse | None:
+        if getattr(view, "is_public", False):
+            return None
         try:
             identity = self._verifier.identify(request.headers.get("Authorization", ""))
         except InvalidTokenError:
