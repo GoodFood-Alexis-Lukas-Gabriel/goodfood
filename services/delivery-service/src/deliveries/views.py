@@ -11,7 +11,8 @@ from django.views.decorators.http import require_GET, require_POST
 
 from deliveries.access import ADMIN_ROLE, COURIER_ROLE, CUSTOMER_ROLE, allow_roles
 from deliveries.database import delivery_store, position_store
-from deliveries.delivery import Delivery, NotOwnOrderError
+from deliveries.delivery import Delivery, NotAssignedCourierError, NotOwnOrderError
+from deliveries.demo_route import ATTRIBUTION, ROUTE
 from deliveries.position import Position, read_position
 from deliveries.tokens import Identity
 from deliveries.tracking import record_position
@@ -72,6 +73,23 @@ def stream_order(request: HttpRequest, order_id: UUID) -> StreamingHttpResponse:
     check_can_track(request.identity, order_id)
     events = stream_tracking(partial(read_tracking, order_id), request.identity.token_expires_at)
     return StreamingHttpResponse(events, content_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+@allow_roles(COURIER_ROLE, CUSTOMER_ROLE, ADMIN_ROLE)
+@require_GET
+def show_route(request: HttpRequest, delivery_id: UUID) -> JsonResponse:
+    """Le trajet à afficher. Le même pour toutes les livraisons : trajet de démonstration (décision D-05)."""
+    check_can_see_route(request.identity, delivery_store().get(delivery_id))
+    path = [{"longitude": longitude, "latitude": latitude} for longitude, latitude in ROUTE]
+    return JsonResponse({"start": path[0], "destination": path[-1], "path": path, "attribution": ATTRIBUTION})
+
+
+def check_can_see_route(identity: Identity, delivery: Delivery) -> None:
+    is_assigned_courier = COURIER_ROLE in identity.roles and delivery.courier_id == identity.user_id
+    is_own_order = CUSTOMER_ROLE in identity.roles and delivery.customer_id == identity.user_id
+    if is_assigned_courier or is_own_order or ADMIN_ROLE in identity.roles:
+        return
+    raise NotAssignedCourierError if COURIER_ROLE in identity.roles else NotOwnOrderError
 
 
 def check_can_track(identity: Identity, order_id: UUID) -> None:

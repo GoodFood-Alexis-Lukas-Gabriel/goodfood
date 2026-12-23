@@ -98,7 +98,7 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 2. Choix du runtime Jakarta EE : sans objet depuis le passage à Python (Django) (livret Scrum, D-09).
 3. Répartition des applications React Web et React Native : décidée le 23/12/2026 (livret Scrum, D-03).
 4. Technologie temps réel de Delivery Service : SSE, avec repli par polling, décidé le 23/12/2026 (livret Scrum, D-04).
-5. Provider d'itinéraire simulé.
+5. Provider d'itinéraire simulé : un trajet fixe à Lille, décidé le 23/12/2026 (livret Scrum, D-05).
 6. Responsable de RabbitMQ et des contrats AsyncAPI : décidé le 23/12/2026 (livret Scrum, D-06).
 7. Responsable de Prometheus/Grafana et du test de charge : décidé le 23/12/2026 (livret Scrum, D-07).
 8. Deuxième solution CI/CD demandée dans la consigne écrite : Jenkins, décidé le 22/12/2026 (livret Scrum, D-08).

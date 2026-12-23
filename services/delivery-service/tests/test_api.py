@@ -118,6 +118,7 @@ def test_an_unknown_delivery_or_route_is_reported(api, as_courier):
 def refused_calls() -> list[tuple[str, str, str | None]]:
     """Chaque route du contrat, sans jeton puis avec chaque rôle qui n'y a pas droit."""
     allowed_roles_by_path = {
+        "/deliveries/{deliveryId}/route": {"COURIER", "CUSTOMER", "ADMIN"},
         "/deliveries/by-order/{orderId}": {"CUSTOMER", "ADMIN"},
         "/deliveries/by-order/{orderId}/stream": {"CUSTOMER", "ADMIN"},
     }

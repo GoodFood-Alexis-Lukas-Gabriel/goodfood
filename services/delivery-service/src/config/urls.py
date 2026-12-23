@@ -9,6 +9,7 @@ urlpatterns = [
     path("deliveries/<uuid:delivery_id>/pickup", views.confirm_pickup),
     path("deliveries/<uuid:delivery_id>/complete", views.confirm_delivery),
     path("deliveries/<uuid:delivery_id>/positions", views.send_position),
+    path("deliveries/<uuid:delivery_id>/route", views.show_route),
     path("deliveries/by-order/<uuid:order_id>", views.track_order),
     path("deliveries/by-order/<uuid:order_id>/stream", views.stream_order),
 ]

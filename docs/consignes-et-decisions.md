@@ -107,7 +107,6 @@ Cette observation datée doit être revérifiée lors des prochaines tâches.
 | Éventuelles nouvelles consignes de l'intervenant | Aucune règle d'usage IA supplémentaire explicitement confirmée ; demander sa source si une tâche en dépend. L'archive ne vaut pas validation du POC actuel. |
 | Paire de solutions techniques à comparer | À préciser avant de préparer la démonstration comparative (GF-95). |
 | Calendrier réel | Le PDF prévoit 5 jours de travail et 1 jour d'oral ; le pilotage propose les sprints 0 à 4 sans dates. Demander le calendrier avant d'établir un planning. |
-| Transport du suivi GPS et provider d'itinéraire | À décider avant une implémentation qui dépend de ce choix. |
 | Place de Notification dans la preuve des trois stacks | Bonus métier, mais le cadrage demande son démarrage et la consommation d'un événement pour sécuriser la démonstration Spring Boot. Ne pas l'écarter silencieusement. |
 
 Une réponse n'est à redemander que si elle manque encore ou si le contexte a changé.

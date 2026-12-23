@@ -3,8 +3,8 @@
 Missions de livraison et suivi GPS (MongoDB). Stack : **Python 3.13, Django** (décisions D-01 et D-09 du
 [livret Scrum](../../docs/livret-scrum.md)), responsable : Lukas.
 
-> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que le suivi GPS (GF-52) et
-> son flux temps réel (GF-53), testés en CI mais jamais déployés ni essayés à travers la gateway. L'image, les sondes et les
+> **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que le suivi GPS (GF-52),
+> son flux temps réel (GF-53) et un trajet de démonstration (GF-54), testés en CI mais jamais déployés ni essayés à travers la gateway. L'image, les sondes et les
 > métriques (GF-55) viendront ensuite.
 
 ## Organisation
@@ -25,6 +25,7 @@ delivery-service/
 ├── src/deliveries/position_store.py  historique des positions dans MongoDB
 ├── src/deliveries/tracking.py        qui peut envoyer une position, et quand
 ├── src/deliveries/tracking_stream.py flux temps réel du suivi (SSE)
+├── src/deliveries/demo_route.py      trajet de démonstration, le même pour toutes les livraisons
 ├── src/deliveries/database.py        connexion à MongoDB
 ├── src/deliveries/messaging/         messages de la Saga : enveloppe, files, lecture, publication, boucle
 └── tests/                      tests, sur de vrais MongoDB et RabbitMQ
@@ -79,6 +80,7 @@ Le contrat est dans [`apis/openapi/delivery-service.v1.json`](../../apis/openapi
 | `POST /deliveries/{id}/pickup` | Confirmer la récupération au restaurant |
 | `POST /deliveries/{id}/complete` | Confirmer la remise au client |
 | `POST /deliveries/{id}/positions` | Envoyer sa position |
+| `GET /deliveries/{id}/route` | Pour le livreur et le client : départ, destination et trajet à afficher |
 | `GET /deliveries/by-order/{orderId}` | Pour le client : statut et dernière position du livreur |
 | `GET /deliveries/by-order/{orderId}/stream` | Le même suivi, en temps réel (SSE) |
 
@@ -108,6 +110,18 @@ Le flux SSE (décision D-04) envoie l'état actuel à la connexion, puis chaque 
   `GET /deliveries/by-order/{orderId}` à intervalle régulier.
 - **Navigateur** : lire le flux avec `fetch`, car le jeton passe par l'en-tête `Authorization`.
 - **Gateway** (GF-32) : la route ne doit pas avoir de délai de réponse maximal.
+
+### Trajet de démonstration
+
+Le trajet est fixe, à Lille, sans appel à un fournisseur de cartes (décision D-05). Il ne dépend pas des adresses de la
+commande. Afficher la mention `attribution` avec lui : ses points viennent d'OpenStreetMap
+([recherche](../../docs/recherches/demo-route.md)).
+
+Pour voir le livreur avancer sans téléphone, une fois le repas récupéré :
+
+```bash
+uv run python src/manage.py simulate_courier <orderId> --duration 120
+```
 
 ## Commandes
 
