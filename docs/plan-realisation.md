@@ -16,8 +16,9 @@ Le développeur Spring Boot prend en charge uniquement :
 - charts Helm ;
 - GitHub Actions ;
 - déploiement automatisé dans Minikube ;
+- installation de RabbitMQ (D-06, §2.1) et des bases de Catalog et d'Order ;
 - configuration du HPA et de Metrics Server ;
-- gestion des secrets nécessaires à Keycloak et Mailjet.
+- gestion des secrets nécessaires à Keycloak, Mailjet et Stripe.
 
 ### Points d'intégration
 
@@ -27,11 +28,10 @@ Le développeur Spring Boot prend en charge uniquement :
 - raccordement de Notification Service à RabbitMQ ;
 - documentation de lancement et de démonstration.
 
-## 2. Travail restant à répartir entre les deux autres développeurs
+## 2. Travail réparti entre les deux autres développeurs
 
-Cette section constitue la base du backlog Jira. Les responsables restent à
-désigner, sauf pour le lot Spring Boot défini dans la section précédente et
-pour les services déjà attribués par la décision D-01 (§2.1).
+Cette section constitue la base du backlog Jira. Qui prend quoi est décidé dans
+le livret Scrum (§2.1).
 
 Chaque tâche Jira doit contenir :
 
@@ -49,11 +49,11 @@ Definition of Done décrite plus bas.
 
 ### 2.1 Contraintes de répartition
 
-La répartition des services est la décision D-01 du
-[livret Scrum](livret-scrum.md) : la Saga, l'application web et l'application
-mobile restent à répartir.
+La répartition est décidée dans le [livret Scrum](livret-scrum.md) (§5) : D-01
+pour les services, D-03 pour le web et le mobile, D-06 pour RabbitMQ et ses
+contrats, D-07 pour la supervision et le test de charge.
 
-Les deux développeurs restants doivent se répartir :
+Elle couvre :
 
 - Python (Django) ;
 - ASP.NET Core/C# ;
