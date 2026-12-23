@@ -13,10 +13,10 @@ public interface ISagaEventHandler
 }
 
 /// <summary>
-/// Applique un événement reçu à la Saga de sa commande. Le nouvel état et les commandes à
-/// envoyer (outbox) sont enregistrés dans la même transaction. La ligne de la Saga est
-/// verrouillée (FOR UPDATE) le temps du traitement : un événement et un délai dépassé, traités
-/// en même temps par deux pods, passent l'un après l'autre.
+/// Applique un événement reçu à la Saga de sa commande. Le nouvel état, les commandes à envoyer
+/// (outbox) et l'eventId reçu (inbox) sont enregistrés dans la même transaction. La ligne de la
+/// Saga est verrouillée (FOR UPDATE) le temps du traitement : deux événements, ou un événement
+/// et un délai dépassé, traités en même temps par deux pods, passent l'un après l'autre.
 /// </summary>
 public class SagaEventHandler(
     SagaDbContext db,
@@ -38,6 +38,15 @@ public class SagaEventHandler(
         var now = clock.GetUtcNow();
 
         SagaStep step;
+        // Lu après le verrou : un pod qui traitait le même message en même temps a fini, et son
+        // eventId est visible. Un message déjà traité a sa Saga, car un message refusé n'est pas gardé.
+        if (saga is not null && await db.ProcessedMessages.AnyAsync(m => m.EventId == envelope.EventId, cancellationToken))
+        {
+            step = SagaStep.Ignored(saga.State, "message déjà traité (même eventId)");
+            SagaStepLog.Write(logger, saga, step);
+            return step;
+        }
+
         if (envelope.EventType == SagaMessages.OrderPlaced)
         {
             if (saga is not null)
@@ -61,6 +70,7 @@ public class SagaEventHandler(
         }
 
         db.OutboxMessages.AddRange(step.Commands.Select(command => OutboxMessage.For(saga, command, now)));
+        db.ProcessedMessages.Add(new ProcessedMessage(envelope, now));
         try
         {
             await db.SaveChangesAsync(cancellationToken);
