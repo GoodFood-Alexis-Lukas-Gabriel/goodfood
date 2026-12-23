@@ -290,6 +290,11 @@ Scénarios d'échec :
 3. redémarrage d'un pod ;
 4. éventuelle redelivery RabbitMQ sans doublon.
 
+Comparaison de deux solutions techniques, en trois minutes et hors du cluster :
+RabbitMQ et Kafka reçoivent les mêmes messages de la Saga. Le déroulé, la mémoire
+à prévoir et le plan de secours sont dans son
+[README](../tests/comparisons/broker/README.md#la-démonstration-en-trois-minutes).
+
 ### Tâche : préparer les preuves
 
 Sous-tâches :
