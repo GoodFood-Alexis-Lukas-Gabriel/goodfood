@@ -23,6 +23,7 @@ from deliveries.delivery import (
 )
 
 AVAILABLE_LIST_LIMIT = 50
+IN_PROGRESS_STATUSES = [DeliveryStatus.ACCEPTED, DeliveryStatus.PICKED_UP, DeliveryStatus.IN_TRANSIT]
 
 
 class DeliveryStore:
@@ -33,6 +34,7 @@ class DeliveryStore:
         """Crée les index manquants. L'index unique garantit une seule mission par commande."""
         self._deliveries.create_index("orderId", unique=True)
         self._deliveries.create_index([("status", ASCENDING), ("createdAt", ASCENDING)])
+        self._deliveries.create_index([("courierId", ASCENDING), ("status", ASCENDING)])
 
     def create(self, request: DeliveryRequest) -> bool:
         """
@@ -80,6 +82,13 @@ class DeliveryStore:
             .sort("createdAt", ASCENDING)
             .limit(AVAILABLE_LIST_LIMIT)
         )
+        return [to_delivery(document) for document in documents]
+
+    def list_in_progress(self, courier_id: str) -> list[Delivery]:
+        """Les missions acceptées par ce livreur et pas encore livrées, la plus ancienne d'abord."""
+        documents = self._deliveries.find(
+            {"courierId": courier_id, "status": {"$in": IN_PROGRESS_STATUSES}},
+        ).sort("createdAt", ASCENDING)
         return [to_delivery(document) for document in documents]
 
     def accept(self, delivery_id: UUID, courier_id: str) -> Delivery:

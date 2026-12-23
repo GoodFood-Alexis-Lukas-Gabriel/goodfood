@@ -555,11 +555,10 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Cas : Léa change l'identifiant de commande dans l'abonnement du canal temps
   réel et voit le livreur de Marc approcher de chez lui ; ou son jeton expire
   pendant le suivi et la connexion reste ouverte.
-- Probabilité 1 : la gateway, qui route le WebSocket (architecture §1), refuse
+- Probabilité 1 : la gateway, qui route le flux SSE (architecture §1), refuse
   d'office une connexion sans jeton une fois réglée. Changer l'abonnement d'un
   canal temps réel demande bien plus qu'un numéro dans une URL (AUTH-2) :
-  quasi aucun utilisateur n'y pensera. La technologie temps réel reste à
-  choisir.
+  quasi aucun utilisateur n'y pensera.
 - Impact 2 : une seule livraison vue par une autre personne, vite réglé, comme
   AUTH-2 ; le jeton expiré ne montre que sa propre livraison (impact 1). Il
   monterait à 3 si le canal diffusait toutes les positions à tous les abonnés.

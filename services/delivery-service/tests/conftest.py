@@ -1,11 +1,17 @@
 import os
 from uuid import uuid4
 
+import django
 import pytest
+from django.test import Client, override_settings
+from fake_keycloak import FakeKeycloak
 from testcontainers.community.mongodb import MongoDbContainer
 
-from deliveries.database import connect
+from deliveries.database import connect, delivery_store
 from deliveries.delivery_store import DeliveryStore
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+django.setup()
 
 MONGODB_IMAGE = "mongo:8.0"
 
@@ -32,6 +38,27 @@ def database(mongodb_url):
 
 @pytest.fixture
 def store(database):
-    delivery_store = DeliveryStore(database)
-    delivery_store.create_indexes()
-    return delivery_store
+    new_store = DeliveryStore(database)
+    new_store.create_indexes()
+    return new_store
+
+
+@pytest.fixture
+def keycloak():
+    with FakeKeycloak() as server:
+        yield server
+
+
+@pytest.fixture
+def api(mongodb_url, database, keycloak):
+    """Client HTTP du service entier, branché sur le faux Keycloak et sur la base du test."""
+    with override_settings(
+        MONGODB_URL=mongodb_url,
+        MONGODB_DATABASE=database.name,
+        AUTH_AUTHORITY=keycloak.authority,
+        AUTH_REQUIRE_HTTPS=False,
+    ):
+        delivery_store.cache_clear()
+        # Une erreur imprévue doit donner la réponse 500 du service, pas une exception dans le test.
+        yield Client(raise_request_exception=False)
+        delivery_store.cache_clear()

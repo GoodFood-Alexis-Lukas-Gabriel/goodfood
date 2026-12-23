@@ -1,0 +1,14 @@
+from django.urls import path
+
+from deliveries import views
+
+urlpatterns = [
+    path("deliveries/available", views.list_available),
+    path("deliveries/mine", views.list_mine),
+    path("deliveries/<uuid:delivery_id>/accept", views.accept),
+    path("deliveries/<uuid:delivery_id>/pickup", views.confirm_pickup),
+    path("deliveries/<uuid:delivery_id>/complete", views.confirm_delivery),
+]
+
+handler404 = "deliveries.problems.not_found"
+handler500 = "deliveries.problems.server_error"

@@ -5,40 +5,21 @@ from threading import Barrier
 from uuid import uuid4
 
 import pytest
+from delivery_requests import create_delivery, new_request
 
 from deliveries.delivery import (
     AlreadyAcceptedError,
     Delivery,
     DeliveryNotFoundError,
-    DeliveryRequest,
     DeliveryStatus,
     InvalidTransitionError,
     NotAssignedCourierError,
 )
-from deliveries.delivery_store import AVAILABLE_LIST_LIMIT, DeliveryStore
+from deliveries.delivery_store import AVAILABLE_LIST_LIMIT
 
 COURIER = "courier-1"
 OTHER_COURIER = "courier-2"
 SIMULTANEOUS_CALLS = 20
-
-
-def new_request() -> DeliveryRequest:
-    return DeliveryRequest(
-        request_id=uuid4(),
-        correlation_id="correlation-1",
-        order_id=uuid4(),
-        customer_id="customer-1",
-        restaurant_id=uuid4(),
-        restaurant_name="GoodFood Lille",
-        pickup_address={"street": "12 rue Faidherbe", "city": "Lille"},
-        delivery_address={"street": "3 rue Nationale", "postalCode": "59000", "city": "Lille", "country": "FR"},
-    )
-
-
-def create_delivery(store: DeliveryStore) -> Delivery:
-    request = new_request()
-    store.create(request)
-    return next(delivery for delivery in store.list_available() if delivery.order_id == request.order_id)
 
 
 def published_events(database) -> list[str]:
@@ -125,6 +106,17 @@ def test_the_list_of_available_deliveries_is_bounded(store):
         store.create(new_request())
 
     assert len(store.list_available()) == AVAILABLE_LIST_LIMIT
+
+
+def test_a_courier_finds_only_their_own_deliveries_in_progress(store):
+    mine, finished, other = (create_delivery(store) for _ in range(3))
+    store.accept(mine.id, COURIER)
+    store.accept(finished.id, COURIER)
+    store.confirm_pickup(finished.id, COURIER)
+    store.confirm_delivery(finished.id, COURIER)
+    store.accept(other.id, OTHER_COURIER)
+
+    assert [delivery.id for delivery in store.list_in_progress(COURIER)] == [mine.id]
 
 
 def test_only_one_of_many_simultaneous_couriers_gets_the_delivery(store):

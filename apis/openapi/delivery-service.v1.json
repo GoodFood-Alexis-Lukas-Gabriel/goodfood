@@ -1,0 +1,496 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "GoodFood Delivery API",
+    "description": "Missions du livreur. Le livreur est toujours celui du jeton. Publiée par la gateway (GF-28).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/deliveries/available": {
+      "get": {
+        "tags": [
+          "Deliveries"
+        ],
+        "operationId": "ListAvailableDeliveries",
+        "summary": "Lister les missions à prendre (50 au plus)",
+        "description": "Sans les indications du client, montrées seulement une fois la mission acceptée.",
+        "responses": {
+          "200": {
+            "description": "Les missions, la plus ancienne d'abord",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Delivery"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "L'utilisateur n'est pas livreur (ROLE_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/deliveries/mine": {
+      "get": {
+        "tags": [
+          "Deliveries"
+        ],
+        "operationId": "ListMyDeliveries",
+        "summary": "Lister ses missions en cours",
+        "description": "Les missions acceptées et pas encore livrées, par exemple pour les retrouver après un redémarrage de l'application.",
+        "responses": {
+          "200": {
+            "description": "Les missions, la plus ancienne d'abord",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Delivery"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "L'utilisateur n'est pas livreur (ROLE_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/deliveries/{deliveryId}/accept": {
+      "post": {
+        "tags": [
+          "Deliveries"
+        ],
+        "operationId": "AcceptDelivery",
+        "summary": "Accepter une mission",
+        "description": "Le premier livreur l'obtient. Répéter la demande ne change rien : la mission est rendue telle quelle (200).",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La mission à jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivery"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "L'utilisateur n'est pas livreur (ROLE_NOT_ALLOWED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mission inconnue (DELIVERY_NOT_FOUND)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Un autre livreur a déjà pris la mission (ALREADY_ACCEPTED)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/deliveries/{deliveryId}/pickup": {
+      "post": {
+        "tags": [
+          "Deliveries"
+        ],
+        "operationId": "ConfirmPickup",
+        "summary": "Confirmer la récupération au restaurant",
+        "description": "Répéter la demande ne change rien : la mission est rendue telle quelle (200).",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La mission à jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivery"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "L'utilisateur n'est pas livreur (ROLE_NOT_ALLOWED), ou un autre livreur a cette mission (NOT_ASSIGNED_COURIER)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mission inconnue (DELIVERY_NOT_FOUND)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La mission n'en est pas à cette étape (INVALID_TRANSITION)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    },
+    "/deliveries/{deliveryId}/complete": {
+      "post": {
+        "tags": [
+          "Deliveries"
+        ],
+        "operationId": "ConfirmDelivery",
+        "summary": "Confirmer la remise au client",
+        "description": "Répéter la demande ne change rien : la mission est rendue telle quelle (200).",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "La mission à jour",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Delivery"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, expiré ou invalide",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "L'utilisateur n'est pas livreur (ROLE_NOT_ALLOWED), ou un autre livreur a cette mission (NOT_ASSIGNED_COURIER)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Mission inconnue (DELIVERY_NOT_FOUND)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "La mission n'en est pas à cette étape (INVALID_TRANSITION)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de données ou Keycloak injoignable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Delivery": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "orderId",
+          "status",
+          "restaurantName",
+          "pickupAddress",
+          "deliveryAddress"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "enum": [
+              "AVAILABLE",
+              "ACCEPTED",
+              "PICKED_UP",
+              "IN_TRANSIT",
+              "DELIVERED"
+            ]
+          },
+          "restaurantName": {
+            "type": "string"
+          },
+          "pickupAddress": {
+            "$ref": "#/components/schemas/Address"
+          },
+          "deliveryAddress": {
+            "$ref": "#/components/schemas/Address"
+          }
+        }
+      },
+      "Address": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "street",
+          "city"
+        ],
+        "properties": {
+          "street": {
+            "type": "string"
+          },
+          "postalCode": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "country": {
+            "enum": [
+              "FR",
+              "BE",
+              "LU"
+            ]
+          },
+          "instructions": {
+            "type": "string",
+            "description": "Indications du client (étage, digicode…). Absentes tant que la mission n'est pas acceptée."
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "title",
+          "status",
+          "code"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "description": "Code stable, à lire par l'application."
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Jeton Keycloak du realm goodfood, avec le rôle COURIER."
+      }
+    }
+  }
+}

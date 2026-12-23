@@ -2,7 +2,7 @@
 
 ## Question
 
-23/12/2026, pour GF-50 (décision D-04, encore ouverte) : par quel canal envoyer la position du livreur au client, à travers
+23/12/2026, pour GF-50 (SSE choisi ensuite : décision D-04 du [livret Scrum](../livret-scrum.md)) : par quel canal envoyer la position du livreur au client, à travers
 Spring Cloud Gateway, avec un service Django ?
 
 ## Réponse

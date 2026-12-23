@@ -4,11 +4,14 @@ version = "0.1.0"
 description = "Missions de livraison GoodFood"
 requires-python = ">=3.13"
 dependencies = [
+    "django>=5.2,<5.3",
+    "pyjwt[crypto]>=2.10",
     "pymongo>=4.10,<5",
 ]
 
 [dependency-groups]
 dev = [
+    "jsonschema>=4.23",
     "pytest>=8",
     "ruff>=0.9",
     "testcontainers[mongodb]>=4.9",
@@ -26,4 +29,4 @@ testpaths = ["tests"]
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "N", "C90"]
+select = ["E", "F", "W", "I", "B", "UP", "N", "DJ", "C90"]
