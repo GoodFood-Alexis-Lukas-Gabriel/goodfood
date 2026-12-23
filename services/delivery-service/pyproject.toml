@@ -1,0 +1,29 @@
+[project]
+name = "delivery-service"
+version = "0.1.0"
+description = "Missions de livraison GoodFood"
+requires-python = ">=3.13"
+dependencies = [
+    "pymongo>=4.10,<5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.9",
+    "testcontainers[mongodb]>=4.9",
+]
+
+[tool.uv]
+# Même délai que Dependabot (docs/consignes-et-decisions.md) : laisser le temps de repérer une version piégée.
+exclude-newer = "14 days"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "C90"]
