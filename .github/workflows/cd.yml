@@ -101,6 +101,9 @@ jobs:
     needs: images
     if: always() && needs.images.result != 'failure' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read # the cluster pulls our private images
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -132,20 +135,24 @@ jobs:
         with:
           version: ${{ steps.cluster-settings.outputs.helm-version }}
 
+      # Same script as on the team's machines, with the images that the images job
+      # pushed for this commit. A Secret whose value comes from GitHub needs its
+      # own line under env.
       - name: Deploy with Helm
-        run: |
-          set -euxo pipefail
-          chart_file="$(find infra/helm -name Chart.yaml -print -quit 2>/dev/null || true)"
-          if [ -n "$chart_file" ]; then
-            helm upgrade --install goodfood "$(dirname "$chart_file")" \
-              --namespace goodfood --create-namespace --wait --timeout 5m
-          else
-            echo "::notice::No Helm chart under infra/helm yet - deploy skipped (see docs/ci-cd.md)."
-          fi
+        run: bash infra/minikube/deploy-goodfood.sh
+        env:
+          GOODFOOD_ENVIRONMENT: cd
+          GOODFOOD_IMAGE_TAG: sha-${{ github.sha }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # The node's CPU requests tell how much room is left for the next service
+      # (infra/helm/values-cd.yaml).
       - name: Cluster state
         if: always()
-        run: kubectl get pods,svc,hpa -A || true
+        run: |
+          kubectl get pods,svc,hpa -A || true
+          kubectl describe node || true
 
       - name: End-to-end smoke test
         run: |

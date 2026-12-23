@@ -1,0 +1,177 @@
+{{- /*
+Les mots de passe sont tirés à la première installation, puis relus dans leur Secret, comme
+ceux des bases. Chaque compte va aussi dans le fichier que RabbitMQ lit à son démarrage.
+*/}}
+{{- $users := list }}
+{{- $permissions := list }}
+{{- range $account, $settings := .Values.rabbitmq.accounts }}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" $.Release.Namespace $settings.secret }}
+{{- $password = .data.password | b64dec }}
+{{- end }}
+{{- $users = append $users (dict
+  "name" $account
+  "password" $password
+  "tags" ($settings.tags | default list)
+) }}
+{{- $permissions = append $permissions (dict
+  "user" $account
+  "vhost" "/"
+  "configure" $settings.configure
+  "write" $settings.write
+  "read" $settings.read
+) }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $settings.secret }}
+  annotations:
+    # Gardé par « helm uninstall » : un service qui tourne encore se connecte avec.
+    helm.sh/resource-policy: keep
+stringData:
+  username: {{ $account | quote }}
+  password: {{ $password | quote }}
+  uri: {{ printf "amqp://%s:%s@rabbitmq:5672/" $account $password | quote }}
+{{- end }}
+{{- $definitions := dict
+  "users" $users
+  "vhosts" (list (dict "name" "/"))
+  "permissions" $permissions
+  | toJson }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: rabbitmq-definitions
+# data plutôt que stringData : ce Secret change à chaque compte ajouté, et stringData se met
+# mal à jour avec l'écriture côté serveur, celle de Helm 4 (doc de Kubernetes, « Secrets »).
+data:
+  definitions.json: {{ $definitions | b64enc }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rabbitmq-config
+data:
+  20-definitions.conf: |
+    definitions.import_backend = local_filesystem
+    definitions.local.path = /etc/rabbitmq/definitions/definitions.json
+---
+# Le port de la console n'est pas ici : elle n'est pas exposée hors du cluster, on l'ouvre par
+# un tunnel (../README.md).
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  selector:
+    app.kubernetes.io/name: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: amqp
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+spec:
+  serviceName: rabbitmq
+  replicas: 1
+  # Même raison que pour les bases (postgresql.yaml).
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rabbitmq
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rabbitmq
+        app.kubernetes.io/part-of: goodfood
+      annotations:
+        # RabbitMQ ne lit ses comptes qu'à son démarrage : un compte ou un droit changé recrée
+        # le pod.
+        checksum/definitions: {{ $definitions | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # 999 : le compte rabbitmq de l'image.
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rabbitmq
+          image: {{ .Values.rabbitmq.image }}
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: amqp
+              containerPort: 5672
+          env:
+            # Sur le disque, les files et les messages sont rangés sous le nom du nœud : sous un
+            # autre nom, RabbitMQ repartirait vide.
+            - name: RABBITMQ_NODENAME
+              value: rabbit@localhost
+          # RabbitMQ n'ouvre ce port qu'une fois les comptes chargés (4.4.2, rabbit.erl).
+          startupProbe:
+            tcpSocket:
+              port: amqp
+            periodSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: amqp
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: amqp
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.rabbitmq.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/rabbitmq
+            - name: logs
+              mountPath: /var/log/rabbitmq
+            - name: tmp
+              mountPath: /tmp
+            # subPath : l'image range déjà ses propres réglages dans conf.d.
+            - name: config
+              mountPath: /etc/rabbitmq/conf.d/20-definitions.conf
+              subPath: 20-definitions.conf
+              readOnly: true
+            - name: definitions
+              mountPath: /etc/rabbitmq/definitions
+              readOnly: true
+      volumes:
+        - name: logs
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: rabbitmq-config
+        - name: definitions
+          secret:
+            secretName: rabbitmq-definitions
+            # Lisible par le compte 999 (fsGroup), et par personne d'autre.
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.rabbitmq.storage }}

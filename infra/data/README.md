@@ -1,0 +1,143 @@
+# Les bases et RabbitMQ dans le cluster
+
+Ce chart installe ce qui doit répondre avant les services : une instance PostgreSQL par service, et
+RabbitMQ, par lequel les services s'envoient leurs messages.
+[`deploy-goodfood.sh`](../minikube/README.md#déployer) l'installe donc en premier, dans sa propre release
+Helm (décisions D-35 et D-37 du [livret](../../docs/livret-scrum.md)).
+
+Les mots de passe sont tirés au hasard à la première installation, puis gardés. Les Secrets et les disques
+restent même après `helm uninstall` : réinstaller retrouve les données et les messages. Seul
+`minikube delete` efface tout.
+
+## Les bases
+
+Une instance par service : une base coupée n'arrête pas les autres. Pour chaque ligne de `databases`, dans
+[`values.yaml`](values.yaml), le chart crée trois objets du même nom, par exemple `catalog-db` :
+
+| Objet | Ce qu'il apporte |
+|---|---|
+| Secret | Quatre clés : `database`, `username`, `password`, et `connection-string` pour un service .NET |
+| Service | L'adresse de la base dans le cluster : `catalog-db`, port 5432 |
+| StatefulSet | PostgreSQL, dans le pod `catalog-db-0`, avec son disque |
+
+### Ajouter une base
+
+Une ligne de plus sous `databases`, puis relancer `deploy-goodfood.sh`. Par exemple, pour Payment :
+
+```yaml
+  payment-db: payments
+```
+
+À gauche, le nom du Secret que lit le chart du service. À droite, le nom de la base et de son compte.
+
+## RabbitMQ
+
+| Objet | Ce qu'il apporte |
+|---|---|
+| Un Secret par compte, par exemple `order-rabbitmq` | Trois clés : `username`, `password`, et `uri`, l'adresse complète que lit le service |
+| Service `rabbitmq` | L'adresse dans le cluster : `rabbitmq`, port 5672 |
+| StatefulSet `rabbitmq` | RabbitMQ, dans le pod `rabbitmq-0`, avec son disque |
+
+Chaque service crée ses files à son démarrage. Leurs noms suivent la règle
+d'[`apis/asyncapi/`](../../apis/asyncapi/README.md) : ils commencent par celui du service.
+
+### Ajouter un compte
+
+Une entrée de plus sous `rabbitmq.accounts`, puis relancer `deploy-goodfood.sh`. Elle porte le nom du
+service. Par exemple, pour Payment, qui reçoit des commandes et publie des événements comme Order :
+
+```yaml
+    payment-service:
+      secret: payment-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|payment-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|payment-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|payment-service\.commands(\.retry)?)$'
+```
+
+Un service qui fait autre chose demande d'autres droits
+([règle de RabbitMQ](https://www.rabbitmq.com/docs/access-control#authorisation)) :
+
+| Ce que fait le service | `configure` | `write` | `read` |
+|---|---|---|---|
+| Créer une file ou un échange | la file ou l'échange | | |
+| Créer une file qui renvoie ses messages refusés vers un échange | la file | cet échange | la file |
+| Relier sa file à un échange | | la file | l'échange |
+| Lire sa file | | | la file |
+| Publier | | l'échange | |
+
+RabbitMQ redémarre pour lire le nouveau compte ; les files et les messages restent. Retirer une entrée ne
+retire pas le compte : le supprimer aussi [dans la console](#ouvrir-la-console-de-rabbitmq).
+
+## Avant de lancer les commandes suivantes
+
+Coller ces lignes une fois dans le terminal, à la racine du dépôt :
+
+```bash
+source infra/minikube/cluster-settings.sh
+cluster_kubectl() {
+  minikube kubectl -p "$GOODFOOD_MINIKUBE_PROFILE" -- \
+    --context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
+}
+```
+
+Les exemples prennent Catalog et sa base. Pour un autre service, changer `catalog-db` et
+`catalog-service`.
+
+## Vider une base
+
+Par exemple pour revenir à `dev` après avoir essayé la migration d'une branche :
+
+```bash
+cluster_kubectl exec statefulset/catalog-db -- \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"'
+bash infra/minikube/deploy-goodfood.sh
+```
+
+La première commande efface les tables et les données du service ; la seconde relance sa migration, qui
+les recrée. Entre les deux, le service se dit encore « prêt », mais il n'a plus de tables.
+
+## Redonner à une base le mot de passe de son Secret
+
+Un Secret effacé est recréé avec un autre mot de passe, mais la base garde l'ancien sur son disque : elle
+refuse alors son service (« password authentication failed »). Lui donner le nouveau, sans rien perdre :
+
+```bash
+cluster_kubectl rollout restart statefulset/catalog-db
+cluster_kubectl rollout status statefulset/catalog-db
+cluster_kubectl exec statefulset/catalog-db -- \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "ALTER ROLE CURRENT_USER PASSWORD '\''$POSTGRES_PASSWORD'\''"'
+cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
+bash infra/minikube/deploy-goodfood.sh
+```
+
+La base et le service redémarrent pour lire le nouveau mot de passe. Depuis son propre pod, PostgreSQL
+n'en demande pas : c'est ce qui permet de le changer.
+
+## Vérifier qu'un service n'ouvre pas la base d'un autre
+
+Risque ISOL-1 de la [stratégie de tests](../../docs/test-strategy.md). Ici, le compte de Catalog essaie
+d'ouvrir la base d'Order :
+
+```bash
+cluster_kubectl exec statefulset/catalog-db -- \
+  sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -h order-db -U "$POSTGRES_USER" -d orders -c "select 1"'
+```
+
+Attendu : un refus, « password authentication failed for user "catalog" ».
+
+## Ouvrir la console de RabbitMQ
+
+Elle montre les files, leurs messages et leurs lecteurs. Rien ne l'ouvre hors du cluster : on y accède par
+un tunnel, qui n'écoute que sur ce PC. La première commande affiche son mot de passe, la seconde ouvre le
+tunnel ; garder le terminal ouvert :
+
+```bash
+cluster_kubectl get secret rabbitmq-admin -o jsonpath='{.data.password}' | base64 -d; echo
+cluster_kubectl port-forward rabbitmq-0 15672:15672
+```
+
+Puis aller sur `http://localhost:15672`, avec le compte `admin`.
+
+- **Supprimer une file** : *Queues and Streams*, ouvrir la file, puis *Delete*. Ses messages partent avec
+  elle. Son service la recrée, s'il s'en sert encore.
+- **Supprimer un compte** : *Admin*, ouvrir le compte, puis *Delete this user*.

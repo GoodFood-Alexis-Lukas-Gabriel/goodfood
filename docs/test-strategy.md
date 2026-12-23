@@ -339,7 +339,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 | Positions GPS gardées sans limite de durée, ou encore envoyées après la fin de la mission | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe ni durée de conservation ni arrêt de la collecte. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
 | Prix, devise ou TVA propres à chaque pays (France, Belgique, Luxembourg) | Un seul catalogue de démonstration préchargé (§3.1) | Plusieurs pays servis |
 | Un compte créé par inscription reçoit un rôle de trop (ancien AUTH-3) | Pas d'inscription : les comptes sont ceux du realm de démonstration (`demo-client`, `demo-livreur`, `demo-admin`, GF-30), et Customer Service est hors POC (§4) | Une inscription ouverte aux clients |
-| Un service compromis publie ou lit les messages d'un autre (partie retirée d'ISOL-1) | Le cadrage demande un compte par service pour PostgreSQL seulement (GF-72) | Passage en production |
+| Un service compromis publie dans la file d'un autre, reçoit une copie de ses commandes, ou supprime un échange commun (partie retirée d'ISOL-1) | Le cadrage demande un compte par service pour PostgreSQL seulement (GF-72). RabbitMQ a quand même un compte par service, limité à ses files et aux échanges communs (GF-65, D-37) ; l'échange par défaut laisse encore publier dans toute file, le droit de lire `goodfood.commands` laisse recevoir une copie des commandes d'un autre, et le droit de créer un échange laisse aussi le supprimer | Passage en production |
 | Un pod compromis joint des pods qui ne le concernent pas (ancien RES-3) | Le cluster tourne sur un poste local (« orchestration locale avec Minikube », §2) ; l'isolation demandée passe par un compte de base par service (GF-72, testé par ISOL-1) | Un déploiement hors poste local |
 | Une mise à jour efface ou abîme les données de la prod (ancien DEV-7) | Pas de prod : Minikube local, fournisseur cloud hors POC (§2 et §4) | Passage en production |
 | Une sauvegarde existe mais ne se restaure pas (ancien OBS-4) | Le cadrage demande une « sauvegarde minimale documentée » et des données de démonstration recréées par script (GF-72) | Passage en production |
@@ -377,7 +377,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
     que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71
-    (`apis/openapi/` n'a encore qu'un README) et un jeton de `demo-client`,
+    (`apis/openapi/` n'a encore que celui de Catalog) et un jeton de `demo-client`,
     demandé à Keycloak par le job, qui ne doit apparaître ni dans les logs ni
     dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
@@ -387,8 +387,9 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
 - `tests/integration`, `tests/end-to-end` et `tests/performance` ne contiennent
-  encore qu'un README, et aucun service n'a de code : aucun test de ce document
-  n'existe encore.
+  encore qu'un README, et seul Catalog a du code. Ses tests couvrent pour lui
+  AUTH-1 et la partie « rôle » d'AUTH-2 ; aucun autre test de service de ce
+  document n'existe encore.
 
 ## Annexe : justification des cotes
 
@@ -567,6 +568,8 @@ les 17 et 18/12, du score le plus haut au plus bas.
 **ISOL-1, un service se sert de la base d'un autre : 1×1**
 - La partie RabbitMQ (ancien ISOL-2, fusionné le 17/12) est sortie du POC le
   18/12 : le cadrage ne demande un compte par service que pour PostgreSQL (§9).
+  Depuis GF-65, RabbitMQ a aussi un compte par service ; ce qu'il ne couvre pas
+  reste dans les risques acceptés (§9).
 - Cas : le chart Helm de Payment est copié de celui d'Order sans changer
   l'adresse de la base, et Payment lance ses migrations dans la base d'Order.
 - Probabilité 1 : choix de l'équipe. Le compte par service est le mécanisme
