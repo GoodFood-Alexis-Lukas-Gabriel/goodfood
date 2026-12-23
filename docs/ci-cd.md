@@ -80,7 +80,7 @@ Settings → General, réglages que GitHub applique :
 Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du service contienne :
 
 - un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `package.json` ou `pyproject.toml` ;
-- pour un module Python : `uv.lock` et `.python-version`, avec `pytest` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour ou si aucun test n'est trouvé ;
+- pour un module Python : `uv.lock` et `.python-version`, avec `pytest` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
 - un `Dockerfile` (pour être livré par `cd.yml`) ;
 - des tests produisant du JUnit XML / TRX ;
 - à terme, un chart sous `infra/helm` référencé par l'umbrella.

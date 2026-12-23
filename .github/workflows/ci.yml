@@ -92,9 +92,10 @@ jobs:
               npm test --if-present
               npm run build --if-present ;;
             python)
-              uv sync --locked
-              uv run --locked ruff check .
-              uv run --locked pytest --junitxml=test-results/pytest.xml ;;
+              # --no-build: never run a dependency's setup script, only install prebuilt wheels.
+              uv sync --locked --no-build
+              uv run --locked --no-build ruff check .
+              uv run --locked --no-build pytest --junitxml=test-results/pytest.xml ;;
           esac
 
       - name: Publish test report
