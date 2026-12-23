@@ -37,8 +37,8 @@ channels:
     address: payment-service.commands
     description: |
       File de Payment Service, liée à l'exchange goodfood.commands par la routing key
-      payment.initiate. Erreur passagère : payment-service.commands.retry. Après 3 essais ou message
-      non traitable : payment-service.commands.dlq, par l'exchange goodfood.dlx.
+      payment.initiate. Erreur passagère : payment-service.commands.retry. Après 3 nouveaux essais ou
+      message non traitable : payment-service.commands.dlq, par l'exchange goodfood.dlx.
     messages:
       initiatePayment:
         $ref: '#/components/messages/InitiatePayment'

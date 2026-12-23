@@ -6,25 +6,12 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
+from scripted_provider import ScriptedProvider
 
 from payments.models import Payment, PaymentAlreadySettledError, PaymentStatus
-from payments.providers import PaymentProvider, PaymentRequest, PaymentResult
+from payments.providers import PaymentResult
 
 AMOUNT = Decimal("27.30")
-
-
-class ScriptedProvider(PaymentProvider):
-    """Rend les réponses données, dans l'ordre, et garde les demandes reçues."""
-
-    name = "scripted"
-
-    def __init__(self, *results: PaymentResult):
-        self._results = list(results)
-        self.requests: list[PaymentRequest] = []
-
-    def authorize(self, request: PaymentRequest) -> PaymentResult:
-        self.requests.append(request)
-        return self._results.pop(0)
 
 
 def start_payment(amount: Decimal = AMOUNT) -> Payment:
@@ -48,7 +35,7 @@ def test_a_refusal_keeps_its_reason():
     payment.record_result(PaymentResult.declined("INSUFFICIENT_FUNDS"))
 
     saved = Payment.objects.get(pk=payment.pk)
-    assert (saved.status, saved.decline_reason) == (PaymentStatus.DECLINED, "INSUFFICIENT_FUNDS")
+    assert (saved.status, saved.failure_reason) == (PaymentStatus.DECLINED, "INSUFFICIENT_FUNDS")
 
 
 @pytest.mark.django_db
@@ -63,6 +50,18 @@ def test_an_error_leaves_the_payment_pending_and_the_retry_uses_the_same_key():
     assert Payment.objects.get(pk=payment.pk).status == PaymentStatus.AUTHORIZED
     first_request, retry = provider.requests
     assert first_request.idempotency_key == retry.idempotency_key
+
+
+@pytest.mark.django_db
+def test_giving_up_closes_the_payment():
+    payment = start_payment()
+
+    payment.give_up("TIMEOUT")
+
+    saved = Payment.objects.get(pk=payment.pk)
+    assert (saved.status, saved.failure_reason) == (PaymentStatus.UNAVAILABLE, "TIMEOUT")
+    with pytest.raises(PaymentAlreadySettledError):
+        payment.record_result(PaymentResult.authorized("late"))
 
 
 @pytest.mark.django_db
@@ -120,6 +119,7 @@ def test_simultaneous_requests_create_one_payment():
         {"amount": Decimal("0")},
         {"status": "UNKNOWN"},
         {"status": PaymentStatus.AUTHORIZED, "provider_reference": ""},
+        {"status": PaymentStatus.UNAVAILABLE, "failure_reason": ""},
     ],
 )
 def test_the_database_refuses_what_bypasses_the_model(invalid_values):
@@ -142,7 +142,7 @@ def test_no_card_data_column_exists():
         "status",
         "provider",
         "provider_reference",
-        "decline_reason",
+        "failure_reason",
         "created_at",
         "updated_at",
     }

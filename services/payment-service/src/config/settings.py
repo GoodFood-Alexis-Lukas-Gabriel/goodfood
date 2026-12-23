@@ -12,11 +12,27 @@ DATABASES = {
         "NAME": os.environ.get("DATABASE_NAME", "payments"),
         "USER": os.environ.get("DATABASE_USER", "payments"),
         "PASSWORD": os.environ.get("DATABASE_PASSWORD", ""),
+        # En secondes : garder la connexion ouverte entre deux messages.
+        "CONN_MAX_AGE": 60,
     }
 }
 
 # Les noms possibles sont dans payments/provider_selection.py.
 PAYMENT_PROVIDER = os.environ.get("PAYMENT_PROVIDER", "mock")
+
+# Messages de la Saga. L'adresse contient un mot de passe : ne jamais l'écrire dans les logs.
+RABBITMQ_URL = os.environ.get("RABBITMQ_URL", "amqp://localhost:5672/")
+# Nouveaux essais après une erreur passagère, et délai avant chacun.
+RABBITMQ_MAX_RETRIES = int(os.environ.get("RABBITMQ_MAX_RETRIES", "3"))
+RABBITMQ_RETRY_DELAY_MS = int(os.environ.get("RABBITMQ_RETRY_DELAY_MS", "5000"))
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
+    "loggers": {"payments": {"handlers": ["console"], "level": "INFO"}},
+}
 
 USE_TZ = True
 TIME_ZONE = "UTC"
