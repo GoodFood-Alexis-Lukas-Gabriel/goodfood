@@ -1,0 +1,177 @@
+2026-12-23T14:35:01+01:00
+Linux 7.2.15-200.fc44.x86_64
+               total        used        free      shared  buff/cache   available
+Mem:           31889       22733         320        3682       13031        9156
+Swap:           8191        8191           0
+CONTAINER                      REPOSITORY          TAG                 PLATFORM            IMAGE ID            SIZE                CREATED
+broker-comparison-kafka-1      apache/kafka        4.4.0               linux/amd64         833b867a9585        706MB               2 months ago
+broker-comparison-rabbitmq-1   rabbitmq            4.4-management      linux/amd64         55a4d0c7057d        452MB               8 days ago
+ Container broker-comparison-kafka-1 Running 
+ Container broker-comparison-rabbitmq-1 Running 
+ Container broker-comparison-kafka-1 Waiting 
+ Container broker-comparison-rabbitmq-1 Waiting 
+ Container broker-comparison-kafka-1 Healthy 
+ Container broker-comparison-rabbitmq-1 Healthy 
+ Container broker-comparison-comparison-run-4240c59d24af Creating 
+ Container broker-comparison-comparison-run-4240c59d24af Created 
+Scénario kept-messages
+Un service arrêté retrouve-t-il ses messages ? Un service neuf voit-il les anciens ?
+  temps | RabbitMQ                                    | Kafka
+        | payment démarre                             |
+        |                                             | payment démarre
+        | envoi de la commande 1                      |
+        | payment-1 : OrderPlaced order-1 traité      |
+        | payment s'arrête                            |
+        |                                             | envoi de la commande 1
+        |                                             | payment-1 : OrderPlaced order-1 traité
+        |                                             | payment s'arrête
+  0,0 s |                                             | envoi des commandes 2 à 4
+  0,0 s | envoi des commandes 2 à 4                   |
+  0,0 s | payment revient                             |
+  0,0 s | payment-1 : OrderPlaced order-2 traité      |
+  0,0 s | payment-1 : OrderPlaced order-3 traité      |
+  0,0 s | payment-1 : OrderPlaced order-4 traité      |
+  0,0 s | statistics arrive, c'est un service neuf    |
+  0,0 s | envoi de la commande 5                      |
+  0,0 s | payment-1 : OrderPlaced order-5 traité      |
+  0,0 s | statistics-1 : OrderPlaced order-5 traité   |
+  0,0 s |                                             | payment revient
+  0,0 s |                                             | payment-1 : OrderPlaced order-4 traité
+  0,0 s |                                             | payment-1 : OrderPlaced order-2 traité
+  0,0 s |                                             | payment-1 : OrderPlaced order-3 traité
+  0,1 s |                                             | statistics arrive, c'est un service neuf
+  0,1 s |                                             | statistics-1 : OrderPlaced order-4 traité
+  0,1 s |                                             | statistics-1 : OrderPlaced order-1 traité
+  0,1 s |                                             | statistics-1 : OrderPlaced order-2 traité
+  0,1 s |                                             | statistics-1 : OrderPlaced order-3 traité
+  0,2 s |                                             | envoi de la commande 5
+  0,2 s |                                             | statistics-1 : OrderPlaced order-5 traité
+  0,2 s |                                             | payment-1 : OrderPlaced order-5 traité
+  bilan | au retour : order-2 order-3 order-4 order-5 | au retour : order-2 order-3 order-4 order-5
+  bilan | service neuf : order-5                      | service neuf : order-1 order-2 order-3 order-4 order-5
+  bilan | comme attendu                               | comme attendu
+code 0
+ Container broker-comparison-kafka-1 Running 
+ Container broker-comparison-rabbitmq-1 Running 
+ Container broker-comparison-rabbitmq-1 Waiting 
+ Container broker-comparison-kafka-1 Waiting 
+ Container broker-comparison-kafka-1 Healthy 
+ Container broker-comparison-rabbitmq-1 Healthy 
+ Container broker-comparison-comparison-run-fa0ead4f9c1f Creating 
+ Container broker-comparison-comparison-run-fa0ead4f9c1f Created 
+Scénario failing-order
+La commande 2 fait échouer le paiement à chaque essai : que deviennent les autres ?
+  temps | RabbitMQ                                    | Kafka
+        | 3 lecteurs démarrés                         |
+        |                                             | 3 lecteurs démarrés
+  0,0 s |                                             | envoi des commandes 1 à 9
+  0,0 s | envoi des commandes 1 à 9                   |
+  0,0 s | payment-2 : OrderPlaced order-3 traité      |
+  0,1 s | payment-1 : OrderPlaced order-2 échoue      |
+  0,1 s | payment-3 : OrderPlaced order-1 traité      |
+  0,1 s | payment-2 : OrderPlaced order-4 traité      |
+  0,1 s | payment-3 : OrderPlaced order-5 traité      |
+  0,1 s | payment-1 : OrderPlaced order-6 traité      |
+  0,1 s | payment-2 : OrderPlaced order-7 traité      |
+  0,1 s | payment-3 : OrderPlaced order-8 traité      |
+  0,1 s | payment-1 : OrderPlaced order-9 traité      |
+  0,1 s |                                             | payment-1 : OrderPlaced order-2 échoue
+  0,1 s |                                             | payment-2 : OrderPlaced order-1 traité
+  0,1 s |                                             | payment-3 : OrderPlaced order-4 traité
+  0,1 s |                                             | payment-3 : OrderPlaced order-5 traité
+  0,1 s |                                             | payment-2 : OrderPlaced order-7 traité
+  0,1 s |                                             | payment-3 : OrderPlaced order-8 traité
+  0,1 s |                                             | payment-2 : OrderPlaced order-9 traité
+  2,1 s | payment-1 : OrderPlaced order-2 échoue      |
+  2,1 s |                                             | payment-1 : OrderPlaced order-2 échoue
+  4,1 s | payment-2 : OrderPlaced order-2 échoue      |
+  4,1 s |                                             | payment-1 : OrderPlaced order-2 échoue
+  6,1 s | payment-3 : OrderPlaced order-2 échoue      |
+  6,1 s | payment-3 : OrderPlaced order-2 mis de côté |
+  6,1 s |                                             | payment-1 : OrderPlaced order-2 échoue
+  6,1 s |                                             | payment-1 : OrderPlaced order-2 mis de côté
+  6,6 s |                                             | payment-1 : OrderPlaced order-3 traité
+  6,6 s |                                             | payment-1 : OrderPlaced order-6 traité
+  bilan | ont attendu la commande 2 : aucune          | ont attendu la commande 2 : order-3 order-6
+  bilan | échecs de la commande 2 : 4                 | échecs de la commande 2 : 4
+  bilan | messages à part, d'après le broker : 1      | messages à part, d'après le broker : 1
+  bilan | comme attendu                               | comme attendu
+code 0
+ Container broker-comparison-kafka-1 Running 
+ Container broker-comparison-rabbitmq-1 Running 
+ Container broker-comparison-kafka-1 Waiting 
+ Container broker-comparison-rabbitmq-1 Waiting 
+ Container broker-comparison-kafka-1 Healthy 
+ Container broker-comparison-rabbitmq-1 Healthy 
+ Container broker-comparison-comparison-run-7ac887eebfaa Creating 
+ Container broker-comparison-comparison-run-7ac887eebfaa Created 
+Scénario four-readers
+Quatre lecteurs pour un service : travaillent-ils tous ? Chaque commande garde-t-elle son ordre ?
+  temps | RabbitMQ                                    | Kafka
+        | 4 lecteurs démarrés                         |
+        |                                             | 4 lecteurs démarrés
+  0,0 s |                                             | envoi de 6 livraisons, création puis fin
+  0,0 s | envoi de 6 livraisons, création puis fin    |
+  0,1 s | saga-2 : DeliveryCompleted order-2 traité   |
+  0,1 s | saga-3 : DeliveryCompleted order-1 traité   |
+  0,1 s | saga-2 : DeliveryCompleted order-3 traité   |
+  0,3 s | saga-4 : DeliveryCreated order-1 traité     |
+  0,3 s | saga-1 : DeliveryCreated order-2 traité     |
+  0,4 s | saga-4 : DeliveryCompleted order-4 traité   |
+  0,4 s | saga-3 : DeliveryCreated order-3 traité     |
+  0,4 s |                                             | saga-2 : DeliveryCreated order-1 traité
+  0,4 s | saga-4 : DeliveryCompleted order-5 traité   |
+  0,4 s | saga-2 : DeliveryCreated order-4 traité     |
+  0,4 s |                                             | saga-1 : DeliveryCreated order-2 traité
+  0,4 s |                                             | saga-2 : DeliveryCompleted order-1 traité
+  0,4 s | saga-4 : DeliveryCompleted order-6 traité   |
+  0,4 s |                                             | saga-1 : DeliveryCompleted order-2 traité
+  0,4 s |                                             | saga-3 : DeliveryCreated order-4 traité
+  0,4 s |                                             | saga-3 : DeliveryCompleted order-4 traité
+  0,6 s | saga-1 : DeliveryCreated order-5 traité     |
+  0,7 s | saga-3 : DeliveryCreated order-6 traité     |
+  0,7 s |                                             | saga-1 : DeliveryCreated order-3 traité
+  0,7 s |                                             | saga-1 : DeliveryCompleted order-3 traité
+  0,7 s |                                             | saga-3 : DeliveryCreated order-5 traité
+  0,7 s |                                             | saga-3 : DeliveryCompleted order-5 traité
+  1,0 s |                                             | saga-1 : DeliveryCreated order-6 traité
+  1,0 s |                                             | saga-1 : DeliveryCompleted order-6 traité
+  bilan | lecteurs qui ont travaillé : 4 sur 4        | lecteurs qui ont travaillé : 3 sur 4
+  bilan | terminées avant d'être créées : 6 sur 6     | terminées avant d'être créées : 0 sur 6
+  bilan | comme attendu                               | comme attendu
+code 0
+broker-comparison-kafka-1 357.9MiB / 640MiB
+broker-comparison-rabbitmq-1 134.8MiB / 512MiB
+Timeout: 60.0 seconds ...
+Listing queues for vhost / ...
+name	messages
+saga-133518.dlq	0
+statistics-133502	0
+payment-133508	0
+payment-133508.dlq	1
+saga-133518.retry	0
+payment-133502.dlq	0
+payment-133502.retry	0
+statistics-133502.dlq	0
+saga-133518	0
+payment-133502	0
+payment-133508.retry	0
+statistics-133502.retry	0
+orders-133502:0:2
+orders-133502:1:1
+orders-133502:2:2
+orders-133502-dlt:0:0
+orders-133502-dlt:1:0
+orders-133502-dlt:2:0
+orders-133508:0:3
+orders-133508:1:3
+orders-133508:2:3
+orders-133508-dlt:0:1
+orders-133508-dlt:1:0
+orders-133508-dlt:2:0
+orders-133518:0:6
+orders-133518:1:2
+orders-133518:2:4
+orders-133518-dlt:0:0
+orders-133518-dlt:1:0
+orders-133518-dlt:2:0
