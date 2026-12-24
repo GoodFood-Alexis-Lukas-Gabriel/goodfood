@@ -94,6 +94,16 @@ Order crée ses trois échanges et ses trois files, sans un refus. Avec le même
 
 **Files créées d'avance : écarté** (D-37). Order publie même si aucune file n'écoute, et le fichier de définitions pourrait déclarer celle d'un autre service. Mais ses réglages devraient rester identiques à ceux du code, sinon `precondition_failed`.
 
+### MongoDB, pour Delivery
+
+Ajouté le 24/12/2026 (GF-55), sur le modèle de PostgreSQL : [`infra/data/templates/mongodb.yaml`](../../infra/data/templates/mongodb.yaml).
+
+- **Image** : `mongo:8.0.40`, la majeure des tests de Delivery. Compte 999 ([Dockerfile](https://github.com/docker-library/mongo/blob/master/8.0/Dockerfile)). Elle démarre avec la racine en lecture seule, un disque sur `/data/db` et un `emptyDir` sur `/tmp`.
+- **Un compte limité, sans administrateur** : l'image n'active le mot de passe que si on lui donne un compte administrateur ; sinon, il faut lui passer `--auth`. Un script de `/docker-entrypoint-initdb.d` crée alors le seul compte du service, une seule fois, sur un disque vide ([docker-entrypoint.sh](https://github.com/docker-library/mongo/blob/master/8.0/docker-entrypoint.sh)).
+- **Droit `readWrite`** : il suffit pour créer les index ([rôles](https://www.mongodb.com/docs/manual/reference/built-in-roles/)). Le compte est cherché dans la base nommée à la fin de l'adresse, `admin` si elle manque ([adresse de connexion](https://www.mongodb.com/docs/manual/reference/connection-string/)).
+- **Sonde par le réseau** : pendant la création du compte, le serveur provisoire n'écoute que sur 127.0.0.1.
+- **Essayé** dans la CD ([run 51550649299](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51550649299)), sur un cluster neuf : MongoDB et Delivery prêts, file de Delivery lue. Pas essayé : une seconde installation sur le même disque, ni la perte du pod.
+
 ### Les Secrets
 
 | | Script (`kubectl create secret` s'il manque) | Helm (`randAlphaNum` + `lookup`) |
