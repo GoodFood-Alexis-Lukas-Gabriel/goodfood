@@ -1,5 +1,8 @@
 # Valeurs par défaut du sous-chart Delivery Service.
-# Le chart parent (GF-65) pourra les surcharger sous la clé « delivery-service ».
+# Le chart parent (infra/helm) les remplace sous la clé « delivery-service ».
+
+# publicUrl se donne dans le chart parent. Ce bloc vide évite l'erreur « nil pointer » quand elle manque.
+global: {}
 
 replicaCount: 1
 
@@ -22,8 +25,10 @@ service:
   port: 8080
 
 auth:
-  # URL du realm Keycloak qui émet les jetons (GF-30). À aligner avec le nom du service Keycloak.
-  authority: http://keycloak:8080/realms/goodfood
+  # Adresse de Keycloak dans le cluster, où le service lit les clés. Les jetons, eux, portent l'adresse publique
+  # (global.publicUrl) : les deux ont le même chemin de realm.
+  keycloakUrl: http://keycloak:8080
+  realmPath: /realms/goodfood
   # Keycloak en HTTP à l'intérieur du cluster : la récupération des clés n'est pas en HTTPS.
   requireHttps: false
 
@@ -35,8 +40,7 @@ mongodb:
   database: deliveries
 
 rabbitmq:
-  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
-  # Exemple : kubectl create secret generic delivery-rabbitmq --from-literal=uri='amqp://delivery-service:...@rabbitmq:5672/'
+  # Secret de l'adresse amqp:// avec son mot de passe, créé avec le compte par infra/data.
   existingSecret: delivery-rabbitmq
   uriKey: uri
   # Délai avant un nouvel essai, et nombre de nouveaux essais (apis/asyncapi/delivery-service.v1.yaml).

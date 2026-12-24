@@ -66,8 +66,12 @@ def test_the_image_starts_without_root_nor_writable_disk(container):
 
 @pytest.mark.skipif(shutil.which("helm") is None, reason="Helm absent")
 def test_the_chart_is_valid():
-    run("helm", "lint", "--strict", CHART_DIRECTORY)
-    manifests = run("helm", "template", "goodfood", CHART_DIRECTORY)
+    # Donnée par le chart parent (infra/helm/values.yaml).
+    public_url = "global.publicUrl=http://goodfood.test"
+
+    run("helm", "lint", "--strict", CHART_DIRECTORY, "--set", public_url)
+    manifests = run("helm", "template", "goodfood", CHART_DIRECTORY, "--set", public_url)
 
     assert "kind: Deployment" in manifests
     assert "kind: Service" in manifests
+    assert "http://goodfood.test/realms/goodfood" in manifests

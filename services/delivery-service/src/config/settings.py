@@ -18,6 +18,9 @@ MONGODB_DATABASE = os.environ.get("MONGODB_DATABASE", "deliveries")
 
 # URL du realm Keycloak qui émet les jetons. Sans elle, le service refuse de démarrer.
 AUTH_AUTHORITY = os.environ.get("AUTH_AUTHORITY", "")
+# Émetteur écrit dans les jetons, quand il diffère de l'adresse ci-dessus. Dans le cluster, c'est l'adresse publique de
+# Keycloak, celle du navigateur (infra/keycloak/README.md).
+AUTH_ISSUER = os.environ.get("AUTH_ISSUER", "")
 # « false » seulement pour un Keycloak en HTTP sur un réseau local (poste, Minikube).
 AUTH_REQUIRE_HTTPS = os.environ.get("AUTH_REQUIRE_HTTPS", "true").lower() != "false"
 

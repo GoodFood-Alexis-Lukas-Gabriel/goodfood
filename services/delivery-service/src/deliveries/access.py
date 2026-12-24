@@ -37,7 +37,9 @@ class AccessMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
         # Au démarrage : une configuration incomplète empêche le service de se lancer.
-        self._verifier = TokenVerifier(settings.AUTH_AUTHORITY, settings.AUTH_REQUIRE_HTTPS)
+        self._verifier = TokenVerifier(
+            settings.AUTH_AUTHORITY, settings.AUTH_REQUIRE_HTTPS, settings.AUTH_ISSUER
+        )
 
     def __call__(self, request: HttpRequest):
         return self.get_response(request)

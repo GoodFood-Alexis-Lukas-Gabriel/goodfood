@@ -85,6 +85,8 @@ Le contrat est dans [`apis/openapi/delivery-service.v1.json`](../../apis/openapi
 | `GET /deliveries/by-order/{orderId}/stream` | Le même suivi, en temps réel (SSE) |
 
 - **Accès** : un JWT Keycloak avec le rôle `COURIER`. Le suivi d'une commande est réservé à son client et aux `ADMIN`. Une route qui ne déclare pas ses rôles ne répond à personne.
+  Dans le cluster, le jeton porte l'adresse publique de Keycloak (`AUTH_ISSUER`), et les clés se lisent à son adresse
+  interne (`AUTH_AUTHORITY`).
 - **Refus** : `400` position invalide, `401` jeton invalide, `403` autre rôle, mission d'un autre livreur ou commande d'un autre client, `409` mission déjà prise ou étape sautée,
   `503` MongoDB ou Keycloak injoignable. Le champ `code` précise la cause.
 - **Indications du client** (étage, digicode) : visibles seulement par le livreur qui a accepté la mission.
@@ -131,8 +133,8 @@ uv run python src/manage.py simulate_courier <orderId> --duration 120
   reçues, flux ouverts, messages reçus et publiés.
 - **Arrêt** : le message en cours est terminé, puis les flux encore ouverts sont coupés au bout de 5 s. Le client se
   reconnecte à un autre pod.
-- **Helm** : chart [`delivery-service`](../../infra/helm/charts/delivery-service/values.yaml). Il attend deux Secrets créés
-  hors Git : l'adresse de MongoDB et celle de RabbitMQ.
+- **Helm** : chart [`delivery-service`](../../infra/helm/charts/delivery-service/values.yaml). Il attend deux Secrets :
+  l'adresse de RabbitMQ, créée par [`infra/data`](../../infra/data/README.md), et celle de MongoDB, que rien ne crée encore.
 
 ## Commandes
 

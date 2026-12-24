@@ -33,7 +33,8 @@ class Identity:
 
 
 class TokenVerifier:
-    def __init__(self, authority: str, require_https: bool):
+    def __init__(self, authority: str, require_https: bool, issuer: str = ""):
+        """`authority` sert à lire les clés ; `issuer` est l'émetteur attendu, la même adresse par défaut."""
         if not authority:
             raise ImproperlyConfigured("Définir AUTH_AUTHORITY, l'URL du realm Keycloak (voir env.example).")
         if require_https and not authority.lower().startswith("https://"):
@@ -41,10 +42,10 @@ class TokenVerifier:
                 "AUTH_AUTHORITY n'est pas en HTTPS. Pour un Keycloak en HTTP sur un réseau local, "
                 "définir explicitement AUTH_REQUIRE_HTTPS=false."
             )
-        self._issuer = authority.rstrip("/")
+        self._issuer = (issuer or authority).rstrip("/")
         # Garde les clés en mémoire : Keycloak n'est pas appelé à chaque requête.
         self._signing_keys = jwt.PyJWKClient(
-            f"{self._issuer}/protocol/openid-connect/certs", timeout=KEYCLOAK_TIMEOUT_SECONDS
+            f"{authority.rstrip('/')}/protocol/openid-connect/certs", timeout=KEYCLOAK_TIMEOUT_SECONDS
         )
 
     def identify(self, authorization_header: str) -> Identity:

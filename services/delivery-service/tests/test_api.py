@@ -15,7 +15,7 @@ from config.urls import urlpatterns
 from deliveries import health, views
 from deliveries.database import mission_database
 from deliveries.delivery import DeliveryStatus
-from deliveries.tokens import TokenVerifier
+from deliveries.tokens import InvalidTokenError, TokenVerifier
 
 COURIER = "courier-1"
 OTHER_COURIER = "courier-2"
@@ -179,6 +179,16 @@ def test_an_invalid_token_is_refused(api, keycloak, claims):
     token = keycloak.token(COURIER, "COURIER", **claims)
 
     assert_problem(api.get("/deliveries/available", headers=bearer(token)), 401, "INVALID_TOKEN")
+
+
+def test_the_issuer_can_be_another_address_than_the_one_of_the_keys(keycloak):
+    """Dans le cluster, les clés se lisent à l'adresse interne, mais les jetons portent l'adresse publique."""
+    public_issuer = "http://localhost:8080/realms/goodfood"
+    verifier = TokenVerifier(keycloak.authority, require_https=False, issuer=public_issuer)
+
+    assert verifier.identify(f"Bearer {keycloak.token(COURIER, iss=public_issuer)}").user_id == COURIER
+    with pytest.raises(InvalidTokenError):
+        verifier.identify(f"Bearer {keycloak.token(COURIER, iss=keycloak.authority)}")
 
 
 @pytest.mark.parametrize("header", ["Bearer", "Bearer pas-un-jeton", "Basic Y291cmllcg=="])
