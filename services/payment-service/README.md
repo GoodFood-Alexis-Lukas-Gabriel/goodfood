@@ -5,7 +5,8 @@ Paiement des commandes : Stripe Sandbox et Mock local (PostgreSQL). Stack : **Py
 
 > **État** : l'interface des prestataires et le modèle de paiement (GF-45), le Mock (GF-46), les messages de la Saga
 > (GF-48), Stripe et ses webhooks (GF-47). L'image, les sondes, les métriques et le chart Helm
-> (GF-49) sont testés en CI, mais pas encore déployés dans Minikube.
+> (GF-49) sont testés en CI. Payment est déclaré dans l'installation Minikube
+> ([`deploy-goodfood.sh`](../../infra/minikube/README.md#déployer)), mais pas encore essayé dans un cluster.
 
 ## Organisation
 
