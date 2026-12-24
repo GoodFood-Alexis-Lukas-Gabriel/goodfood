@@ -11,7 +11,9 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/catalog-service`](charts/catalog-service) | Catalog Service (ASP.NET Core) | GF-36 |
 | [`charts/order-service`](charts/order-service) | Order Service (ASP.NET Core) | GF-40 |
 
-Le chart umbrella, qui réunit les sous-charts, reste à faire (GF-65).
+Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
+`infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
+(`infra/data`) : voir [infra/minikube/README.md](../minikube/README.md).
 
 ### catalog-service
 
@@ -47,13 +49,9 @@ Prérequis, créés hors Git (GF-67) :
   `OrderPlaced` attend dans l'outbox.
 
 `catalog.baseUrl` est l'adresse du Service Kubernetes de Catalog (`http://catalog-service:8080/`
-par défaut, à aligner avec le nom de release de l'umbrella).
+par défaut). L'umbrella la remplace par `http://goodfood-catalog-service:8080/` dans `values.yaml`.
 
 ```bash
 helm lint --strict charts/order-service
 helm template order charts/order-service
 ```
-
-**Attention :** l'étape `deploy-minikube` de `cd.yml` prend le premier `Chart.yaml` trouvé
-sous `infra/helm`. Tant que l'umbrella (GF-65) n'existe pas, elle installerait un de ces
-sous-charts seul, sans ses Secrets.
