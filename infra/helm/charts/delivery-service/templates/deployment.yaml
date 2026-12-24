@@ -51,10 +51,13 @@ spec:
             - name: MONGODB_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "mongodb.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.mongodb.existingSecret }}
+                  name: {{ required "mongodb.existingSecret est obligatoire (Secret créé par infra/data)" .Values.mongodb.existingSecret }}
                   key: {{ .Values.mongodb.uriKey }}
             - name: MONGODB_DATABASE
-              value: {{ .Values.mongodb.database | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.mongodb.existingSecret }}
+                  key: {{ .Values.mongodb.databaseKey }}
             - name: AUTH_AUTHORITY
               value: {{ printf "%s%s" .Values.auth.keycloakUrl .Values.auth.realmPath | quote }}
             - name: AUTH_ISSUER

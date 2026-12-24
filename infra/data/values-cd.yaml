@@ -6,6 +6,11 @@ postgresql:
     requests:
       cpu: 25m
 
+mongodb:
+  resources:
+    requests:
+      cpu: 25m
+
 rabbitmq:
   resources:
     requests:

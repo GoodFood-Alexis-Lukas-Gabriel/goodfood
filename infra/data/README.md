@@ -1,7 +1,7 @@
 # Les bases et RabbitMQ dans le cluster
 
-Ce chart installe ce qui doit répondre avant les services : une instance PostgreSQL par service, et
-RabbitMQ, par lequel les services s'envoient leurs messages.
+Ce chart installe ce qui doit répondre avant les services : une instance PostgreSQL par service,
+MongoDB pour Delivery, et RabbitMQ, par lequel les services s'envoient leurs messages.
 [`deploy-goodfood.sh`](../minikube/README.md#déployer) l'installe donc en premier, dans sa propre release
 Helm (décisions D-35 et D-37 du [livret](../../docs/livret-scrum.md)).
 
@@ -9,7 +9,7 @@ Les mots de passe sont tirés au hasard à la première installation, puis gard�
 restent même après `helm uninstall` : réinstaller retrouve les données et les messages. Seul
 `minikube delete` efface tout.
 
-## Les bases
+## Les bases PostgreSQL
 
 Une instance par service : une base coupée n'arrête pas les autres. Pour chaque ligne de `databases`, dans
 [`values.yaml`](values.yaml), le chart crée trois objets du même nom, par exemple `catalog-db` :
@@ -29,6 +29,22 @@ Une ligne de plus sous `databases`, puis relancer `deploy-goodfood.sh`. Par exem
 ```
 
 À gauche, le nom du Secret que lit le chart du service. À droite, le nom de la base et de son compte.
+
+## MongoDB
+
+La base de Delivery, seul service à s'en servir. Ses réglages sont sous `mongodb`, dans
+[`values.yaml`](values.yaml).
+
+| Objet | Ce qu'il apporte |
+|---|---|
+| Secret `delivery-mongodb` | Quatre clés : `database`, `username`, `password`, et `uri`, l'adresse complète que lit le service |
+| Service `delivery-mongodb` | L'adresse de la base dans le cluster : `delivery-mongodb`, port 27017 |
+| ConfigMap `delivery-mongodb-init` | Le script qui crée le compte de Delivery, à la création du disque seulement |
+| StatefulSet `delivery-mongodb` | MongoDB, dans le pod `delivery-mongodb-0`, avec son disque |
+
+Le compte de Delivery lit et écrit dans sa base, sans plus. Il n'y a pas de compte administrateur : si le
+Secret est effacé, le nouveau mot de passe ne peut donc pas être donné à la base, comme on le fait
+[pour PostgreSQL](#redonner-à-une-base-le-mot-de-passe-de-son-secret).
 
 ## RabbitMQ
 

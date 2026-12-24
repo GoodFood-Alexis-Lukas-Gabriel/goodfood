@@ -133,8 +133,8 @@ uv run python src/manage.py simulate_courier <orderId> --duration 120
   reçues, flux ouverts, messages reçus et publiés.
 - **Arrêt** : le message en cours est terminé, puis les flux encore ouverts sont coupés au bout de 5 s. Le client se
   reconnecte à un autre pod.
-- **Helm** : chart [`delivery-service`](../../infra/helm/charts/delivery-service/values.yaml). Il attend deux Secrets :
-  l'adresse de RabbitMQ, créée par [`infra/data`](../../infra/data/README.md), et celle de MongoDB, que rien ne crée encore.
+- **Helm** : chart [`delivery-service`](../../infra/helm/charts/delivery-service/values.yaml). Il lit deux Secrets,
+  l'adresse de RabbitMQ et celle de MongoDB, créés par [`infra/data`](../../infra/data/README.md).
 
 ## Commandes
 

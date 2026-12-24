@@ -1,4 +1,4 @@
-# Valeurs par défaut du chart des bases et de RabbitMQ.
+# Valeurs par défaut du chart des bases (PostgreSQL et MongoDB) et de RabbitMQ.
 
 # Une instance PostgreSQL par ligne :
 #   <nom du Secret et du Service>: <nom de la base et du compte>
@@ -19,6 +19,24 @@ postgresql:
     limits:
       cpu: 500m
       memory: 256Mi
+
+# La base de Delivery, seul service sur MongoDB.
+mongodb:
+  # Nom du Secret et du Service, que lit le chart de Delivery (mongodb.existingSecret).
+  name: delivery-mongodb
+  # Nom de la base et du compte.
+  database: deliveries
+  image: mongo:8.0.40
+  # Taille de son disque.
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      # MongoDB prend jusqu'à 256 Mio pour son seul cache.
+      memory: 512Mi
 
 rabbitmq:
   # La version essayée. « -management » : l'image qui contient la console.

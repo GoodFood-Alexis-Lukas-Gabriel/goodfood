@@ -10,7 +10,7 @@ Ces composants ne sont pas comptés comme microservices métier :
 | Keycloak | Gestion des utilisateurs, mots de passe, rôles et tokens OIDC/JWT | Développeur Spring Boot |
 | RabbitMQ | Échanges asynchrones et commandes de la Saga | Contrats : Alexis ; installation : développeur Spring Boot ([livret](livret-scrum.md), D-06) |
 | PostgreSQL | Données relationnelles isolées logiquement par service | Installation, avec les bases de Catalog et d'Order : développeur Spring Boot (GF-65) ; remise à zéro et sauvegarde : Alexis (GF-72) |
-| MongoDB | Missions et historique des positions GPS | Avec Delivery Service ; installation : Alexis (GF-72) |
+| MongoDB | Missions et historique des positions GPS | Installation, avec Delivery Service : Lukas (GF-55) ; remise à zéro et sauvegarde : Alexis (GF-72) |
 | Minikube | Cluster Kubernetes local | Développeur Spring Boot |
 | Helm | Installation reproductible dans Minikube | Développeur Spring Boot |
 | GitHub Actions | Build, tests, scans, images et déploiement local | Développeur Spring Boot |

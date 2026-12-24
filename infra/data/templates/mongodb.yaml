@@ -1,0 +1,165 @@
+{{- define "goodfood-data.mongodb.selectorLabels" -}}
+app.kubernetes.io/name: mongodb
+app.kubernetes.io/instance: {{ .Values.mongodb.name }}
+{{- end }}
+
+{{- /*
+Par le réseau : pendant la création du compte, l'image lance un serveur provisoire qui n'écoute
+que sur 127.0.0.1 (docker-entrypoint.sh). Vue de l'adresse du pod, la base n'est donc ouverte
+qu'une fois le vrai serveur lancé.
+*/}}
+{{- define "goodfood-data.mongodb.probe" -}}
+tcpSocket:
+  port: mongodb
+{{- end }}
+
+{{- $name := .Values.mongodb.name }}
+{{- $database := .Values.mongodb.database }}
+{{- /*
+Le mot de passe est tiré à la première installation, puis relu dans le Secret : le compte n'est
+créé qu'avec le disque, un autre mot de passe serait refusé.
+*/}}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $name }}
+{{- $password = .data.password | b64dec }}
+{{- end }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  annotations:
+    # Gardé par « helm uninstall », comme le disque : la base ne s'ouvre qu'avec lui.
+    helm.sh/resource-policy: keep
+stringData:
+  database: {{ $database | quote }}
+  username: {{ $database | quote }}
+  password: {{ $password | quote }}
+  # Le nom de la base à la fin : c'est là que MongoDB cherche le compte.
+  uri: {{ printf "mongodb://%s:%s@%s:27017/%s" $database $password $name $database | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-init
+data:
+  # Lancé par l'image à la création du disque seulement, sur la base MONGO_INITDB_DATABASE.
+  # readWrite : lire, écrire et créer les index de cette base, rien d'autre.
+  create-service-account.js: |
+    db.createUser({
+      user: process.env.SERVICE_USERNAME,
+      pwd: process.env.SERVICE_PASSWORD,
+      roles: ["readWrite"],
+    });
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    {{- include "goodfood-data.mongodb.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: mongodb
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  # Sans Parallel, un pod cassé par une mise à jour reste en place, même une fois le chart corrigé.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "goodfood-data.mongodb.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "goodfood-data.mongodb.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/part-of: goodfood
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # 999 : le compte mongodb de l'image.
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mongodb
+          image: {{ .Values.mongodb.image }}
+          imagePullPolicy: IfNotPresent
+          # --auth : sans lui, l'image n'exige un mot de passe que si on lui donne un compte
+          # administrateur, et il n'y en a pas ici.
+          # --quiet : sans lui, chaque sonde laisse des lignes dans le journal.
+          args: ["--auth", "--quiet"]
+          ports:
+            - name: mongodb
+              containerPort: 27017
+          env:
+            - name: MONGO_INITDB_DATABASE
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: database
+            - name: SERVICE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: username
+            - name: SERVICE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $name }}
+                  key: password
+          startupProbe:
+            {{- include "goodfood-data.mongodb.probe" . | nindent 12 }}
+            periodSeconds: 2
+            # Quatre minutes : un conteneur tué pendant la création du disque laisserait une
+            # base sans compte.
+            failureThreshold: 120
+          readinessProbe:
+            {{- include "goodfood-data.mongodb.probe" . | nindent 12 }}
+            periodSeconds: 5
+          livenessProbe:
+            {{- include "goodfood-data.mongodb.probe" . | nindent 12 }}
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.mongodb.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            # Le reste du système de fichiers est en lecture seule : MongoDB écrit ici son
+            # socket et ses fichiers temporaires.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: init
+          configMap:
+            name: {{ $name }}-init
+        - name: tmp
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.mongodb.storage }}

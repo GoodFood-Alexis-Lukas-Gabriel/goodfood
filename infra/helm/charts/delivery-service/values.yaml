@@ -33,11 +33,10 @@ auth:
   requireHttps: false
 
 mongodb:
-  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse mongodb:// avec son mot de passe.
-  # Exemple : kubectl create secret generic delivery-mongodb --from-literal=uri='mongodb://delivery:...@mongodb:27017/'
+  # Secret créé avec la base par infra/data : l'adresse mongodb:// avec son mot de passe, et le nom de la base.
   existingSecret: delivery-mongodb
   uriKey: uri
-  database: deliveries
+  databaseKey: database
 
 rabbitmq:
   # Secret de l'adresse amqp:// avec son mot de passe, créé avec le compte par infra/data.
