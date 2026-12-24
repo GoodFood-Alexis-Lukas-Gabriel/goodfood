@@ -15,7 +15,10 @@ info:
     - DeliveryFailed : MANUAL_INTERVENTION. Le paiement est fait en une fois (décision D-23) :
       le client est déjà débité, le remboursement se fait à la main.
     - Pas de réponse de Payment ou de Delivery dans le délai de l'étape (APP-14) : nouvel essai
-      avec le même message (même eventId), puis la même suite qu'en cas d'échec.
+      avec le même message (même eventId), puis la même suite qu'en cas d'échec (D-28).
+    - PaymentAuthorized reçu après l'annulation d'une commande : MANUAL_INTERVENTION, car le
+      client est débité (D-27).
+    États et transitions : docs/saga-state-machine.md.
 
     Chaque message envoyé reprend le correlationId et l'orderId d'OrderPlaced. Un message qui ne
     correspond plus à l'état de la Saga (reçu en double, en retard ou dans le désordre) est
