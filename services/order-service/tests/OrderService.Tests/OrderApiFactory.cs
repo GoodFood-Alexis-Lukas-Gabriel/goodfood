@@ -5,7 +5,9 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -74,8 +76,13 @@ public abstract class OrderApiFactoryBase : WebApplicationFactory<Program>
             services.AddHttpClient<CatalogClient>().ConfigurePrimaryHttpMessageHandler(() => Catalog);
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<IStartupFilter, LocalPortFromHostHeader>();
         });
     }
+
+    /// <summary>Client qui joint le port de gestion (métriques), comme le ferait Prometheus.</summary>
+    public HttpClient CreateManagementClient(int port) =>
+        CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"http://localhost:{port}") });
 
     public HttpClient CreateClientFor(string? subject, params string[] roles) => CreateClientWithToken(CreateToken(subject, roles));
 
@@ -104,6 +111,23 @@ public abstract class OrderApiFactoryBase : WebApplicationFactory<Program>
             SigningCredentials = new SigningCredentials(SigningKey, SecurityAlgorithms.HmacSha256),
         });
     }
+}
+
+/// <summary>
+/// Le serveur de test n'ouvre pas de vrai port : la connexion n'a pas de port local.
+/// On le reprend de l'en-tête Host pour simuler les deux ports de Kestrel (API et gestion).
+/// </summary>
+public sealed class LocalPortFromHostHeader : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((HttpContext context, RequestDelegate nextMiddleware) =>
+        {
+            context.Connection.LocalPort = context.Request.Host.Port ?? 80;
+            return nextMiddleware(context);
+        });
+        next(app);
+    };
 }
 
 /// <summary>Horloge de test : chaque lecture avance d'une minute, pour que deux commandes ne soient jamais simultanées.</summary>
