@@ -1,0 +1,15 @@
+# Valeurs qui remplacent celles des charts de charts/, rangées sous le nom de chaque service.
+# Helm accepte celles d'un service qui n'est pas encore là.
+
+# Helm donne « global » à tous les charts : ces deux adresses ne s'écrivent qu'ici.
+global:
+  # Celle que le navigateur et le téléphone ouvrent, connexion comprise. Keycloak l'écrit dans
+  # chaque jeton.
+  publicUrl: http://localhost:8080
+  # Celle de l'appli web pendant le développement : Keycloak y renvoie après la connexion.
+  webOrigin: http://localhost:5173
+
+order-service:
+  catalog:
+    # Helm met le nom de la release, « goodfood », devant celui du service.
+    baseUrl: http://goodfood-catalog-service:8080/

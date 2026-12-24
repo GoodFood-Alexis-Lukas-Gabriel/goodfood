@@ -102,6 +102,7 @@ def test_the_same_webhook_twice_changes_the_payment_once(client, pending_payment
     [
         pytest.param(lambda body: None, id="sans signature"),
         pytest.param(lambda body: "n'importe quoi", id="signature illisible"),
+        pytest.param(lambda body: f"t={int(time.time())},v1=signé", id="signature accentuée"),
         pytest.param(lambda body: signature_of(body, "autre-secret"), id="autre secret"),
         pytest.param(lambda body: signature_of(body + " "), id="contenu modifié"),
         pytest.param(lambda body: signature_of(body, timestamp=int(time.time()) - 600), id="rejoué 10 minutes après"),

@@ -5,7 +5,8 @@ Paiement des commandes : Stripe Sandbox et Mock local (PostgreSQL). Stack : **Py
 
 > **État** : l'interface des prestataires et le modèle de paiement (GF-45), le Mock (GF-46), les messages de la Saga
 > (GF-48), Stripe et ses webhooks (GF-47). L'image, les sondes, les métriques et le chart Helm
-> (GF-49) sont testés en CI, mais pas encore déployés dans Minikube.
+> (GF-49) sont testés en CI. Payment est déclaré dans l'installation Minikube
+> ([`deploy-goodfood.sh`](../../infra/minikube/README.md#déployer)), mais pas encore essayé dans un cluster.
 
 ## Organisation
 
@@ -89,6 +90,8 @@ refusée au démarrage. La clé ne va ni dans Git, ni dans les logs ; en Kuberne
 - **Réponse perdue** : le statut est relu chez Stripe avant de conclure. S'il reste inconnu au dernier essai, le paiement
   est annulé, sauf s'il se révèle déjà prélevé : il est alors enregistré comme payé. Si l'annulation
   échoue aussi, un message d'erreur demande une vérification à la main.
+- **Erreur 500 de Stripe** : à la confirmation, un nouvel essai repart de zéro. À la création du paiement, il échoue aussi,
+  car Stripe rejoue la même réponse pour la même clé d'idempotence : la commande est refusée (`UNAVAILABLE`), sans débit.
 - **Carte** : la demande de la Saga n'en transmet pas. Tous les paiements utilisent la carte de test
   `STRIPE_PAYMENT_METHOD` : `pm_card_visa` est acceptée, `pm_card_visa_chargeDeclined` est refusée. Le montant ne change pas
   la réponse, contrairement au Mock. Une carte qui exige 3-D Secure est refusée.

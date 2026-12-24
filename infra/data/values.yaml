@@ -1,0 +1,62 @@
+# Valeurs par défaut du chart des bases et de RabbitMQ.
+
+# Une instance PostgreSQL par ligne :
+#   <nom du Secret et du Service>: <nom de la base et du compte>
+# Le nom de gauche est celui que lit le chart du service (database.existingSecret).
+databases:
+  catalog-db: catalog
+  order-db: orders
+  payment-db: payments
+
+# Réglages communs à toutes les instances.
+postgresql:
+  image: postgres:17.12-alpine
+  # Taille du disque de chaque base.
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+rabbitmq:
+  # La version essayée. « -management » : l'image qui contient la console.
+  image: rabbitmq:4.4.2-management
+  # Taille de son disque.
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+
+  # Un compte par service, qui porte le nom du service :
+  #   secret     nom du Secret que lit le chart du service (rabbitmq.existingSecret)
+  #   configure  files et échanges qu'il peut créer ou supprimer
+  #   write      où il peut envoyer un message
+  #   read       d'où il peut en recevoir
+  # Les droits sont des expressions régulières : une file ou un échange qu'elles oublient est
+  # refusé. amq.default est l'échange par défaut, qui mène à une file par son nom : un service
+  # y passe pour mettre un message en attente dans sa file .retry.
+  accounts:
+    # Le compte de la console, qu'aucun service n'utilise.
+    admin:
+      secret: rabbitmq-admin
+      tags: [administrator]
+      configure: '.*'
+      write: '.*'
+      read: '.*'
+    order-service:
+      secret: order-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|order-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|order-service\.commands(\.retry)?)$'
+    payment-service:
+      secret: payment-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|payment-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|payment-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|payment-service\.commands(\.retry)?)$'

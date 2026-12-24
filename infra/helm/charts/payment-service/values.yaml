@@ -1,5 +1,5 @@
 # Valeurs par défaut du sous-chart Payment Service.
-# Le chart parent (GF-65) pourra les surcharger sous la clé « payment-service ».
+# Le chart parent (infra/helm) les remplace sous la clé « payment-service ».
 
 replicaCount: 1
 
@@ -26,8 +26,7 @@ database:
   port: 5432
   name: payments
   user: payments
-  # Secret Kubernetes créé hors Git (GF-67), qui porte le mot de passe PostgreSQL.
-  # Exemple : kubectl create secret generic payment-db --from-literal=password='...'
+  # Secret du mot de passe PostgreSQL, créé avec la base par infra/data.
   existingSecret: payment-db
   passwordKey: password
 
@@ -37,8 +36,7 @@ migration:
   backoffLimit: 3
 
 rabbitmq:
-  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
-  # Exemple : kubectl create secret generic payment-rabbitmq --from-literal=uri='amqp://payment-service:...@rabbitmq:5672/'
+  # Secret de l'adresse amqp:// avec son mot de passe, créé avec le compte par infra/data.
   existingSecret: payment-rabbitmq
   uriKey: uri
   # Délai avant un nouvel essai, et nombre de nouveaux essais (apis/asyncapi/payment-service.v1.yaml).

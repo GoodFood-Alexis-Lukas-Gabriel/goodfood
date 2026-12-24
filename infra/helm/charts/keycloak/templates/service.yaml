@@ -1,0 +1,16 @@
+# Le port 9000 n'est pas ici : seules les sondes de Kubernetes s'en servent, directement sur le pod.
+apiVersion: v1
+kind: Service
+metadata:
+  # Sans le nom de la release, contrairement aux services : leurs charts appellent http://keycloak:8080.
+  name: keycloak
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "keycloak.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

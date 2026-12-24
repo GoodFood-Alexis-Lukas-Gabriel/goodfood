@@ -9,6 +9,12 @@ from urllib.parse import parse_qsl
 from payments.stripe_provider import StripePaymentProvider
 
 DECLINED_CARD = "pm_card_visa_chargeDeclinedInsufficientFunds"
+EXPIRED_CARD = "pm_card_chargeDeclinedExpiredCard"
+# Comme Stripe : une carte expirée est refusée sans `decline_code` (https://docs.stripe.com/testing).
+REFUSALS = {
+    DECLINED_CARD: {"code": "card_declined", "decline_code": "insufficient_funds"},
+    EXPIRED_CARD: {"code": "expired_card"},
+}
 
 
 class FakeStripe:
@@ -66,8 +72,9 @@ class FakeStripe:
 
     def _confirm(self, payment_intent_id: str, _) -> tuple[int, dict]:
         payment_intent = self.payment_intents[payment_intent_id]
-        if payment_intent["payment_method"] == DECLINED_CARD:
-            card_error = {"type": "card_error", "code": "card_declined", "decline_code": "insufficient_funds"}
+        refusal = REFUSALS.get(payment_intent["payment_method"])
+        if refusal is not None:
+            card_error = {"type": "card_error", **refusal}
             payment_intent.update(status="requires_payment_method", last_payment_error=card_error)
             return 402, {"error": {**card_error, "payment_intent": payment_intent}}
         payment_intent["status"] = "succeeded"

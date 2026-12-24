@@ -169,10 +169,12 @@ apis/
 └── events/
 
 infra/
+├── data/
 ├── helm/
 ├── keycloak/
 ├── minikube/
-└── monitoring/
+├── monitoring/
+└── startup-checks.sh
 
 tests/
 ├── comparisons/
