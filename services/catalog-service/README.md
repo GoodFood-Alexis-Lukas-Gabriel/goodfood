@@ -1,7 +1,7 @@
 # catalog-service
 
 Restaurants, produits, prix et disponibilités (PostgreSQL). Stack : **ASP.NET Core, .NET 10**.
-Responsable : Alexis (décision D-12 du [livret Scrum](../../docs/livret-scrum.md)).
+Responsable : Alexis (décisions D-01 et D-12 du [livret Scrum](../../docs/livret-scrum.md)).
 
 ## Périmètre
 
