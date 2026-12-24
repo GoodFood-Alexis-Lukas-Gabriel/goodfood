@@ -109,11 +109,14 @@ Même structure que `catalog-service` : `Deployment` (sondes, ressources, conten
 `Job` de migration en hook `pre-install,pre-upgrade`. **Pas de `Service`** : la Saga n'a pas
 d'API ; kubelet (sondes, port 8080) et Prometheus (`/metrics`, port 8081) joignent le pod.
 
-Prérequis, créés hors Git (GF-67) :
+Prérequis, créés hors Git :
 - le Secret `saga-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
 - le Secret `saga-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
   `rabbitmq.enabled: false` le rend inutile : la Saga démarre alors sans broker, et ses
   commandes attendent dans l'outbox.
+
+Le chart [`infra/data`](../data/README.md) les crée, avec la base `sagas` et le compte
+RabbitMQ `saga-orchestrator`.
 
 Les délais (`saga.stepTimeout`, `saga.maxAttempts`, `saga.deliveryTimeout`,
 `saga.deadlineCheckInterval`) ne sont transmis que s'ils sont renseignés : vides, ce sont les

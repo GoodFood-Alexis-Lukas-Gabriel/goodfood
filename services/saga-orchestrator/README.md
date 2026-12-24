@@ -7,8 +7,8 @@ PostgreSQL. La Saga ne lit aucune base d'un autre service.
 > **Statut : GF-44.** La machine d'état, sa persistance et sa messagerie sont faites et testées :
 > la Saga écoute RabbitMQ, envoie ses commandes par une outbox, relève les délais dépassés,
 > reconnaît un message déjà traité (inbox), et tient le redémarrage d'un pod et deux pods en même
-> temps. Elle a son image, ses métriques et son sous-chart Helm. Le déploiement dans Minikube
-> attend l'umbrella (GF-65) et les Secrets (GF-67).
+> temps. Elle a son image, ses métriques et son sous-chart Helm, que l'umbrella (GF-65) installe
+> dans Minikube avec les autres services.
 
 ## Organisation
 
@@ -166,8 +166,10 @@ déploie la Saga :
 - un **Job de migration** avant chaque installation ou mise à jour ;
 - pas de `Service` : la Saga n'a pas d'API. Kubelet et Prometheus joignent le pod directement.
 
-Il demande deux Secrets créés hors Git (GF-67) : `saga-db`, avec la chaîne de connexion
-PostgreSQL, et `saga-rabbitmq`, avec l'adresse `amqp://` du broker. Les délais (`saga.*`) et les
+Il demande deux Secrets créés hors Git : `saga-db`, avec la chaîne de connexion
+PostgreSQL, et `saga-rabbitmq`, avec l'adresse `amqp://` du broker. Le chart
+[`infra/data`](../../infra/data/README.md) les crée, avec la base `sagas` et le compte RabbitMQ
+`saga-orchestrator`. Les délais (`saga.*`) et les
 essais (`rabbitmq.*`) ne sont transmis que s'ils sont renseignés : sinon, les valeurs par défaut
 du service s'appliquent. Plusieurs répliques sont sûres (GF-43).
 
