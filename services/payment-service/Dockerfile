@@ -20,6 +20,8 @@ RUN python -m compileall -q src
 
 # --- Exécution ---------------------------------------------------------------------------
 FROM python:3.13-slim
+# Le service n'installe rien : sans pip, l'image n'a plus les bibliothèques qu'il embarque, ni leurs failles.
+RUN python -m pip uninstall --yes --root-user-action=ignore pip
 WORKDIR /app
 COPY --from=build /app ./
 
