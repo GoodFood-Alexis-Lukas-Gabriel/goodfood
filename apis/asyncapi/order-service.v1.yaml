@@ -6,8 +6,8 @@ info:
     Ce qu'Order Service publie et consomme (GF-39, puis GF-70 le 23/12/2026). Conventions
     communes : apis/asyncapi/README.md.
 
-    Pas encore codé dans Order Service (décisions D-22, D-25 et D-26 du livret) : la publication
-    d'OrderCancelled et la file order-service.events. Les adresses d'OrderPlaced (D-22) le sont.
+    Pas encore codé dans Order Service (décision D-26 du livret) : la publication
+    d'OrderCancelled. Les adresses d'OrderPlaced (D-22) et la file order-service.events (D-25) le sont.
 
 defaultContentType: application/json
 
