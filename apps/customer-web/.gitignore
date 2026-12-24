@@ -1,0 +1,5 @@
+# Dépendances et résultat de « npm run build » : recréés par npm ci et le build.
+node_modules
+dist
+# Cache de TypeScript (tsc -b).
+*.tsbuildinfo
