@@ -46,7 +46,7 @@ public class OpenApiContractTests(OrderApiFactory factory) : IClassFixture<Order
     private static string Normalize(string json) =>
         JsonNode.Parse(json)!.ToJsonString(ContractFormat).ReplaceLineEndings("\n") + "\n";
 
-    private static string FindRepositoryRoot()
+    public static string FindRepositoryRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {

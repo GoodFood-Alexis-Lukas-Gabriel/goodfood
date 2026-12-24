@@ -43,6 +43,11 @@ public abstract class OrderApiFactoryBase : WebApplicationFactory<Program>
 
     protected abstract string ConnectionString { get; }
 
+    /// <summary>Faux par défaut : les tests de l'API vérifient l'outbox sans broker.</summary>
+    protected virtual bool RabbitMqEnabled => false;
+
+    protected virtual string? RabbitMqUri => null;
+
     protected virtual void ConfigureDatabase(IServiceCollection services)
     {
     }
@@ -52,6 +57,8 @@ public abstract class OrderApiFactoryBase : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Orders", ConnectionString);
         builder.UseSetting("Auth:Authority", Issuer);
         builder.UseSetting("Catalog:BaseUrl", "http://catalog.test/");
+        builder.UseSetting("RabbitMq:Enabled", RabbitMqEnabled ? "true" : "false");
+        builder.UseSetting("RabbitMq:Uri", RabbitMqUri);
 
         builder.ConfigureTestServices(services =>
         {

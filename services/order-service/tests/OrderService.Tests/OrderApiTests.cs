@@ -214,6 +214,50 @@ public class OrderApiTests : IDisposable
         Assert.Equal(0, OrderCount());
     }
 
+    // --- Outbox ----------------------------------------------------------------------------
+
+    private List<OrderService.Messaging.OutboxMessage> Outbox()
+    {
+        using var db = _factory.NewDbContext();
+        return db.OutboxMessages.ToList();
+    }
+
+    [Fact]
+    public async Task A_new_order_writes_its_order_placed_message_with_the_correlation_id()
+    {
+        var client = Customer();
+        client.DefaultRequestHeaders.Add(CatalogClient.CorrelationHeader, "parcours-demo");
+
+        var order = (await (await PostAsync(client, BurgerAndFries())).Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        var message = Assert.Single(Outbox());
+        Assert.Equal("OrderPlaced", message.EventType);
+        Assert.Equal(order.Id, message.OrderId);
+        Assert.Null(message.PublishedAt);
+        var envelope = message.Envelope();
+        Assert.Equal("parcours-demo", envelope.CorrelationId);
+        Assert.Equal(order.TotalAmount, envelope.Payload.GetProperty("totalAmount").GetDecimal());
+    }
+
+    [Fact]
+    public async Task Without_correlation_header_a_correlation_id_is_created()
+    {
+        await PlaceAsync();
+
+        Assert.True(Guid.TryParse(Assert.Single(Outbox()).Envelope().CorrelationId, out _));
+    }
+
+    [Fact]
+    public async Task A_replayed_or_refused_order_writes_no_message()
+    {
+        const string key = "panier-outbox";
+        await PostAsync(Customer(), BurgerAndFries(), key);
+        await PostAsync(Customer(), BurgerAndFries(), key);
+        await PostAsync(Customer(), Cart(Lille, (LilleSaladUnavailable, 1)));
+
+        Assert.Single(Outbox());
+    }
+
     // --- Idempotence ------------------------------------------------------------------------
 
     [Fact]
