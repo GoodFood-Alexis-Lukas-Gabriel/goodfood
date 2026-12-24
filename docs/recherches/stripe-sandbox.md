@@ -99,6 +99,17 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   (`authentication_required`) au lieu d'attendre une action.
 - Bibliothèque Python 17.1.0 (lu dans son code le 23/12) : délai de 80 s par appel
   et 2 nouveaux essais par défaut ; Payment règle les deux lui-même.
+- `payment_method_types` refusé (essayé le 24/12, avec le sandbox de Lukas,
+  `stripe-python` 17.1.0, version d'API `2026-11-18.endive`) : créer un
+  PaymentIntent avec `payment_method_types=["card"]` rend `400`
+  (`InvalidRequestError`, « The `payment_method_types` parameter is no longer
+  supported. Payment methods are now managed from your Dashboard settings »).
+  Le même appel avec `automatic_payment_methods={"enabled": true,
+  "allow_redirects": "never"}` à la place est accepté, puis `confirm` rend
+  `succeeded` avec `pm_card_visa`. Payment, qui envoie encore
+  `payment_method_types`, voit donc chaque paiement Stripe échouer. Comme
+  `InvalidRequestError` est une `StripeError`, il le traite en erreur
+  passagère : 3 nouveaux essais, puis `UNAVAILABLE`.
 
 ## Sources
 
@@ -133,6 +144,7 @@ APP-11 de `docs/test-strategy.md` (GF-73).
 
 - Non vérifié : la durée de 7 jours dans un sandbox, et selon le réseau de carte.
 - Non essayé contre le vrai Stripe au 23/12 : aucune clé de sandbox disponible.
+  Premier essai le 24/12 : voir `payment_method_types` ci-dessus.
 - Non vérifié : les webhooks émis lors d'une annulation.
 
 ## Pourra resservir pour
