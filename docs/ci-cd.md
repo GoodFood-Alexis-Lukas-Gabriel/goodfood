@@ -11,14 +11,18 @@ Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plu
 | Fichier | Déclencheurs | Rôle |
 |---|---|---|
 | `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node, Python). Un module .NET (`*.sln`, `*.slnx` ou `*.csproj`) doit avoir un `global.json` : la CI installe le SDK qui y est déclaré. Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
-| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : `dotnet restore --use-lock-file` dans chaque module .NET, pour écrire les `packages.lock.json` que Trivy lit (il ne lit pas un `.csproj`), puis Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
-| `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
-| `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré par le script de [`infra/minikube/`](../infra/minikube/README.md) avec les ressources du runner + `helm upgrade --install` + `kubectl get pods,svc,hpa` + smoke `tests/end-to-end/run.sh`. |
+| `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : `dotnet restore --use-lock-file` dans chaque module .NET, pour écrire les `packages.lock.json` que Trivy lit (il ne lit pas un `.csproj`), et `mvn dependency:resolve` sur chaque `pom.xml`, pour télécharger les paquets Java que Trivy cherche (il saute sans erreur ceux qu'il n'obtient pas), puis Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
+| `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Construit et teste d'abord les modules Maven (`mvn verify`) : Sonar lit leurs classes compilées et leur couverture. Puis analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
+| `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré puis rempli par les deux scripts des postes ([`infra/minikube/`](../infra/minikube/README.md)), avec les ressources du runner : les bases et RabbitMQ, puis tous les services, avec les images de ce commit. Un seul pod qui ne démarre pas, ou un service qui ne lit pas sa file RabbitMQ, fait échouer le job. Il affiche ensuite les pods et le CPU qu'ils demandent, puis lance le smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/verify-actions-lockfile.yml` | push `dev` et `main`, PR | **`actions-lockfile`** : vérifie avec l'action officielle de l'extension `gh actions-lock` (`--verify`) que le fichier de verrouillage `actions.lock` est complet, à jour, et que ses entrées viennent bien de leur source (risque DEV-3 de la [stratégie de tests](test-strategy.md)). À part des autres workflows, pour tourner même quand GitHub en refuse un qui ne correspond plus au fichier. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
 | `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. Une nouvelle version n'est proposée qu'après un délai, réglé dans le fichier (`cooldown`) ; les mises à jour de sécurité n'attendent pas. |
 
 Sonar (un projet par module, branche principale `dev`, outil d'analyse par langage, extension dans l'IDE) : voir [sonar.md](sonar.md).
+
+Charts Helm : le job `charts` de `ci.yml`, que `ci-gate` exige aussi, les contrôle avec `helm lint --strict`, puis les remplit avec `helm template`. Seule cette seconde commande échoue quand une valeur obligatoire manque : `helm lint` ne fait qu'avertir, et Trivy saute alors les charts des services sans passer au rouge.
+
+Mots de passe : ne jamais ajouter à la CD `--debug`, `--dry-run=server` ni `helm get manifest`, qui écriraient ceux des bases et de RabbitMQ dans le journal du run.
 
 ### Scénario de réussite et scénario d'échec
 
@@ -33,7 +37,7 @@ Sonar (un projet par module, branche principale `dev`, outil d'analyse par langa
 |---|---|---|---|
 | `SONAR_TOKEN` | secret | pour la Quality Gate | Auth Sonar. Sans lui, `sonar.yml` se met en warning. |
 | `SONAR_HOST_URL` | variable | si SonarQube auto-hébergé | Vide ⇒ SonarCloud. |
-| `GITHUB_TOKEN` | fourni | — | Push GHCR, commentaires PR (aucune action requise). |
+| `GITHUB_TOKEN` | fourni | — | Push GHCR, téléchargement de nos images par le Minikube de la CD, commentaires PR (aucune action requise). |
 | `GITLEAKS_LICENSE` | secret | oui (le dépôt appartient à une organisation) | Licence gratuite de `gitleaks-action` (gitleaks.io), lue par le job `secrets`. Sans elle, le job échoue. La créer aussi dans *Secrets and variables → Dependabot* : les PR de Dependabot ne voient pas les secrets Actions ([recherche](recherches/ci-scanner-actions.md)). |
 | `ACTIONS_LOCK_TOKEN` | secret | oui | Jeton personnel « fine-grained » limité aux dépôts publics, sans aucune permission, créé sur le compte de Gabriel. Le job `actions-lockfile` s'en sert pour vérifier en ligne le fichier de verrouillage : le jeton du job ne suffit pas, car l'organisation `aquasecurity` filtre les adresses IP et GitHub lui refuse la lecture de `trivy-action` ([recherche](recherches/github-actions-supply-chain.md)). Sans lui, le job échoue. Le renouveler avant son expiration. Le créer aussi dans *Secrets and variables → Dependabot*, comme `GITLEAKS_LICENSE`. |
 
@@ -43,11 +47,11 @@ Stripe / Mailjet : **non nécessaires en CI** (providers Mock). Les vraies clés
 
 Settings → Actions → General :
 - *Workflow permissions* : **Read repository contents and packages permissions** (les jobs élèvent `packages: write` localement quand ils poussent une image).
-- Packages : le premier push crée `ghcr.io/<owner>/goodfood/<service>` ; le rendre *Internal/Private* selon le besoin.
+- Packages : le premier push crée `ghcr.io/<owner>/goodfood/<service>` ; le garder *Private* ([livret Scrum](livret-scrum.md), D-36).
 
 Settings → Advanced Security :
 - *Dependabot alerts* et *Dependabot security updates* : **activés** depuis le 13/12/2026. Les alertes signalent une faille publiée après la fusion, que Trivy ne verrait qu'au passage suivant ; les correctifs ouvrent une PR vers la branche par défaut (`dev`).
-- *Dependency graph → Automatic dependency submission* : **désactivé** depuis le 13/12/2026. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build, mais il échoue (contrôle `submit-nuget` rouge) tant qu'aucun module n'existe. À réactiver quand le premier module .NET ou Java existe ([recherche](recherches/ci-scanner-actions.md)).
+- *Dependency graph → Automatic dependency submission* : **activé** depuis le 23/12/2026, une fois le premier module dans `dev` : sans module, son contrôle échouait. Il envoie au graphe des dépendances celles qu'on ne voit qu'au build ([recherche](recherches/ci-scanner-actions.md)).
 
 ### 3. Protection de `dev` et `main`
 
@@ -77,17 +81,26 @@ Settings → General, réglages que GitHub applique :
 
 ## Ajout d'un service dans la chaîne
 
-Aucune modification des workflows n'est nécessaire. Il suffit que le dossier du service contienne :
+Aucune modification des workflows n'est nécessaire, sauf pour un Secret dont la valeur vient de GitHub (« Ajouter un service au cluster », étape 4). Il suffit que le dossier du service contienne :
 
-- un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `package.json` ou `pyproject.toml` ;
+- un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`/`*.slnx`, `package.json` ou `pyproject.toml` ;
 - pour un module Python : `uv.lock` et `.python-version`, avec `pytest` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
 - un `Dockerfile` (pour être livré par `cd.yml`) ;
-- des tests produisant du JUnit XML / TRX ;
-- à terme, un chart sous `infra/helm` référencé par l'umbrella.
+- des tests produisant du JUnit XML / TRX.
 
 Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (nécessite `jq` + Git Bash sous Windows).
 
-Brancher la couverture : décommenter les lignes `sonar.coverage.*` dans `sonar-project.properties` et publier les rapports depuis `ci.yml`.
+Couverture dans Sonar : celle des modules Maven est branchée. `sonar.yml` la mesure lui-même avec `mvn verify` ; le `pom.xml` du module doit avoir le plugin JaCoCo, qui écrit le rapport (exemple : celui de la [gateway](../gateway/spring-cloud-gateway/pom.xml)). Pour un autre langage : décommenter sa ligne dans `sonar-project.properties` et publier le rapport depuis `ci.yml`.
+
+### Ajouter un service au cluster
+
+1. **Son chart**, dans `infra/helm/charts/<service>/` : partir d'une copie de celui d'un service déjà installé. Helm l'installe sans autre réglage. Le dossier du module, celui du chart et le `name:` de `Chart.yaml` portent le même nom : sinon, Helm ignore sans le dire l'image que le script lui donne. Le chart lit cette image dans `image.repository`, `image.tag` et `image.pullPolicy`. Le `Job` qui migre la base est un hook `pre-install,pre-upgrade` : Helm attend qu'il ait réussi avant de changer les pods.
+2. **Une base PostgreSQL ?** Une ligne dans [`infra/data/values.yaml`](../infra/data/README.md#ajouter-une-base), par exemple `payment-db: payments` : le Secret et ses quatre clés sont créés avec elle. Le `Job` de migration garde au moins un nouvel essai (`backoffLimit`) : une base déclarée prête peut encore refuser la connexion pendant une seconde.
+3. **Des messages ?** Une entrée au nom du service sous [`rabbitmq.accounts`](../infra/data/README.md#ajouter-un-compte), avec ses droits : son Secret, par exemple `payment-rabbitmq`, est créé avec elle. Le service y lit l'adresse de RabbitMQ, clé `uri`, par une variable `env` avec un `secretKeyRef` : c'est à cela que le contrôle final (étape 7) reconnaît un service qui se sert de RabbitMQ. Il ne verrait pas un Secret lu par `envFrom` ou monté en fichier. Le service crée ses files à son démarrage.
+4. **Un autre Secret ?** Une ligne avec `create_secret` dans `infra/minikube/deploy-goodfood.sh`, que les postes et la CD exécutent. Si sa valeur vient de GitHub, l'ajouter aussi sous `env:`, à l'étape « Deploy with Helm » de `cd.yml`.
+5. **Son CPU dans la CD** : ses lignes dans `infra/helm/values-cd.yaml`, qui dit pourquoi.
+6. **Un bonus ?** Le déclarer dans `infra/helm/Chart.yaml` avec une `condition`, pour pouvoir l'éteindre.
+7. **L'essayer** avant de pousser : `bash infra/minikube/deploy-goodfood.sh --build <service>`. Le script refuse un service dont la CI ne reconnaît pas encore le fichier de build. À la fin, il vérifie lui-même que chaque file du service a un lecteur : un service refusé par RabbitMQ se dit quand même prêt. Ce contrôle a deux limites. Une file que RabbitMQ a refusé de créer ne se voit pas si le service en a une autre qui a son lecteur. Et un service qui ne ferait que publier n'aurait pas de file : le contrôle échouerait pour rien (il n'y en a aucun aujourd'hui).
 
 ## Seconde solution CI/CD : Jenkins
 

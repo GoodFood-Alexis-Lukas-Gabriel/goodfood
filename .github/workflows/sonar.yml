@@ -53,6 +53,25 @@ jobs:
           pattern: test-output-*
           path: ci-artifacts
 
+      # Sonar reads the compiled classes and the coverage report of a Java module.
+      # ci.yml writes both, but in another run, out of reach from here
+      # (docs/recherches/code-quality-gate.md): build and test the module again.
+      - name: Set up JDK 21
+        if: steps.guard.outputs.run == 'true'
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test the Maven modules
+        if: steps.guard.outputs.run == 'true'
+        run: |
+          paths="$(bash .github/scripts/detect-modules.sh | jq -r '.[] | select(.type == "maven") | .path')"
+          for path in $paths; do
+            mvn -B --no-transfer-progress -f "$path/pom.xml" verify
+          done
+
       - name: SonarQube scan (waits for Quality Gate)
         if: steps.guard.outputs.run == 'true'
         uses: SonarSource/sonarqube-scan-action@v6.0.0

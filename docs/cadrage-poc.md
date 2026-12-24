@@ -193,7 +193,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 
 - GF-28 — routes `/catalog/**`, `/orders/**`, `/payments/**`, `/delivery/**`, `/saga/**` résolues vers les services ; en-tête `X-Correlation-Id` généré s'il est absent et propagé ; CORS ouvert pour l'origine de l'app web.
 - GF-29 — JWKS Keycloak configuré ; token absent/expiré/invalide → `401` ; token valide → requête transmise ; endpoint `/actuator/health` de la gateway `UP` dans Minikube.
-- GF-30 — realm `goodfood` importable (`infra/keycloak/realm-export.json`) ; rôles `CUSTOMER`, `COURIER`, `ADMIN` ; utilisateurs `demo-client`, `demo-livreur`, `demo-admin` ; clients OIDC pour web (public/PKCE) et mobile.
+- GF-30 — realm `goodfood` importable (`infra/helm/charts/keycloak/realm-export.json`) ; rôles `CUSTOMER`, `COURIER`, `ADMIN` ; utilisateurs `demo-client`, `demo-livreur`, `demo-admin` ; clients OIDC pour web (public/PKCE) et mobile.
 - GF-31 — les microservices reçoivent et re-valident le JWT ; `/delivery/missions/**` réservé `COURIER` ; consultation d'une commande réservée au `CUSTOMER` propriétaire ; `403` sinon.
 - GF-32 — canal temps réel traverse la gateway avec authentification ; testé avec un client (navigateur ou script) ; fallback documenté.
 

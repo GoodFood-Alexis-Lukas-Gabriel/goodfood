@@ -1,0 +1,76 @@
+# Les variables ${...} n'ont pas de valeur par défaut : s'il en manque une, la gateway refuse de démarrer.
+spring:
+  application:
+    name: spring-cloud-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000 # en millisecondes
+            # Order attend Catalog jusqu'à 5 s : la gateway doit lui laisser plus de temps.
+            response-timeout: 10s
+          # Le préfixe reste quand il nomme la ressource (orders), il part quand il nomme le service (catalog).
+          routes:
+            - id: catalog
+              uri: ${CATALOG_URI}
+              predicates:
+                - Path=/catalog/**
+              filters:
+                - StripPrefix=1
+            - id: order
+              uri: ${ORDER_URI}
+              predicates:
+                - Path=/orders/**,/customers/*/orders
+            - id: payment
+              uri: ${PAYMENT_URI}
+              predicates:
+                - Path=/payments/**
+              filters:
+                - StripPrefix=1
+            - id: delivery
+              uri: ${DELIVERY_URI}
+              predicates:
+                - Path=/delivery/**
+              filters:
+                - StripPrefix=1
+            - id: saga
+              uri: ${SAGA_URI}
+              predicates:
+                - Path=/saga/**
+              filters:
+                - StripPrefix=1
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Deux adresses pour Keycloak : l'adresse publique est écrite dans chaque jeton,
+          # l'adresse interne sert à lire les clés qui vérifient sa signature.
+          issuer-uri: ${PUBLIC_URL}/realms/goodfood
+          jwk-set-uri: ${KEYCLOAK_URI}/realms/goodfood/protocol/openid-connect/certs
+
+keycloak:
+  # À l'essai, une requête qui relit les clés prend 16 ms en tout : 5 s laissent une large marge à un Keycloak chargé.
+  # Un Keycloak muet fait ainsi attendre moins longtemps qu'un service muet (10 s).
+  keys-response-timeout: 5s
+
+server:
+  port: 8080
+
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        # /livez et /readyz répondent sur le port 8080, celui qui sert les requêtes.
+        add-additional-paths: true
+
+logging:
+  structured:
+    format:
+      console: ecs

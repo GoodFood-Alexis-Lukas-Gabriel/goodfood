@@ -4,10 +4,10 @@
 # (décision D-11 de docs/livret-scrum.md). Les postes de l'équipe et la CD
 # démarrent ainsi le même cluster.
 #
-# Fichier chargé avec `source`, jamais lancé. Le chargent : le script de
-# démarrage de ce dossier, le job deploy-minikube de la CD, et les scripts à
-# venir de GF-65, GF-67, GF-68 et GF-78. Ne recopier aucune de ces valeurs
-# ailleurs : charger ce fichier.
+# Fichier chargé avec `source`, jamais lancé. Le chargent : les scripts de ce
+# dossier, les jobs charts de la CI et deploy-minikube de la CD, et les scripts à
+# venir de GF-67, GF-68 et GF-78. Ne recopier aucune de ces valeurs ailleurs :
+# charger ce fichier.
 #
 # Seuls les CPU et la mémoire dépendent de la machine (le runner de la CD n'a
 # que 2 CPU). Une valeur déjà donnée dans l'environnement passe avant celle
@@ -20,12 +20,20 @@
 # comme une de ses options (minikube v1.39.0, cmd/minikube/cmd/root.go#setupViper) ;
 # MINIKUBE_CPUS réglerait minikube lui-même.
 
-# Nom du profil minikube et du contexte kubectl : le même mot que la release et
-# le namespace Helm du job deploy-minikube. Il diffère du profil par défaut de
-# minikube, « minikube » (pkg/minikube/constants/constants.go#DefaultClusterName) :
-# un cluster déjà lancé par un simple `minikube start`, comme dans les TP du
-# cours (docs/recherches/kubernetes.md), n'est pas touché.
+# Nom du profil minikube et du contexte kubectl : le même mot que le namespace et
+# la release ci-dessous. Il diffère du profil par défaut de minikube, « minikube »
+# (pkg/minikube/constants/constants.go#DefaultClusterName) : un cluster déjà lancé
+# par un simple `minikube start`, comme dans les TP du cours
+# (docs/recherches/kubernetes.md), n'est pas touché.
 GOODFOOD_MINIKUBE_PROFILE=goodfood
+
+# Où GoodFood s'installe dans ce cluster : un namespace, et deux releases Helm, une
+# pour les services, une pour les bases et RabbitMQ. Le nom de la première entre
+# dans l'adresse de chaque service : infra/helm/values.yaml le répète (dette DL-32
+# de docs/livret-scrum.md).
+GOODFOOD_NAMESPACE=goodfood
+GOODFOOD_RELEASE=goodfood
+GOODFOOD_DATA_RELEASE=goodfood-data
 
 # Sans « v » : l'action setup-minikube de la CD l'ajoute elle-même
 # (medyagh/setup-minikube, src/download.ts#getDownloadURL). C'est la version
@@ -67,6 +75,6 @@ GOODFOOD_MINIKUBE_MEMORY_MIB="${GOODFOOD_MINIKUBE_MEMORY_MIB:-6144}"
 
 # Version de Helm, sans « v » : l'action setup-helm de la CD l'ajoute elle-même
 # (azure/setup-helm, src/run.ts#run). C'est celle que la CD a installée le
-# 20/12/2026. Lue par la CD et par le déploiement de GF-65 : Helm ne sert pas à
+# 20/12/2026. Lue par la CI, la CD et deploy-goodfood.sh : Helm ne sert pas à
 # démarrer le cluster.
 GOODFOOD_HELM_VERSION=4.3.3
