@@ -1,6 +1,7 @@
 using OrderService.Domain;
 using OrderService.Messaging;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace OrderService.Data;
 
@@ -29,6 +30,15 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
                 .HasConversion(status => OrderStatusCodes.ToCode(status), code => OrderStatusCodes.Parse(code))
                 .HasMaxLength(OrderStatusCodes.MaxLength);
 
+            // Restaurant et adresses figés à la commande, dans les colonnes de la table orders.
+            // Types possédés plutôt que complexes : le fournisseur en mémoire des tests ne gère pas
+            // les types complexes (KeyNotFoundException à la lecture).
+            order.Property(o => o.RestaurantName).HasMaxLength(OrderLimits.MaxRestaurantNameLength);
+            order.OwnsOne(o => o.PickupAddress, ConfigureAddress);
+            order.OwnsOne(o => o.DeliveryAddress, ConfigureAddress);
+            order.Navigation(o => o.PickupAddress).IsRequired();
+            order.Navigation(o => o.DeliveryAddress).IsRequired();
+
             // numeric : pas d'arrondi de flottant sur des euros.
             order.Property(o => o.TotalAmount).HasPrecision(OrderLimits.TotalPrecision, OrderLimits.PriceScale);
 
@@ -52,10 +62,22 @@ public class OrderDbContext(DbContextOptions<OrderDbContext> options) : DbContex
             {
                 t.HasCheckConstraint("ck_orders_total_amount_positive", "total_amount > 0");
                 t.HasCheckConstraint(
+                    "ck_orders_delivery_address_country",
+                    $"delivery_address_country IN ({string.Join(", ", PostalAddress.FranchiseCountries.Order().Select(code => $"'{code}'"))})");
+                t.HasCheckConstraint(
                     "ck_orders_status_known",
                     $"status IN ({string.Join(", ", OrderStatusCodes.All.Select(code => $"'{code}'"))})");
             });
         });
+
+        static void ConfigureAddress(OwnedNavigationBuilder<Order, PostalAddress> address)
+        {
+            address.Property(a => a.Street).HasMaxLength(OrderLimits.MaxStreetLength);
+            address.Property(a => a.PostalCode).HasMaxLength(OrderLimits.MaxPostalCodeLength);
+            address.Property(a => a.City).HasMaxLength(OrderLimits.MaxCityLength);
+            address.Property(a => a.Country).HasMaxLength(OrderLimits.CountryCodeLength).IsFixedLength();
+            address.Property(a => a.Instructions).HasMaxLength(OrderLimits.MaxInstructionsLength);
+        }
 
         modelBuilder.Entity<OrderItem>(item =>
         {

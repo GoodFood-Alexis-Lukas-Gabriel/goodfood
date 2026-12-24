@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OrderService.Domain;
 
 namespace OrderService.Messaging;
 
@@ -16,10 +17,14 @@ public record MessageEnvelope(
     DateTimeOffset OccurredAt,
     JsonElement Payload)
 {
-    /// <summary>JSON camelCase, nombres en nombres : le format lu par Django et Spring.</summary>
+    /// <summary>
+    /// JSON camelCase, nombres en nombres : le format lu par Django et Spring. Un champ
+    /// facultatif absent n'est pas écrit : les contrats n'acceptent pas null à sa place.
+    /// </summary>
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         NumberHandling = JsonNumberHandling.Strict,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
 
     public byte[] ToUtf8Bytes() => JsonSerializer.SerializeToUtf8Bytes(this, Json);
@@ -59,6 +64,9 @@ public static class OrderMessages
 public record OrderPlacedPayload(
     string CustomerId,
     Guid RestaurantId,
+    string RestaurantName,
+    PostalAddress PickupAddress,
+    PostalAddress DeliveryAddress,
     decimal TotalAmount,
     string Currency,
     IReadOnlyList<OrderPlacedItem> Items);

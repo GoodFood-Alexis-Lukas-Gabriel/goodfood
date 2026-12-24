@@ -7,7 +7,10 @@
   "occurredAt": "2026-12-18T12:30:00Z",
   "payload": {
     "customerId": "6f1c2a9e-0b7d-4c55-9a51-3d2f8e7b1c40",
-    "restaurantId": "0b6f4a1e-6d0a-4c39-9b1e-2f6f7d1d2a01",
+    "restaurantId": "0b6f1c2a-0001-4000-8000-000000000001",
+    "restaurantName": "GoodFood Lille Centre",
+    "pickupAddress": { "street": "12 rue Faidherbe", "city": "Lille" },
+    "deliveryAddress": { "street": "8 place du Théâtre", "postalCode": "59800", "city": "Lille", "country": "FR", "instructions": "3e étage, digicode à l'interphone" },
     "totalAmount": 27.30,
     "currency": "EUR",
     "items": [

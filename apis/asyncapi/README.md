@@ -3,15 +3,22 @@
 Contrats des échanges RabbitMQ (AsyncAPI 3.0). Les schémas JSON des messages et leurs exemples
 sont dans [`apis/events/`](../events).
 
-> **Statut : proposition** (GF-39, 18/12/2026), à valider par l'équipe dans le cadre de GF-70.
-> Seuls les messages d'Order Service sont décrits : `OrderPlaced`, `CancelOrder`, `CompleteOrder`.
-> Les messages de la Saga, de Payment et de Delivery restent à ajouter, avec les mêmes conventions.
+> **Statut : décidé** (GF-70, 23/12/2026, décisions D-19 et D-22 à D-26 du
+> [livret](../../docs/livret-scrum.md#5-décisions-déquipe)). Contrats : Alexis (D-06).
 
 | Fichier | Contenu |
 |---|---|
+| [`saga-orchestrator.v1.yaml`](saga-orchestrator.v1.yaml) | Ce que la Saga écoute et envoie, avec le flux nominal et les échecs |
 | [`order-service.v1.yaml`](order-service.v1.yaml) | Ce qu'Order Service publie et consomme |
+| [`payment-service.v1.yaml`](payment-service.v1.yaml) | Ce que Payment Service publie et consomme (Lukas, arrive avec la PR #46) |
+| [`delivery-service.v1.yaml`](delivery-service.v1.yaml) | Ce que Delivery Service publie et consomme |
 
-## Conventions proposées
+Chaque fichier décrit les files du service et les messages qu'il envoie ; la Saga y est le
+seul service qui envoie des commandes. Le flux complet est dans la description de
+`saga-orchestrator.v1.yaml`. Pour vérifier un fichier :
+`npx -y @asyncapi/cli validate apis/asyncapi/<fichier>`.
+
+## Conventions
 
 **Exchanges** (durables) :
 
@@ -24,9 +31,9 @@ sont dans [`apis/events/`](../events).
 **Routing keys** : `<service>.<fait>` pour un événement (`order.placed`), `<service cible>.<action>`
 pour une commande (`order.cancel`, `order.complete`).
 
-**Files** : chaque service possède les siennes, nommées d'après lui : `<service>.commands` (ou
-`<service>.<événement>` pour un abonnement), plus `<file>.retry` et `<file>.dlq`. Un service ne lit
-jamais la file d'un autre.
+**Files** : chaque service possède les siennes, nommées d'après lui : `<service>.commands` pour
+les commandes qu'il reçoit, `<service>.events` pour les événements auxquels il s'abonne, plus
+`<file>.retry` et `<file>.dlq`. Un service ne lit jamais la file d'un autre.
 
 **Message** : corps JSON en UTF-8 avec l'enveloppe commune
 ([`envelope.v1.schema.json`](../events/envelope.v1.schema.json)) : `eventId`, `eventType`,

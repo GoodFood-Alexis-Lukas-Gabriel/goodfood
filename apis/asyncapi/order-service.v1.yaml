@@ -3,8 +3,11 @@ info:
   title: GoodFood Order Service, messages RabbitMQ
   version: 1.0.0
   description: |
-    Ce qu'Order Service publie et consomme. Proposition du 18/12/2026 (GF-39), à valider dans
-    le cadre de GF-70. Conventions communes : apis/asyncapi/README.md.
+    Ce qu'Order Service publie et consomme (GF-39, puis GF-70 le 23/12/2026). Conventions
+    communes : apis/asyncapi/README.md.
+
+    Pas encore codé dans Order Service (décisions D-22, D-25 et D-26 du livret) : la publication
+    d'OrderCancelled et la file order-service.events. Les adresses d'OrderPlaced (D-22) le sont.
 
 defaultContentType: application/json
 
@@ -29,6 +32,44 @@ channels:
           name: goodfood.events
           type: topic
           durable: true
+          autoDelete: false
+
+  orderCancelled:
+    address: order.cancelled
+    description: Exchange goodfood.events, routing key order.cancelled.
+    messages:
+      orderCancelled:
+        $ref: '#/components/messages/OrderCancelled'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: goodfood.events
+          type: topic
+          durable: true
+          autoDelete: false
+
+  orderEvents:
+    address: order-service.events
+    description: |
+      File d'Order Service, liée à l'exchange goodfood.events par les routing keys
+      payment.authorized, delivery.created et delivery.picked-up : la commande suit le paiement et
+      la livraison (D-25). Mêmes retries et DLQ que order-service.commands. Un événement qui
+      ferait reculer le statut (reçu en retard) est ignoré et tracé.
+    messages:
+      paymentAuthorized:
+        $ref: '#/components/messages/PaymentAuthorized'
+      deliveryCreated:
+        $ref: '#/components/messages/DeliveryCreated'
+      deliveryPickedUp:
+        $ref: '#/components/messages/DeliveryPickedUp'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: order-service.events
+          durable: true
+          exclusive: false
           autoDelete: false
 
   orderCommands:
@@ -61,6 +102,38 @@ operations:
     messages:
       - $ref: '#/channels/orderPlaced/messages/orderPlaced'
 
+  publishOrderCancelled:
+    action: send
+    channel:
+      $ref: '#/channels/orderCancelled'
+    summary: Publié quand la commande passe en CANCELLED (outbox), pour Notification Service (GF-100).
+    messages:
+      - $ref: '#/channels/orderCancelled/messages/orderCancelled'
+
+  receivePaymentAuthorized:
+    action: receive
+    channel:
+      $ref: '#/channels/orderEvents'
+    summary: Paiement autorisé, la commande passe en PAID.
+    messages:
+      - $ref: '#/channels/orderEvents/messages/paymentAuthorized'
+
+  receiveDeliveryCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/orderEvents'
+    summary: Mission créée, la commande passe en DELIVERY_PENDING.
+    messages:
+      - $ref: '#/channels/orderEvents/messages/deliveryCreated'
+
+  receiveDeliveryPickedUp:
+    action: receive
+    channel:
+      $ref: '#/channels/orderEvents'
+    summary: Repas retiré par le livreur, la commande passe en IN_DELIVERY.
+    messages:
+      - $ref: '#/channels/orderEvents/messages/deliveryPickedUp'
+
   receiveCancelOrder:
     action: receive
     channel:
@@ -88,6 +161,27 @@ components:
         - name: commande-lille
           payload:
             $ref: '../events/examples/order-placed.v1.json'
+    OrderCancelled:
+      name: OrderCancelled
+      title: Commande annulée
+      payload:
+        $ref: '../events/order-cancelled.v1.schema.json'
+      examples:
+        - name: paiement-refuse
+          payload:
+            $ref: '../events/examples/order-cancelled.v1.json'
+    PaymentAuthorized:
+      name: PaymentAuthorized
+      payload:
+        $ref: '../events/payment-authorized.v1.schema.json'
+    DeliveryCreated:
+      name: DeliveryCreated
+      payload:
+        $ref: '../events/delivery-created.v1.schema.json'
+    DeliveryPickedUp:
+      name: DeliveryPickedUp
+      payload:
+        $ref: '../events/delivery-picked-up.v1.schema.json'
     CancelOrder:
       name: CancelOrder
       title: Annuler une commande

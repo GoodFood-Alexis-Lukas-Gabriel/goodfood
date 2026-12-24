@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:goodfood:events:cancel-order:v1",
+  "$id": "https://goodfood.example/events/cancel-order.v1.schema.json",
   "title": "CancelOrder v1",
   "description": "Commande envoyée par la Saga à Order Service pour annuler une commande (paiement refusé, compensation).",
   "allOf": [
-    { "$ref": "urn:goodfood:events:envelope:v1" },
+    { "$ref": "envelope.v1.schema.json" },
     {
       "properties": {
         "eventType": { "const": "CancelOrder" },

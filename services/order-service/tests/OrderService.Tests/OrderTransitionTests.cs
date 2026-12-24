@@ -5,7 +5,7 @@ namespace OrderService.Tests;
 public class OrderTransitionTests
 {
     private static Order NewOrder() => Order.Place(
-        "client", Guid.NewGuid(), [new OrderLine(Guid.NewGuid(), "Burger", 11.90m, 1)], DateTimeOffset.UtcNow);
+        "client", Guid.NewGuid(), TestDelivery.Lille, [new OrderLine(Guid.NewGuid(), "Burger", 11.90m, 1)], DateTimeOffset.UtcNow);
 
     [Fact]
     public void A_pending_order_can_be_cancelled_once()

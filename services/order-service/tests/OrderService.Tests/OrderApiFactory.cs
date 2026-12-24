@@ -156,8 +156,8 @@ public class OrderApiFactory : OrderApiFactoryBase
 }
 
 /// <summary>
-/// Faux Catalog Service : répond à GET /restaurants/{id}/menu avec la carte de démonstration,
-/// au format du contrat de Catalog, et garde les requêtes reçues.
+/// Faux Catalog Service : répond à GET /restaurants/{id} et GET /restaurants/{id}/menu avec les
+/// données de démonstration, au format du contrat de Catalog, et garde les requêtes reçues.
 /// </summary>
 public class FakeCatalog : HttpMessageHandler
 {
@@ -178,6 +178,13 @@ public class FakeCatalog : HttpMessageHandler
             MenuItem(LilleSaladUnavailable, "Salade César", 9.50m, false),
         ],
         [Bruxelles] = [MenuItem(BruxellesBurger, "Burger classique", 12.50m, true)],
+    };
+
+    // Format du contrat de Catalog (RestaurantResponse).
+    private readonly Dictionary<Guid, object> _restaurants = new()
+    {
+        [Lille] = new { id = Lille, name = "GoodFood Lille Centre", address = "12 rue Faidherbe", city = "Lille" },
+        [Bruxelles] = new { id = Bruxelles, name = "GoodFood Bruxelles Louise", address = "45 avenue Louise", city = "Bruxelles" },
     };
 
     public ConcurrentQueue<HttpRequestMessage> Requests { get; } = new();
@@ -216,6 +223,12 @@ public class FakeCatalog : HttpMessageHandler
             && Guid.TryParse(id, out var restaurantId) && _menus.TryGetValue(restaurantId, out var menu))
         {
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(menu) });
+        }
+
+        if (request.Method == HttpMethod.Get && segments is ["restaurants", var restaurantPath]
+            && Guid.TryParse(restaurantPath, out var knownId) && _restaurants.TryGetValue(knownId, out var restaurant))
+        {
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(restaurant) });
         }
 
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));

@@ -1,0 +1,11 @@
+{
+  "eventId": "0194f3a2-6c00-7000-8000-000000000007",
+  "eventType": "DeliveryCreated",
+  "eventVersion": 1,
+  "correlationId": "c0a8012e-demo-parcours-1",
+  "orderId": "0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90",
+  "occurredAt": "2026-12-18T12:30:04Z",
+  "payload": {
+    "deliveryId": "3e8b2c51-9a47-4f0d-b6e2-71c4d8a9f025"
+  }
+}

@@ -44,6 +44,7 @@ public class PostgresOrderApiTests(PostgresOrderApiFactory factory) : IClassFixt
     {
         restaurantId = Lille,
         items = new[] { new { menuItemId = LilleBurger, quantity = 2 }, new { menuItemId = LilleFries, quantity = 1 } },
+        deliveryAddress = TestDelivery.CustomerAddressJson,
     };
 
     private async Task<HttpResponseMessage> PostAsync(string customer, string idempotencyKey)

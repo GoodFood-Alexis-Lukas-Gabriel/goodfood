@@ -30,7 +30,7 @@ Le contrat OpenAPI est hors du module, dans
 
 | Élément | Contenu |
 |---|---|
-| `Order` | Client (claim `sub` de Keycloak), restaurant, statut, montant total TTC en euros, date de création (UTC), lignes |
+| `Order` | Client (claim `sub` de Keycloak), restaurant et son nom, adresse de retrait (celle du restaurant), adresse de livraison, statut, montant total TTC en euros, date de création (UTC), lignes |
 | `OrderItem` | Article de la carte (`MenuItemId` de Catalog), **libellé et prix unitaire copiés au moment de la commande**, quantité |
 | Idempotence | Clé `Idempotency-Key` envoyée à la création et empreinte du panier (SHA-256) ; unique par client |
 | `OrderStatus` | `PENDING_PAYMENT`, `PAID`, `DELIVERY_PENDING`, `IN_DELIVERY`, `DELIVERED`, `CANCELLED` |
@@ -38,8 +38,9 @@ Le contrat OpenAPI est hors du module, dans
 Les identifiants du restaurant et de l'article viennent de Catalog Service : ce sont des
 références, sans clé étrangère, car chaque service a sa propre base.
 
-Le libellé et le prix sont figés : si la carte change après la commande, la commande garde ce
-que le client a vu. Aucune propriété n'a de setter public, et une commande ne se crée que par
+Le libellé, le prix, le nom du restaurant et les deux adresses sont figés : si la carte change
+après la commande, la commande garde ce que le client a vu. Les adresses voyagent dans
+`OrderPlaced`, pour que la Saga crée la livraison sans lire la base d'Order (décision D-22). Aucune propriété n'a de setter public, et une commande ne se crée que par
 `Order.Place`.
 
 ### Règles
@@ -53,7 +54,13 @@ que le client a vu. Aucune propriété n'a de setter public, et une commande ne 
 - un prix unitaire n'est pas positif, ou a plus de deux décimales : `numeric(10,2)` l'arrondirait
   sans le dire ;
 - le même article apparaît sur deux lignes : le panier regroupe les quantités ;
-- le client envoie le total qu'il a vu et il diffère du total calculé.
+- le client envoie le total qu'il a vu et il diffère du total calculé ;
+- l'adresse de livraison manque, ou n'a pas de rue, de code postal (4 à 10 caractères), de ville,
+  ou de pays parmi `FR`, `BE` et `LU` (les pays de la franchise) ;
+- le restaurant lu dans Catalog n'a pas de nom, de rue ou de ville.
+
+Les adresses sont nettoyées avant d'être figées : espaces retirés, champ facultatif vide
+remplacé par une absence, pays en majuscules.
 
 Le **total** est calculé par le service (somme de prix unitaire × quantité, en `decimal`), jamais
 repris du client. `HasConsistentTotal()` vérifie, après relecture, qu'il est toujours la somme
@@ -67,7 +74,8 @@ La base refuse aussi ce que le domaine refuse et qu'elle peut vérifier seule :
 - un statut inconnu ;
 - un total, un prix ou une quantité hors bornes ;
 - deux fois le même article dans une commande ;
-- une ligne sans commande.
+- une ligne sans commande ;
+- un pays de livraison hors `FR`, `BE` et `LU`.
 
 Supprimer une commande supprime ses lignes. Qu'une commande ait au moins une ligne n'est vérifié
 que par le domaine : PostgreSQL ne sait pas l'exprimer sans trigger.
@@ -83,20 +91,25 @@ RabbitMQ (voir [Messages](#messages-rabbitmq)) :
 - `CompleteOrder` passe en `DELIVERED` une commande non annulée.
 
 Une demande déjà appliquée est sans effet, et une demande impossible part en DLQ (décision D-21).
-`PAID`, `DELIVERY_PENDING` et `IN_DELIVERY` ne sont posés par aucun message pour l'instant : ils
-sont à brancher avec la machine d'état de la Saga (GF-41).
+`PAID`, `DELIVERY_PENDING` et `IN_DELIVERY` ne sont posés par aucun message pour l'instant : Order
+les posera lui-même en suivant les événements de Payment et de Delivery (D-25, pas encore codé).
 
 ## Messages RabbitMQ
 
 Contrats : [`apis/asyncapi/order-service.v1.yaml`](../../apis/asyncapi/order-service.v1.yaml) et
-les schémas de [`apis/events/`](../../apis/events). Ils sont **proposés**, à valider dans le cadre
-de GF-70 (décision D-19). Le code est dans `src/OrderService/Messaging/` et suit la décision D-20.
+les schémas de [`apis/events/`](../../apis/events), décidés dans GF-70 (D-19). Le code est dans
+`src/OrderService/Messaging/` et suit la décision D-20.
 
 | Message | Sens | Exchange, routing key | Effet |
 |---|---|---|---|
-| `OrderPlaced` | publié | `goodfood.events`, `order.placed` | Commande créée : la Saga lance le paiement |
+| `OrderPlaced` | publié | `goodfood.events`, `order.placed` | Commande créée, avec ses adresses : la Saga lance le paiement |
 | `CancelOrder` | reçu (file `order-service.commands`) | `goodfood.commands`, `order.cancel` | Commande annulée |
 | `CompleteOrder` | reçu (même file) | `goodfood.commands`, `order.complete` | Commande livrée |
+
+Le contrat prévoit aussi deux choses **pas encore codées** : publier `OrderCancelled` quand une
+commande est annulée (pour Notification, D-26), et suivre `PaymentAuthorized`, `DeliveryCreated`
+et `DeliveryPickedUp` dans la file `order-service.events` pour poser `PAID`, `DELIVERY_PENDING` et
+`IN_DELIVERY` (D-25).
 
 - **Enveloppe** : `eventId`, `eventType`, `eventVersion`, `correlationId`, `orderId`,
   `occurredAt`, `payload`, recopiés dans les propriétés AMQP (`message_id`, `type`,
@@ -141,26 +154,34 @@ POST /orders
 Authorization: Bearer <jeton>
 Idempotency-Key: <uuid choisi par le client>
 
-{ "restaurantId": "…", "items": [ { "menuItemId": "…", "quantity": 2 } ], "expectedTotal": 23.80 }
+{
+  "restaurantId": "…",
+  "items": [ { "menuItemId": "…", "quantity": 2 } ],
+  "expectedTotal": 23.80,
+  "deliveryAddress": { "street": "8 place du Théâtre", "postalCode": "59800", "city": "Lille", "country": "FR", "instructions": "3e étage" }
+}
 ```
 
 - `menuItemId` est l'`id` d'une ligne de la carte renvoyée par Catalog.
-- Le libellé et le prix ne sont **pas** envoyés. Order lit la carte du restaurant dans Catalog
-  (`GET /restaurants/{id}/menu`) avec le jeton du client, puis fige le libellé et le prix
-  (décision D-17). Un prix modifié dans le navigateur n'a donc aucun effet.
+- Le libellé et le prix ne sont **pas** envoyés. Order lit le restaurant puis sa carte dans
+  Catalog (`GET /restaurants/{id}`, puis `GET /restaurants/{id}/menu`) avec le jeton du client,
+  et fige le libellé, le prix, le nom et l'adresse du restaurant (décision D-17). Un prix modifié
+  dans le navigateur n'a donc aucun effet.
+- `deliveryAddress` est obligatoire ; `instructions` est facultatif (200 caractères au plus).
+  Une adresse absente est refusée avant tout appel à Catalog.
 - `expectedTotal` (facultatif) est le total affiché au client. S'il diffère du total calculé, par
   exemple parce qu'un prix a changé depuis l'affichage, la commande est refusée.
 - `Idempotency-Key` (facultatif, recommandé) : une clé par validation de panier, par exemple un
   UUID. Une requête renvoyée avec la même clé, après une coupure réseau ou un double clic,
   renvoie la commande déjà créée (`200`) sans en créer une deuxième. La même clé avec un autre
-  panier renvoie `409`, avec l'`orderId` existant. Une clé vaut pour un client.
+  panier ou une autre adresse renvoie `409`, avec l'`orderId` existant. Une clé vaut pour un client.
 
 Erreurs, toutes en `application/problem+json` :
 
 | Statut | Cas |
 |---|---|
 | `400` | Corps illisible, par exemple une quantité écrite en texte |
-| `422` | Commande refusée. Le champ `code` donne la raison : `EmptyOrder`, `UnknownRestaurant`, `UnknownMenuItem` (absent de la carte, ou d'un autre restaurant), `UnavailableMenuItem`, `InvalidQuantity`, `DuplicateMenuItem`, `TotalMismatch`, `InvalidIdempotencyKey`… |
+| `422` | Commande refusée. Le champ `code` donne la raison : `EmptyOrder`, `UnknownRestaurant`, `UnknownMenuItem` (absent de la carte, ou d'un autre restaurant), `UnavailableMenuItem`, `InvalidQuantity`, `DuplicateMenuItem`, `TotalMismatch`, `MissingDeliveryAddress`, `InvalidDeliveryAddress`, `InvalidPickupAddress` (adresse du restaurant incomplète dans Catalog), `InvalidIdempotencyKey`… |
 | `409` | Clé d'idempotence déjà utilisée pour un autre panier |
 | `503` | Catalog injoignable, en erreur ou plus lent que `Catalog__TimeoutSeconds` : rien n'est créé, la requête peut être renvoyée avec la même clé |
 
@@ -255,16 +276,16 @@ L'adresse de Catalog (`catalog.baseUrl`) est celle du Service Kubernetes de Cata
 
 | Groupe | Ce qu'il vérifie | Besoin |
 |---|---|---|
-| Unitaires | Calcul du total, prix et libellé figés, commande vide, bornes, doublons, total vu par le client, codes des statuts, transitions, rôles Keycloak, configuration de l'authentification | — |
-| API et autorisations | Prix et libellés lus dans Catalog (faux Catalog en mémoire), prix du navigateur ignoré, jeton et `X-Correlation-Id` transmis à Catalog, refus `422`, Catalog en panne (`503`), idempotence, outbox écrite avec la commande, `401` sans jeton, `403` selon le rôle et entre clients, liste d'un client, jeton absent des logs, métriques sur le seul port de gestion | — |
+| Unitaires | Calcul du total, prix et libellé figés, adresses figées et nettoyées, adresse absente, incomplète ou hors franchise, commande vide, bornes, doublons, total vu par le client, codes des statuts, transitions, rôles Keycloak, configuration de l'authentification | — |
+| API et autorisations | Prix, libellés, nom et adresse du restaurant lus dans Catalog (faux Catalog en mémoire), adresses dans la réponse et dans `OrderPlaced`, prix du navigateur ignoré, jeton et `X-Correlation-Id` transmis à Catalog, refus `422`, Catalog en panne (`503`), idempotence, outbox écrite avec la commande, `401` sans jeton, `403` selon le rôle et entre clients, liste d'un client, jeton absent des logs, métriques sur le seul port de gestion | — |
 | Contrat | Le document OpenAPI généré est identique à celui de `apis/openapi/` | — |
-| Contrats des messages (`EventContractTests`) | Les exemples de `apis/events/` respectent leurs schémas ; le `OrderPlaced` produit par Order aussi ; une enveloppe incomplète est refusée | — |
-| Intégration (`Category=Integration`) | Migrations sur base vierge, relecture d'une commande et de ses lignes, contraintes de la base, suppression en cascade, API sur la vraie base, 8 requêtes simultanées avec la même clé qui ne créent qu'une commande | Docker (Testcontainers, `postgres:17-alpine`) |
+| Contrats des messages (`EventContractTests`) | Tous les exemples de `apis/events/` respectent leurs schémas, et chaque schéma de message a son exemple ; le `OrderPlaced` produit par Order aussi ; une enveloppe incomplète est refusée | — |
+| Intégration (`Category=Integration`) | Migrations sur base vierge, relecture d'une commande, de ses lignes et de ses adresses, contraintes de la base, suppression en cascade, API sur la vraie base, 8 requêtes simultanées avec la même clé qui ne créent qu'une commande | Docker (Testcontainers, `postgres:17-alpine`) |
 | Messages (`MessagingTests`, `Category=Integration`) | `OrderPlaced` publié avec son enveloppe et sa corrélation ; `CancelOrder` et `CompleteOrder` appliqués ; doublon traité une fois ; message revu après un crash avant l'accusé, non réappliqué ; DLQ pour un message illisible, une commande inconnue, une version inconnue, une transition impossible ; DLQ après 3 nouveaux essais | Docker (PostgreSQL et `rabbitmq:4-management-alpine`) |
 
 ## Suite
 
 - À vérifier avec Keycloak (GF-30), la gateway (GF-28) et React : un vrai jeton du realm
   `goodfood` porte `sub` et ses rôles, et Catalog accepte le jeton qu'Order lui transmet.
-- Faire valider les contrats RabbitMQ (D-19, GF-70) et tester leur lecture depuis la Saga.
-- Déployer dans Minikube avec l'umbrella (GF-65) et les Secrets `order-db` et `order-rabbitmq` (GF-67).
+- Publier `OrderCancelled` et suivre les événements de Payment et Delivery (D-25, D-26).
+- Vérifier le déploiement dans Minikube avec `infra/minikube/deploy-goodfood.sh` (GF-65), qui crée les Secrets `order-db` et `order-rabbitmq`.

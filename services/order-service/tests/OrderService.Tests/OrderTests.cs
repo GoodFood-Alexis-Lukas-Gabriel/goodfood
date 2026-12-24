@@ -14,7 +14,7 @@ public class OrderTests
 
     private static OrderLine FriesLine(int quantity = 1) => new(Fries, "Frites", 3.50m, quantity);
 
-    private static Order Place(params OrderLine[] lines) => Order.Place(Customer, Restaurant, lines, Now);
+    private static Order Place(params OrderLine[] lines) => Order.Place(Customer, Restaurant, TestDelivery.Lille, lines, Now);
 
     private static OrderRuleViolation Violation(Func<Order> place) =>
         Assert.Throws<OrderRuleException>(() => place()).Violation;
@@ -143,19 +143,19 @@ public class OrderTests
     [InlineData(" ")]
     public void An_order_without_customer_is_refused(string customer)
     {
-        Assert.Equal(OrderRuleViolation.MissingCustomer, Violation(() => Order.Place(customer, Restaurant, [BurgerLine()], Now)));
+        Assert.Equal(OrderRuleViolation.MissingCustomer, Violation(() => Order.Place(customer, Restaurant, TestDelivery.Lille, [BurgerLine()], Now)));
     }
 
     [Fact]
     public void An_order_without_restaurant_is_refused()
     {
-        Assert.Equal(OrderRuleViolation.MissingRestaurant, Violation(() => Order.Place(Customer, Guid.Empty, [BurgerLine()], Now)));
+        Assert.Equal(OrderRuleViolation.MissingRestaurant, Violation(() => Order.Place(Customer, Guid.Empty, TestDelivery.Lille, [BurgerLine()], Now)));
     }
 
     [Fact]
     public void The_total_seen_by_the_customer_is_accepted_when_it_matches()
     {
-        var order = Order.Place(Customer, Restaurant, [BurgerLine(2)], Now, expectedTotal: 23.8m);
+        var order = Order.Place(Customer, Restaurant, TestDelivery.Lille, [BurgerLine(2)], Now, expectedTotal: 23.8m);
 
         Assert.Equal(23.80m, order.TotalAmount);
     }
@@ -165,7 +165,7 @@ public class OrderTests
     {
         Assert.Equal(
             OrderRuleViolation.TotalMismatch,
-            Violation(() => Order.Place(Customer, Restaurant, [BurgerLine(2)], Now, expectedTotal: 23.79m)));
+            Violation(() => Order.Place(Customer, Restaurant, TestDelivery.Lille, [BurgerLine(2)], Now, expectedTotal: 23.79m)));
     }
 
     [Fact]
@@ -173,9 +173,70 @@ public class OrderTests
     {
         var paris = new DateTimeOffset(2026, 12, 18, 13, 30, 0, TimeSpan.FromHours(1));
 
-        var order = Order.Place(Customer, Restaurant, [BurgerLine()], paris);
+        var order = Order.Place(Customer, Restaurant, TestDelivery.Lille, [BurgerLine()], paris);
 
         Assert.Equal(TimeSpan.Zero, order.CreatedAt.Offset);
         Assert.Equal(paris, order.CreatedAt);
+    }
+
+    // --- Restaurant et adresses, figés à la commande (D-22) ---------------------------------
+
+    [Fact]
+    public void The_order_keeps_the_restaurant_and_both_addresses()
+    {
+        var order = Place(BurgerLine());
+
+        Assert.Equal("GoodFood Lille Centre", order.RestaurantName);
+        Assert.Equal(TestDelivery.LillePickup, order.PickupAddress);
+        Assert.Equal(TestDelivery.CustomerAddress, order.DeliveryAddress);
+    }
+
+    [Fact]
+    public void An_order_without_delivery_address_is_refused()
+    {
+        Assert.Equal(
+            OrderRuleViolation.MissingDeliveryAddress,
+            Violation(() => Order.Place(Customer, Restaurant, TestDelivery.To(null), [BurgerLine()], Now)));
+    }
+
+    public static TheoryData<PostalAddress> IncompleteAddresses => new()
+    {
+        TestDelivery.CustomerAddress with { Street = " " },
+        TestDelivery.CustomerAddress with { PostalCode = null },
+        TestDelivery.CustomerAddress with { PostalCode = "123" },
+        TestDelivery.CustomerAddress with { City = "" },
+        TestDelivery.CustomerAddress with { Country = null },
+        TestDelivery.CustomerAddress with { Country = "DE" },
+        TestDelivery.CustomerAddress with { Street = new string('a', OrderLimits.MaxStreetLength + 1) },
+        TestDelivery.CustomerAddress with { Instructions = new string('a', OrderLimits.MaxInstructionsLength + 1) },
+    };
+
+    [Theory]
+    [MemberData(nameof(IncompleteAddresses))]
+    public void An_incomplete_or_foreign_delivery_address_is_refused(PostalAddress address)
+    {
+        Assert.Equal(
+            OrderRuleViolation.InvalidDeliveryAddress,
+            Violation(() => Order.Place(Customer, Restaurant, TestDelivery.To(address), [BurgerLine()], Now)));
+    }
+
+    [Fact]
+    public void The_delivery_address_is_tidied()
+    {
+        var typed = new PostalAddress("  8 place du Théâtre ", " 59800", "Lille ", "fr", "   ");
+
+        var order = Order.Place(Customer, Restaurant, TestDelivery.To(typed), [BurgerLine()], Now);
+
+        Assert.Equal(new PostalAddress("8 place du Théâtre", "59800", "Lille", "FR", null), order.DeliveryAddress);
+    }
+
+    [Fact]
+    public void A_restaurant_without_address_in_the_catalog_is_refused()
+    {
+        var withoutAddress = TestDelivery.Lille with { PickupAddress = TestDelivery.LillePickup with { Street = "" } };
+
+        Assert.Equal(
+            OrderRuleViolation.InvalidPickupAddress,
+            Violation(() => Order.Place(Customer, Restaurant, withoutAddress, [BurgerLine()], Now)));
     }
 }

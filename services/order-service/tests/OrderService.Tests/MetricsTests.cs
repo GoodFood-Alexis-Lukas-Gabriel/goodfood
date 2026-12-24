@@ -19,6 +19,7 @@ public class MetricsTests : IDisposable
         {
             restaurantId = Lille,
             items = new[] { new { menuItemId = LilleBurger, quantity = 1 } },
+            deliveryAddress = TestDelivery.CustomerAddressJson,
         });
         Assert.Equal(HttpStatusCode.Created, created.StatusCode);
 

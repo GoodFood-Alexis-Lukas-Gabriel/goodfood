@@ -43,6 +43,7 @@ public class PostgresOrderTests(PostgresOrderDatabase database) : IClassFixture<
     private static Order NewOrder() => Order.Place(
         "6f1c2a9e-0b7d-4c55-9a51-3d2f8e7b1c40",
         Restaurant,
+        TestDelivery.Lille,
         [new OrderLine(Guid.NewGuid(), "Burger classique", 11.90m, 2), new OrderLine(Guid.NewGuid(), "Frites", 3.50m, 1)],
         DateTimeOffset.UtcNow);
 
@@ -87,6 +88,21 @@ public class PostgresOrderTests(PostgresOrderDatabase database) : IClassFixture<
         Assert.Equal(
             placed.Items.Select(i => (i.MenuItemId, i.ProductName, i.UnitPrice, i.Quantity)).OrderBy(i => i.ProductName),
             read.Items.Select(i => (i.MenuItemId, i.ProductName, i.UnitPrice, i.Quantity)).OrderBy(i => i.ProductName));
+        Assert.Equal("GoodFood Lille Centre", read.RestaurantName);
+        Assert.Equal(TestDelivery.LillePickup, read.PickupAddress);
+        Assert.Equal(TestDelivery.CustomerAddress, read.DeliveryAddress);
+    }
+
+    [Fact]
+    public async Task The_database_refuses_a_delivery_country_outside_the_franchise()
+    {
+        var placed = await SaveAsync(NewOrder());
+
+        await using var db = database.NewDbContext();
+        var error = await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlAsync(
+            $"UPDATE orders SET delivery_address_country = 'DE' WHERE id = {placed.Id}"));
+
+        Assert.Equal("ck_orders_delivery_address_country", error.ConstraintName);
     }
 
     [Fact]

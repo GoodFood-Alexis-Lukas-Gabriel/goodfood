@@ -22,6 +22,15 @@ public class Order
     /// <summary>Restaurant de Catalog Service. Pas de clé étrangère : c'est une autre base.</summary>
     public Guid RestaurantId { get; private set; }
 
+    /// <summary>Nom du restaurant, lu dans Catalog à la commande.</summary>
+    public string RestaurantName { get; private set; } = "";
+
+    /// <summary>Adresse du restaurant, lue dans Catalog à la commande : le livreur y retire le repas.</summary>
+    public PostalAddress PickupAddress { get; private set; } = null!;
+
+    /// <summary>Adresse saisie par le client.</summary>
+    public PostalAddress DeliveryAddress { get; private set; } = null!;
+
     public OrderStatus Status { get; private set; }
 
     /// <summary>Montant TTC en euros, calculé à la création à partir des lignes.</summary>
@@ -46,6 +55,7 @@ public class Order
     public static Order Place(
         string customerId,
         Guid restaurantId,
+        OrderDelivery delivery,
         IReadOnlyCollection<OrderLine> lines,
         DateTimeOffset now,
         decimal? expectedTotal = null,
@@ -60,6 +70,8 @@ public class Order
         {
             throw new OrderRuleException(OrderRuleViolation.MissingRestaurant, "Restaurant absent.");
         }
+
+        var (restaurantName, pickupAddress, deliveryAddress) = CheckDelivery(delivery);
 
         if (lines.Count == 0)
         {
@@ -95,6 +107,9 @@ public class Order
             Id = Guid.CreateVersion7(now),
             CustomerId = customerId,
             RestaurantId = restaurantId,
+            RestaurantName = restaurantName,
+            PickupAddress = pickupAddress,
+            DeliveryAddress = deliveryAddress,
             Status = OrderStatus.PendingPayment,
             // PostgreSQL (timestamptz) n'accepte que des dates UTC.
             CreatedAt = now.ToUniversalTime(),
@@ -161,6 +176,54 @@ public class Order
 
     /// <summary>Vrai si le total enregistré est bien la somme des lignes (vérification après relecture).</summary>
     public bool HasConsistentTotal() => _items.Count > 0 && TotalAmount == ComputeTotal();
+
+    /// <summary>
+    /// Vérifie le restaurant et les deux adresses, et les renvoie sans espaces superflus.
+    /// L'adresse du restaurant vient de Catalog ; celle du client, de la requête.
+    /// </summary>
+    private static (string RestaurantName, PostalAddress Pickup, PostalAddress Delivery) CheckDelivery(OrderDelivery delivery)
+    {
+        var restaurantName = delivery.RestaurantName.Trim();
+        var pickup = Tidy(delivery.PickupAddress);
+        var restaurantKnown = restaurantName.Length is > 0 and <= OrderLimits.MaxRestaurantNameLength
+                              && HasStreetAndCity(pickup);
+        if (!restaurantKnown)
+        {
+            throw new OrderRuleException(OrderRuleViolation.InvalidPickupAddress, "Nom ou adresse du restaurant absents dans le catalogue.");
+        }
+
+        if (delivery.DeliveryAddress is null)
+        {
+            throw new OrderRuleException(OrderRuleViolation.MissingDeliveryAddress, "Adresse de livraison absente.");
+        }
+
+        var destination = Tidy(delivery.DeliveryAddress);
+        var postalCodeValid = destination.PostalCode?.Length is >= OrderLimits.MinPostalCodeLength and <= OrderLimits.MaxPostalCodeLength;
+        var countryServed = destination.Country is not null && PostalAddress.FranchiseCountries.Contains(destination.Country);
+        var instructionsValid = (destination.Instructions?.Length ?? 0) <= OrderLimits.MaxInstructionsLength;
+        if (!HasStreetAndCity(destination) || !postalCodeValid || !countryServed || !instructionsValid)
+        {
+            throw new OrderRuleException(
+                OrderRuleViolation.InvalidDeliveryAddress,
+                "Adresse de livraison incomplète : voie, code postal, ville et pays (FR, BE ou LU) sont obligatoires.");
+        }
+
+        return (restaurantName, pickup, destination);
+    }
+
+    private static bool HasStreetAndCity(PostalAddress address) =>
+        address.Street.Length is > 0 and <= OrderLimits.MaxStreetLength
+        && address.City.Length is > 0 and <= OrderLimits.MaxCityLength;
+
+    /// <summary>Retire les espaces en trop ; un champ facultatif vide devient absent ; le pays passe en majuscules.</summary>
+    private static PostalAddress Tidy(PostalAddress address) => new(
+        address.Street?.Trim() ?? "",
+        NullIfBlank(address.PostalCode),
+        address.City?.Trim() ?? "",
+        NullIfBlank(address.Country)?.ToUpperInvariant(),
+        NullIfBlank(address.Instructions));
+
+    private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static void CheckLine(OrderLine line)
     {

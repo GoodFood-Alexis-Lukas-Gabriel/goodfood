@@ -253,6 +253,47 @@
   },
   "components": {
     "schemas": {
+      "AddressDto": {
+        "required": [
+          "street",
+          "postalCode",
+          "city",
+          "country"
+        ],
+        "type": "object",
+        "properties": {
+          "street": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "postalCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "city": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instructions": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "OrderItemResponse": {
         "required": [
           "menuItemId",
@@ -289,6 +330,9 @@
           "id",
           "customerId",
           "restaurantId",
+          "restaurantName",
+          "pickupAddress",
+          "deliveryAddress",
           "status",
           "totalAmount",
           "createdAt",
@@ -306,6 +350,15 @@
           "restaurantId": {
             "type": "string",
             "format": "uuid"
+          },
+          "restaurantName": {
+            "type": "string"
+          },
+          "pickupAddress": {
+            "$ref": "#/components/schemas/AddressDto"
+          },
+          "deliveryAddress": {
+            "$ref": "#/components/schemas/AddressDto"
           },
           "status": {
             "type": "string"
@@ -369,6 +422,16 @@
               "number"
             ],
             "format": "double"
+          },
+          "deliveryAddress": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           }
         }
       },

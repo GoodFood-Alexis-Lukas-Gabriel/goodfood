@@ -37,6 +37,9 @@ public enum OrderRuleViolation
     InvalidUnitPrice,
     TotalMismatch,
     InvalidIdempotencyKey,
+    MissingDeliveryAddress,
+    InvalidDeliveryAddress,
+    InvalidPickupAddress,
 }
 
 /// <summary>Une règle de la commande n'est pas respectée : rien n'est créé.</summary>
@@ -57,6 +60,17 @@ public static class OrderLimits
 
     /// <summary>Même longueur que le nom d'un produit dans Catalog Service.</summary>
     public const int MaxProductNameLength = 120;
+
+    /// <summary>Même longueur que le nom d'un restaurant dans Catalog Service.</summary>
+    public const int MaxRestaurantNameLength = 120;
+
+    // Tailles d'une adresse : les mêmes que le contrat apis/events/address.v1.schema.json.
+    public const int MaxStreetLength = 200;
+    public const int MinPostalCodeLength = 4;
+    public const int MaxPostalCodeLength = 10;
+    public const int MaxCityLength = 100;
+    public const int CountryCodeLength = 2;
+    public const int MaxInstructionsLength = 200;
 
     /// <summary>Un panier de restaurant, pas une commande de gros. Borne aussi le montant total.</summary>
     public const int MaxQuantity = 20;

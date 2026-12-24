@@ -30,7 +30,7 @@ public class LogsTests : IDisposable
         var token = OrderApiFactoryBase.CreateToken(OrderApiFactoryBase.Alice, ["CUSTOMER"]);
         var client = app.CreateClient();
         client.DefaultRequestHeaders.Authorization = new("Bearer", token);
-        var cart = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 1 } } };
+        var cart = new { restaurantId = Lille, items = new[] { new { menuItemId = LilleBurger, quantity = 1 } }, deliveryAddress = TestDelivery.CustomerAddressJson };
 
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync("/orders", cart)).StatusCode);
         _factory.Catalog.Failure = HttpStatusCode.InternalServerError;

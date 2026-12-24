@@ -40,13 +40,33 @@ public class EventContractTests
     private static JsonElement Example(string name) =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine(EventsDirectory, "examples", name))).RootElement;
 
-    [Theory]
-    [InlineData("order-placed.v1.schema.json", "order-placed.v1.json")]
-    [InlineData("cancel-order.v1.schema.json", "cancel-order.v1.json")]
-    [InlineData("complete-order.v1.schema.json", "complete-order.v1.json")]
-    public void Each_example_respects_its_schema(string schema, string example)
+    /// <summary>Chaque exemple de apis/events/examples/, avec le schéma de même nom.</summary>
+    public static TheoryData<string> AllExamples()
     {
-        AssertValid(schema, Example(example));
+        var examples = new TheoryData<string>();
+        foreach (var file in Directory.GetFiles(Path.Combine(EventsDirectory, "examples"), "*.json").Order())
+        {
+            examples.Add(Path.GetFileName(file));
+        }
+
+        return examples;
+    }
+
+    [Theory]
+    [MemberData(nameof(AllExamples))]
+    public void Each_example_respects_its_schema(string example)
+    {
+        AssertValid(example.Replace(".json", ".schema.json"), Example(example));
+    }
+
+    [Fact]
+    public void Every_message_schema_has_an_example()
+    {
+        var schemas = Directory.GetFiles(EventsDirectory, "*.schema.json").Select(Path.GetFileName)
+            .Where(name => name is not ("envelope.v1.schema.json" or "address.v1.schema.json"));
+
+        Assert.All(schemas, schema =>
+            Assert.True(File.Exists(Path.Combine(EventsDirectory, "examples", schema!.Replace(".schema.json", ".json"))), $"Pas d'exemple pour {schema}"));
     }
 
     [Theory]
@@ -74,6 +94,7 @@ public class EventContractTests
         var order = Order.Place(
             "6f1c2a9e-0b7d-4c55-9a51-3d2f8e7b1c40",
             Guid.NewGuid(),
+            TestDelivery.Lille,
             [new OrderLine(Guid.NewGuid(), "Burger classique", 11.90m, 2), new OrderLine(Guid.NewGuid(), "Frites", 3.5m, 1)],
             DateTimeOffset.UtcNow);
 
@@ -93,7 +114,7 @@ public class EventContractTests
     [Fact]
     public void The_message_bytes_sent_to_the_broker_respect_the_contract()
     {
-        var order = Order.Place("client", Guid.NewGuid(), [new OrderLine(Guid.NewGuid(), "Burger", 11.90m, 1)], DateTimeOffset.UtcNow);
+        var order = Order.Place("client", Guid.NewGuid(), TestDelivery.Lille, [new OrderLine(Guid.NewGuid(), "Burger", 11.90m, 1)], DateTimeOffset.UtcNow);
 
         var bytes = OutboxMessage.OrderPlaced(order, "parcours-2").Envelope().ToUtf8Bytes();
 
