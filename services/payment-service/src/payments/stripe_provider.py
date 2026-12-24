@@ -1,7 +1,5 @@
 """Prestataire Stripe, en Sandbox/Test uniquement."""
 
-from uuid import UUID
-
 import stripe
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -38,7 +36,7 @@ class StripePaymentProvider(PaymentProvider):
         try:
             payment_intent = self._find_or_create(request)
             if payment_intent.status == "requires_confirmation":
-                payment_intent = self._confirm(payment_intent.id, request.idempotency_key)
+                payment_intent = self._confirm(payment_intent.id)
         except stripe.CardError as error:
             return declined(error.error, error.error.payment_intent.id)
         except stripe.StripeError as error:
@@ -61,13 +59,17 @@ class StripePaymentProvider(PaymentProvider):
             return False
         return payment_intent.status == "canceled"
 
-    def _confirm(self, payment_intent_id: str, idempotency_key: UUID) -> stripe.PaymentIntent:
+    def _confirm(self, payment_intent_id: str) -> stripe.PaymentIntent:
+        """
+        Sans clé d'idempotence : avec une clé, une erreur 500 de Stripe serait rejouée à chaque nouvel essai.
+
+        Pas de double débit : un PaymentIntent n'est prélevé qu'une fois, même confirmé deux fois.
+        """
         try:
             return self._payment_intents.confirm(
                 payment_intent_id,
                 # Le client n'est plus devant son écran : une carte qui exige 3-D Secure est refusée.
                 {"error_on_requires_action": True},
-                {"idempotency_key": f"{idempotency_key}-confirm"},
             )
         except stripe.CardError:
             raise
@@ -101,7 +103,9 @@ def result_of(payment_intent: stripe.PaymentIntent) -> PaymentResult:
 
 
 def declined(card_error: stripe.ErrorObject, provider_reference: str) -> PaymentResult:
-    return PaymentResult.declined((card_error.decline_code or card_error.code).upper(), provider_reference)
+    # Stripe n'envoie pas toujours `decline_code` (carte expirée, par exemple), et lire un champ absent lève une erreur.
+    reason = getattr(card_error, "decline_code", None) or card_error.code
+    return PaymentResult.declined(reason.upper(), provider_reference)
 
 
 def configured_stripe_provider() -> StripePaymentProvider:

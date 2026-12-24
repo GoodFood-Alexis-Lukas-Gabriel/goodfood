@@ -25,7 +25,8 @@ def stripe_webhook(request: HttpRequest) -> HttpResponse:
         event = stripe.Webhook.construct_event(
             request.body, request.headers.get("Stripe-Signature"), settings.STRIPE_WEBHOOK_SECRET
         )
-    except (ValueError, stripe.SignatureVerificationError):
+    except (ValueError, TypeError, stripe.SignatureVerificationError):
+        # TypeError : la signature contient un caractère accentué, que `hmac.compare_digest` ne sait pas comparer.
         # Sans le texte de l'erreur : la bibliothèque peut y mettre la fin du secret.
         logger.warning("Webhook Stripe refusé : signature ou contenu invalide")
         return HttpResponse(status=400)

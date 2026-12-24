@@ -77,6 +77,12 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   réponse « autorisé » rejouée peut donc être périmée : il faut relire le
   PaymentIntent. La clé est gardée au moins 24 heures ; ensuite, la même demande
   peut créer un second paiement.
+- Requête POST sans clé d'idempotence (vérifié le 24/12, pour GF-47) :
+  `stripe-python` en met une neuve à chaque appel. Payment confirme donc sans
+  clé, pour qu'une erreur 500 ne soit pas rejouée à chaque essai.
+- Refus sans `decline_code` (vérifié le 24/12) : une carte expirée
+  (`pm_card_chargeDeclinedExpiredCard`), un CVC faux ou une erreur de traitement
+  n'ont que le champ `code`.
 - Durée d'une autorisation (vérifié le 23/12) : un PaymentIntent non capturé est
   annulé au bout de 7 jours par défaut.
 - Paiement sans le client devant l'écran (vérifié le 23/12) :
@@ -106,6 +112,9 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   https://docs.stripe.com/error-low-level,
   https://docs.stripe.com/api/payment_intents/capture et
   https://docs.stripe.com/payments/without-card-authentication.
+- Documentation Stripe et `stripe-python`, via Context7, le 24/12/2026 :
+  https://docs.stripe.com/testing et
+  https://github.com/stripe/stripe-python/blob/master/stripe/_api_requestor.py.
 - Stripe CLI, wiki « Using Stripe API Keys » et « Using with Docker », le
   18/12/2026.
 - Stripe CLI, via Context7 (`/stripe/stripe-cli`), le 18/12/2026 : wiki

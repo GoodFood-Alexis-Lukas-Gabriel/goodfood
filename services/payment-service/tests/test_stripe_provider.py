@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import pytest
 from django.core.exceptions import ImproperlyConfigured
-from fake_stripe import DECLINED_CARD, provider_for
+from fake_stripe import DECLINED_CARD, EXPIRED_CARD, provider_for
 from initiate_payment import initiate_payment
 
 from payments.messaging.payment_commands import ProviderUnavailableError, handle_payment_command
@@ -41,6 +41,15 @@ def test_a_declined_card_is_a_refusal_even_when_asked_again(fake_stripe):
     assert answers == [PaymentResult.declined("INSUFFICIENT_FUNDS", "pi_1")] * 2
 
 
+@pytest.mark.parametrize("lost_responses", [[], ["confirm"]], ids=["réponse reçue", "réponse perdue"])
+def test_a_refusal_without_decline_code_gives_the_error_code(fake_stripe, lost_responses):
+    fake_stripe.lost_responses = lost_responses
+
+    result = provider_for(fake_stripe, EXPIRED_CARD).authorize(new_request())
+
+    assert result == PaymentResult.declined("EXPIRED_CARD", "pi_1")
+
+
 def test_the_same_request_twice_creates_one_payment(fake_stripe, provider):
     request = new_request()
 
@@ -72,6 +81,16 @@ def test_an_outage_is_neither_a_success_nor_a_refusal(fake_stripe, provider):
     fake_stripe.outages = ["confirm"]
 
     assert provider.authorize(new_request()).outcome is PaymentOutcome.ERROR
+
+
+def test_a_retry_after_an_outage_takes_the_money_once(fake_stripe, provider):
+    """Avec une clé d'idempotence, Stripe rejouerait l'erreur 500 à chaque nouvel essai."""
+    fake_stripe.outages = ["confirm"]
+    request = new_request()
+    provider.authorize(request)
+
+    assert provider.authorize(request) == PaymentResult.authorized("pi_1")
+    assert len(fake_stripe.payment_intents) == 1
 
 
 def test_a_slow_answer_is_an_error(fake_stripe, monkeypatch):
