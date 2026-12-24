@@ -428,6 +428,9 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
+# Modules Java : classes compilées, paquet et rapports de Maven
+target/
+
 # Claude Code : réglages et notes personnels d'un membre
 .claude/settings.local.json
 CLAUDE.local.md

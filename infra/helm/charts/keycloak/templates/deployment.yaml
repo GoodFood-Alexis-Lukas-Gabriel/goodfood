@@ -1,0 +1,134 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "keycloak.fullname" . }}
+  labels:
+    {{- include "keycloak.labels" . | nindent 4 }}
+spec:
+  # Jamais deux Keycloak à la fois, même pendant une mise à jour : chacun a sa propre base, et une
+  # connexion faite sur l'un serait inconnue de l'autre.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "keycloak.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "keycloak.labels" . | nindent 8 }}
+      annotations:
+        # Keycloak n'importe le realm que dans une base vide : un fichier changé recrée le pod.
+        checksum/realm: {{ .Files.Get "realm-export.json" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      # Sinon Kubernetes ajoute, pour chaque Service, des variables qui ressemblent à des réglages.
+      enableServiceLinks: false
+      securityContext:
+        {{- include "keycloak.podSecurityContext" . | nindent 8 }}
+      initContainers:
+        # Keycloak réécrit ce dossier de l'image à chaque démarrage, alors que le système de fichiers
+        # est en lecture seule : il lui en faut une copie modifiable, dans un volume.
+        - name: copy-quarkus
+          image: {{ include "keycloak.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["cp", "-r", "/opt/keycloak/lib/quarkus/.", "/mnt"]
+          # Les mêmes que Keycloak : il passe avant lui, le pod ne réserve donc rien de plus.
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "keycloak.securityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: quarkus
+              mountPath: /mnt
+      containers:
+        - name: keycloak
+          image: {{ include "keycloak.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["start-dev", "--import-realm"]
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 9000
+          env:
+            # Écrite dans chaque jeton, même demandé par http://keycloak:8080 : navigateur et services
+            # voient ainsi le même émetteur.
+            - name: KC_HOSTNAME
+              value: {{ required "global.publicUrl est obligatoire : l'adresse que le navigateur ouvre pour se connecter, avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.publicUrl | quote }}
+            # Les services, eux, lisent les clés de Keycloak par son adresse dans le cluster.
+            - name: KC_HOSTNAME_BACKCHANNEL_DYNAMIC
+              value: "true"
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_BOOTSTRAP_ADMIN_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.admin.existingSecret }}
+                  key: username
+            - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.admin.existingSecret }}
+                  key: password
+            # Les trois variables que cite realm-export.json. Ne jamais mettre « optional » sur les
+            # Secrets : Keycloak garde tel quel le nom d'une variable absente, et le texte
+            # « ${DEMO_USERS_PASSWORD} » deviendrait le mot de passe des comptes.
+            - name: WEB_ORIGIN
+              value: {{ required "global.webOrigin est obligatoire : l'adresse de l'appli web, avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.webOrigin | quote }}
+            - name: DEMO_USERS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.demoUsers.existingSecret }}
+                  key: password
+            - name: REALM_RSA_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.signingKey.existingSecret }}
+                  key: private-key
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: management
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: management
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: management
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "keycloak.securityContext" . | nindent 12 }}
+          volumeMounts:
+            # Le système de fichiers est en lecture seule : Keycloak écrit dans ces trois dossiers.
+            - name: tmp
+              mountPath: /tmp
+            # Sa base, effacée avec le pod (décision D-42 du livret Scrum).
+            - name: data
+              mountPath: /opt/keycloak/data
+            - name: quarkus
+              mountPath: /opt/keycloak/lib/quarkus
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: data
+          emptyDir: {}
+        - name: quarkus
+          emptyDir: {}
+        - name: realm
+          configMap:
+            name: {{ include "keycloak.fullname" . }}-realm

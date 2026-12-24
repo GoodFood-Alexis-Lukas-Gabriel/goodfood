@@ -35,6 +35,35 @@ jobs:
           jq -r '.[] | "- `\(.path)` -> \(.type)\(if .dockerfile then " (Dockerfile)" else "" end)"' <<<"$modules" \
             >> "$GITHUB_STEP_SUMMARY" || echo "_none yet_" >> "$GITHUB_STEP_SUMMARY"
 
+  charts:
+    # Only helm template fails when a chart misses a required value: helm lint
+    # just warns, and Trivy (security.yml) skips every service chart but stays green.
+    name: charts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4.4.0
+
+      - name: Read cluster settings
+        id: cluster-settings
+        run: |
+          source infra/minikube/cluster-settings.sh
+          echo "helm-version=$GOODFOOD_HELM_VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/setup-helm@v4.3.1
+        with:
+          version: ${{ steps.cluster-settings.outputs.helm-version }}
+
+      # infra/helm is rendered but not linted: helm lint wants a templates/
+      # directory, and the umbrella chart has none.
+      - name: Lint and render the Helm charts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          source infra/minikube/cluster-settings.sh
+          helm lint --strict infra/data infra/helm/charts/*/
+          helm template "$GOODFOOD_DATA_RELEASE" infra/data -f infra/data/values-cd.yaml > /dev/null
+          helm template "$GOODFOOD_RELEASE" infra/helm -f infra/helm/values-cd.yaml > /dev/null
+
   build:
     name: build (${{ matrix.module.name }})
     needs: detect
@@ -127,14 +156,16 @@ jobs:
   ci-gate:
     # Single status check to require in the branch protection ruleset.
     name: ci-gate
-    needs: [detect, build]
+    needs: [detect, charts, build]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Verify upstream jobs
         run: |
           echo "detect: ${{ needs.detect.result }}"
+          echo "charts: ${{ needs.charts.result }}"
           echo "build:  ${{ needs.build.result }}"
           if [ "${{ needs.detect.result }}" != "success" ]; then exit 1; fi
+          if [ "${{ needs.charts.result }}" != "success" ]; then exit 1; fi
           if [ "${{ needs.build.result }}" = "failure" ] || [ "${{ needs.build.result }}" = "cancelled" ]; then exit 1; fi
           echo "CI passed."
