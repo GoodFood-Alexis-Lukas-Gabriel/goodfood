@@ -18,6 +18,11 @@ order-service:
     requests:
       cpu: 25m
 
+delivery-service:
+  resources:
+    requests:
+      cpu: 25m
+
 keycloak:
   resources:
     requests:

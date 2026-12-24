@@ -54,3 +54,8 @@ rabbitmq:
       configure: '^(goodfood\.(events|commands|dlx)|order-service\.commands(\.retry|\.dlq)?)$'
       write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.commands(\.dlq)?)$'
       read: '^(goodfood\.(commands|dlx)|order-service\.commands(\.retry)?)$'
+    delivery-service:
+      secret: delivery-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|delivery-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|delivery-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|delivery-service\.commands(\.retry)?)$'
