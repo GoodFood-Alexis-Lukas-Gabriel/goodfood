@@ -1,0 +1,8 @@
+apiVersion: v2
+name: order-service
+description: Order Service de GoodFood (ASP.NET Core) - commandes, statuts et messages de la Saga.
+type: application
+# Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
+version: 0.1.0
+# Version de l'API servie (contrat apis/openapi/order-service.v1.json).
+appVersion: "1.0.0"

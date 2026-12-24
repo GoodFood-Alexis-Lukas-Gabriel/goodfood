@@ -33,7 +33,7 @@
           { "context": "jira-key" },
           { "context": "secrets" },
           { "context": "dependencies" },
-          { "context": "sonar" },
+          { "context": "sonar / sonar" },
           { "context": "actions-lockfile" }
         ]
       }

@@ -1,0 +1,177 @@
+asyncapi: 3.0.0
+info:
+  title: GoodFood Delivery Service, messages RabbitMQ
+  version: 1.0.0
+  description: |
+    Ce que Delivery Service consomme et publie (GF-70, 23/12/2026). Conventions communes
+    (exchanges, files, retries, DLQ, enveloppe) : apis/asyncapi/README.md.
+
+    Règles :
+    - Une réponse par demande : DeliveryCreated ou DeliveryFailed, jamais les deux. Elle peut
+      arriver en double (outbox) ; la Saga ignore un eventId déjà traité.
+    - Chaque message reprend le correlationId et l'orderId de CreateDelivery.
+    - Un nouveau CreateDelivery (autre eventId) pour une commande qui a déjà sa mission n'en crée
+      pas une seconde : Delivery republie DeliveryCreated.
+    - Delivery réessaie lui-même une erreur passagère (base injoignable) avant de répondre
+      DeliveryFailed. La Saga ne renvoie pas CreateDelivery après un DeliveryFailed.
+    - DeliveryPickedUp et DeliveryCompleted suivent les gestes du livreur dans l'application
+      mobile ; ils ne répondent à aucune demande de la Saga.
+
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: Broker du cluster Minikube. L'adresse réelle vient de la configuration.
+
+channels:
+  deliveryCommands:
+    address: delivery-service.commands
+    description: |
+      File de Delivery Service, liée à l'exchange goodfood.commands par la routing key
+      delivery.create. Erreur passagère : delivery-service.commands.retry. Après 3 essais ou
+      message non traitable : delivery-service.commands.dlq, par l'exchange goodfood.dlx.
+    messages:
+      createDelivery:
+        $ref: '#/components/messages/CreateDelivery'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: delivery-service.commands
+          durable: true
+          exclusive: false
+          autoDelete: false
+
+  deliveryCreated:
+    address: delivery.created
+    description: Exchange goodfood.events, routing key delivery.created.
+    messages:
+      deliveryCreated:
+        $ref: '#/components/messages/DeliveryCreated'
+    bindings:
+      amqp: &eventsExchange
+        is: routingKey
+        exchange:
+          name: goodfood.events
+          type: topic
+          durable: true
+          autoDelete: false
+
+  deliveryFailed:
+    address: delivery.failed
+    description: Exchange goodfood.events, routing key delivery.failed.
+    messages:
+      deliveryFailed:
+        $ref: '#/components/messages/DeliveryFailed'
+    bindings:
+      amqp: *eventsExchange
+
+  deliveryPickedUp:
+    address: delivery.picked-up
+    description: Exchange goodfood.events, routing key delivery.picked-up.
+    messages:
+      deliveryPickedUp:
+        $ref: '#/components/messages/DeliveryPickedUp'
+    bindings:
+      amqp: *eventsExchange
+
+  deliveryCompleted:
+    address: delivery.completed
+    description: Exchange goodfood.events, routing key delivery.completed.
+    messages:
+      deliveryCompleted:
+        $ref: '#/components/messages/DeliveryCompleted'
+    bindings:
+      amqp: *eventsExchange
+
+operations:
+  receiveCreateDelivery:
+    action: receive
+    channel:
+      $ref: '#/channels/deliveryCommands'
+    summary: La Saga demande la mission de livraison d'une commande payée (routing key delivery.create).
+    messages:
+      - $ref: '#/channels/deliveryCommands/messages/createDelivery'
+
+  publishDeliveryCreated:
+    action: send
+    channel:
+      $ref: '#/channels/deliveryCreated'
+    summary: Publié une fois la mission enregistrée, au statut AVAILABLE (outbox).
+    messages:
+      - $ref: '#/channels/deliveryCreated/messages/deliveryCreated'
+
+  publishDeliveryFailed:
+    action: send
+    channel:
+      $ref: '#/channels/deliveryFailed'
+    summary: Publié quand la mission ne peut pas être créée, après les essais de Delivery (outbox).
+    messages:
+      - $ref: '#/channels/deliveryFailed/messages/deliveryFailed'
+
+  publishDeliveryPickedUp:
+    action: send
+    channel:
+      $ref: '#/channels/deliveryPickedUp'
+    summary: Publié quand le livreur a retiré le repas (mission en PICKED_UP).
+    messages:
+      - $ref: '#/channels/deliveryPickedUp/messages/deliveryPickedUp'
+
+  publishDeliveryCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/deliveryCompleted'
+    summary: Publié quand le livreur confirme la livraison (mission en DELIVERED).
+    messages:
+      - $ref: '#/channels/deliveryCompleted/messages/deliveryCompleted'
+
+components:
+  messages:
+    CreateDelivery:
+      name: CreateDelivery
+      title: Créer la mission de livraison
+      payload:
+        $ref: '../events/create-delivery.v1.schema.json'
+      examples:
+        - name: commande-lille
+          payload:
+            $ref: '../events/examples/create-delivery.v1.json'
+    DeliveryCreated:
+      name: DeliveryCreated
+      title: Mission créée
+      payload:
+        $ref: '../events/delivery-created.v1.schema.json'
+      examples:
+        - name: mission-disponible
+          payload:
+            $ref: '../events/examples/delivery-created.v1.json'
+    DeliveryFailed:
+      name: DeliveryFailed
+      title: Mission impossible à créer
+      payload:
+        $ref: '../events/delivery-failed.v1.schema.json'
+      examples:
+        - name: hors-zone
+          payload:
+            $ref: '../events/examples/delivery-failed.v1.json'
+    DeliveryPickedUp:
+      name: DeliveryPickedUp
+      title: Repas retiré par le livreur
+      payload:
+        $ref: '../events/delivery-picked-up.v1.schema.json'
+      examples:
+        - name: retire
+          payload:
+            $ref: '../events/examples/delivery-picked-up.v1.json'
+    DeliveryCompleted:
+      name: DeliveryCompleted
+      title: Livraison confirmée
+      payload:
+        $ref: '../events/delivery-completed.v1.schema.json'
+      examples:
+        - name: livree
+          payload:
+            $ref: '../events/examples/delivery-completed.v1.json'

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using CatalogService.Api;
 using CatalogService.Auth;
 using CatalogService.Data;
+using CatalogService.Observability;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +23,7 @@ if (!migrateOnly)
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<CatalogDbContext>(tags: ["ready"]);
+builder.Services.AddCatalogMetrics();
 
 var app = builder.Build();
 
@@ -40,6 +42,8 @@ if (migrateOnly)
 }
 
 app.UseExceptionHandler();
+// Avant l'authentification : Prometheus lit /metrics sans jeton, sur le port de gestion seulement.
+app.UseCatalogMetricsEndpoint(CatalogMetrics.Port(app.Configuration));
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();

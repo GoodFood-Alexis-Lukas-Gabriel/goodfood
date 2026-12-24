@@ -3,3 +3,55 @@
 Charts Helm (umbrella + sous-charts par service).
 
 > Squelette créé pour le POC (cf. [organisation du repository](../../docs/architecture-technique.md#7-organisation-du-repository)). À compléter par l'équipe.
+
+## Sous-charts
+
+| Chart | Service | Ticket |
+|---|---|---|
+| [`charts/catalog-service`](charts/catalog-service) | Catalog Service (ASP.NET Core) | GF-36 |
+| [`charts/order-service`](charts/order-service) | Order Service (ASP.NET Core) | GF-40 |
+
+Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
+`infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
+(`infra/data`) : voir [infra/minikube/README.md](../minikube/README.md).
+
+### catalog-service
+
+Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé hors Git (GF-67).
+Son nom et sa clé sont dans `database.existingSecret` et `database.connectionStringKey`
+(par défaut `catalog-db` et `connection-string`). Sans valeur, le rendu échoue avec un message
+explicite.
+
+Le chart déploie :
+
+- un `Deployment` : sondes `startup`, `liveness` (`/health/live`) et `readiness`
+  (`/health/ready`), requêtes et limites de ressources (nécessaires au HPA), conteneur
+  non-root en lecture seule ;
+- un `Service` qui n'expose que le port de l'API (8080) ; le port de gestion (8081, `/metrics`)
+  n'est lu que par Prometheus, sur le pod (annotations `prometheus.io/*`) ;
+- un `Job` de migration (hook `pre-install,pre-upgrade`) qui lance `migrate` une seule fois
+  avant les pods : migrations EF Core et seed idempotent. `migration.enabled: false` le retire.
+
+```bash
+helm lint --strict charts/catalog-service
+helm template catalog charts/catalog-service
+```
+
+### order-service
+
+Même structure que `catalog-service` : `Deployment` (sondes, ressources, conteneur durci),
+`Service` limité au port de l'API, et `Job` de migration en hook `pre-install,pre-upgrade`.
+
+Prérequis, créés hors Git (GF-67) :
+- le Secret `order-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
+- le Secret `order-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
+  `rabbitmq.enabled: false` le rend inutile : le service démarre alors sans broker, et
+  `OrderPlaced` attend dans l'outbox.
+
+`catalog.baseUrl` est l'adresse du Service Kubernetes de Catalog (`http://catalog-service:8080/`
+par défaut). L'umbrella la remplace par `http://goodfood-catalog-service:8080/` dans `values.yaml`.
+
+```bash
+helm lint --strict charts/order-service
+helm template order charts/order-service
+```

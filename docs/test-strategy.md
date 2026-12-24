@@ -350,7 +350,10 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   confirmer en équipe. Elle ajoute une étape au [flux de
   l'architecture](architecture-technique.md) (§3), deux messages dans `apis/`,
   et touche GF-36 (Catalog) et GF-37 (Order).
-- **APP-4** : choix du 17/12, à confirmer en équipe. Le paiement est autorisé
+- **APP-4** : le choix du 17/12 ci-dessous est remplacé par la décision D-23 du
+  [livret](livret-scrum.md#5-décisions-déquipe) (23/12) : le paiement est prélevé en
+  une fois, sans capture. La fiche d'APP-4 et celle d'APP-11 (§5) parlent encore de
+  capture et sont à revoir. Choix d'origine : le paiement est autorisé
   à la commande et capturé quand un livreur accepte la mission. Un timeout suit
   l'[architecture](architecture-technique.md) (§4 : « réessayer un nombre
   limité de fois, puis annuler »), après une relecture du statut et l'annulation

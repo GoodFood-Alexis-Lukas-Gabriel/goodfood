@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
+using Npgsql;
 
 namespace CatalogService.Data;
 
@@ -14,11 +15,20 @@ public static class CatalogDatabase
 
     public static void Configure(DbContextOptionsBuilder options, string connectionString) =>
         options
-            .UseNpgsql(connectionString)
+            .UseNpgsql(WithoutKerberos(connectionString))
             .UseSnakeCaseNamingConvention()
             // Le seed passe après chaque migration, même s'il n'y a rien à migrer.
             .UseSeeding((context, _) => CatalogSeeder.Seed(context))
             .UseAsyncSeeding((context, _, cancellationToken) => CatalogSeeder.SeedAsync(context, cancellationToken));
+
+    /// <summary>
+    /// Depuis Npgsql 10, le client tente d'abord un chiffrement Kerberos (GSS). L'image
+    /// « chiseled » n'a pas la bibliothèque Kerberos : la tentative échoue et écrit une erreur
+    /// dans les logs, puis Npgsql se connecte normalement. Le POC s'authentifie par mot de
+    /// passe, sans Kerberos : on désactive la tentative pour garder des logs sans fausse erreur.
+    /// </summary>
+    public static string WithoutKerberos(string connectionString) =>
+        new NpgsqlConnectionStringBuilder(connectionString) { GssEncryptionMode = GssEncryptionMode.Disable }.ConnectionString;
 
     public static IServiceCollection AddCatalogDatabase(this IServiceCollection services, IConfiguration configuration)
     {

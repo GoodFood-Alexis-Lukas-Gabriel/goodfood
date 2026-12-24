@@ -1,0 +1,12 @@
+{
+  "eventId": "0194f3a3-0400-7000-8000-000000000011",
+  "eventType": "OrderCancelled",
+  "eventVersion": 1,
+  "correlationId": "c0a8012e-demo-parcours-1",
+  "orderId": "0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90",
+  "occurredAt": "2026-12-18T12:30:06Z",
+  "payload": {
+    "customerId": "6f1c2a9e-0b7d-4c55-9a51-3d2f8e7b1c40",
+    "reason": "PAYMENT_FAILED"
+  }
+}

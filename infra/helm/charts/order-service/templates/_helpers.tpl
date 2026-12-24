@@ -1,0 +1,61 @@
+{{/* Nom complet des ressources : <release>-order-service, ou order-service si la release s'appelle ainsi. */}}
+{{- define "order-service.fullname" -}}
+{{- if contains .Chart.Name .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "order-service.baseLabels" -}}
+app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{/* Pods de l'API, ceux que le Service sert. « component » écarte le pod du Job de migration. */}}
+{{- define "order-service.selectorLabels" -}}
+{{ include "order-service.baseLabels" . }}
+app.kubernetes.io/component: api
+{{- end -}}
+
+{{- define "order-service.labels" -}}
+{{ include "order-service.baseLabels" . }}
+app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+app.kubernetes.io/part-of: goodfood
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
+{{- end -}}
+
+{{- define "order-service.image" -}}
+{{ .Values.image.repository }}:{{ .Values.image.tag }}
+{{- end -}}
+
+{{/* Variables communes au service et au Job de migration. */}}
+{{- define "order-service.databaseEnv" -}}
+- name: ConnectionStrings__Orders
+  valueFrom:
+    secretKeyRef:
+      name: {{ required "database.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.database.existingSecret }}
+      key: {{ .Values.database.connectionStringKey }}
+{{- end -}}
+
+{{/* Conteneur durci : non-root, système de fichiers en lecture seule, aucune capacité Linux. */}}
+{{/*
+Contexte de sécurité du pod : aucun conteneur ne tourne en root, filtre seccomp par défaut.
+L'UID reste celui de l'image (Dockerfile), pour ne pas l'écrire à deux endroits.
+*/}}
+{{- define "order-service.podSecurityContext" -}}
+runAsNonRoot: true
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
+
+{{- define "order-service.securityContext" -}}
+runAsNonRoot: true
+allowPrivilegeEscalation: false
+readOnlyRootFilesystem: true
+capabilities:
+  drop: ["ALL"]
+seccompProfile:
+  type: RuntimeDefault
+{{- end -}}
