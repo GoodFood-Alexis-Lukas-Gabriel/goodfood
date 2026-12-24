@@ -22,7 +22,7 @@ public static class MessagingRegistration
         if (string.IsNullOrWhiteSpace(options.Uri))
         {
             throw new InvalidOperationException(
-                "Adresse du broker absente : définir RabbitMq__Uri (amqp://utilisateur:mot-de-passe@rabbitmq:5672/, " +
+                "Adresse du broker absente : définir RabbitMq__Uri (adresse amqp:// avec l'utilisateur et son mot de passe, " +
                 "voir env.example), ou RabbitMq__Enabled=false pour démarrer sans RabbitMQ.");
         }
 
