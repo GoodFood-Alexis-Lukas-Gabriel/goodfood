@@ -10,7 +10,7 @@ public class RabbitMqOptions
     /// <summary>Faux : ni publication ni consommation (tests de l'API, commande « migrate »). Les messages restent dans l'outbox.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>amqp://utilisateur:mot-de-passe@hôte:5672/ : vient d'un Secret, jamais de Git.</summary>
+    /// <summary>Adresse amqp:// du broker, avec l'utilisateur et son mot de passe : vient d'un Secret, jamais de Git (forme dans env.example).</summary>
     public string? Uri { get; set; }
 
     /// <summary>Délai avant un nouvel essai d'un message en échec passager.</summary>
