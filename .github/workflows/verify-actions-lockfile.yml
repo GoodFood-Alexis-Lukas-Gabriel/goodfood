@@ -26,7 +26,7 @@ jobs:
     name: actions-lockfile
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       # Le jeton du job (GITHUB_TOKEN) ne suffit pas : l'organisation

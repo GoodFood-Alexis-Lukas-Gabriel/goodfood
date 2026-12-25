@@ -57,19 +57,19 @@ Settings → Advanced Security :
 
 Le rôle de chaque branche (`dev`, recette, passage dans `main`) est décrit dans [pilotage-soutenance.md](pilotage-soutenance.md) §3.
 
-**Ces rulesets ne bloquent rien.** Le dépôt est privé et l'organisation est sur l'offre GitHub Free : GitHub n'y applique ni ruleset, ni protection de branche, ni `CODEOWNERS` ([recherche](recherches/github-free-branch-protection.md)). L'équipe les crée quand même, réglés comme si l'offre les appliquait, pour montrer la protection visée. Une PR peut donc être fusionnée avec un contrôle rouge et sans relecture ([livret Scrum](livret-scrum.md), DL-06).
+**GitHub applique ces rulesets depuis le 25/12/2026**, jour où le dépôt est devenu public : sur un dépôt privé, l'offre GitHub Free ne les applique pas ([recherche](recherches/github-free-branch-protection.md)). Une PR ne se fusionne donc plus avec un contrôle rouge. Personne ne peut passer outre, admins compris : la liste de contournement (*Bypass list*) est vide.
 
-Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset*.
+Pour les recréer, importer les trois fichiers, un à la fois : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset*.
 
 | Fichier | Cible | Ce qu'il exige |
 |---|---|---|
-| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar / sonar` et `actions-lockfile`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
-| `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire), fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar / sonar` et `actions-lockfile`, sur une branche à jour : si `dev` a avancé, cliquer sur *Update branch* dans la PR. Ni suppression ni force-push. Aucune approbation ni signature exigée. |
+| `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, plus deux : l'approbation d'un autre membre, qui n'a pas fait le dernier push (un nouveau push l'annule), et des commits signés. Trois différences : fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)) ; pas de `sonar`, que `sonar.yml` ne lance que pour `dev` ; branche à jour non exigée, car après un commit de fusion, `main` a un commit que `dev` n'a pas. |
 | `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
 
-Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
+Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés n'y demandent aucun réglage sur les postes : `main` ne reçoit que des commits de `dev`, et GitHub signe lui-même ceux qu'il crée en fusionnant (vu le 25/12 sur les 50 commits de `dev` absents de `main`).
 
-Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12. Le contrôle `actions-lockfile` (GF-66) est venu après leur création : l'ajouter aussi aux contrôles requis des rulesets `dev` et `main` sur GitHub.
+Un ruleset se change à deux endroits : sur GitHub, qui l'applique, et dans son fichier. Ils disent la même chose, sauf pour la revue `CODEOWNERS` de `main` : le fichier la demande, GitHub ne l'a pas gardée à l'import du 20/12. Sans effet ici, car `CODEOWNERS` nomme les trois membres : l'approbation de n'importe lequel suffit dans les deux cas. Autre écart, sans effet lui aussi : GitHub n'accepte `actions-lockfile` que s'il vient de GitHub Actions.
 
 Settings → General, réglages que GitHub applique :
 - *Default branch* : `dev` ;
@@ -77,7 +77,20 @@ Settings → General, réglages que GitHub applique :
 
 ### 4. CODEOWNERS
 
-`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Sur notre offre, GitHub ne l'applique pas : il ne demande aucune relecture, et les rulesets créés sur GitHub ne peuvent même pas exiger la revue `CODEOWNERS` (§3).
+`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Depuis que le dépôt est public, GitHub leur demande une relecture à chaque PR ouverte, Dependabot compris (vu le 25/12 sur #70). Vers `dev`, cette demande ne bloque pas la fusion ; vers `main`, il faut une approbation (§3).
+
+### 5. Accès au dépôt public
+
+Seuls les trois membres peuvent écrire. Toute autre personne peut lire et copier le dépôt, rien de plus. Les réglages qui le garantissent :
+
+| Réglage | Où | Valeur |
+|---|---|---|
+| Accès en écriture | Settings → Collaborators and teams | Les trois membres, personne d'autre |
+| Qui peut ouvrir une PR | Settings → General → *Features* → *Pull requests* | Collaborateurs seulement |
+| Issues et commentaires | Settings → Moderation options → *Interaction limits* | Collaborateurs seulement, **jusqu'au 25/06/2027** : GitHub limite ce réglage à six mois, à refaire ensuite |
+| Contrôles lancés par une PR venue d'une copie | Settings → Actions → General | Accord d'un membre pour toute personne extérieure |
+
+Les journaux des workflows sont publics eux aussi : ne jamais y afficher un secret, même tiré au hasard pour un essai. Les images Docker restent privées (D-36) : la visibilité d'un paquet ne suit pas celle du dépôt.
 
 ## Ajout d'un service dans la chaîne
 

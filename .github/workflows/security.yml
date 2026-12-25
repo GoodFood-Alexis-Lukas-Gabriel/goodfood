@@ -2,8 +2,8 @@ name: Security
 
 # docs/qualite-exploitation.md SS2 "Appliquer la politique de securite":
 #   - scanner les dependances       -> Trivy fs (vuln) + Dependabot
-#     (no dependency-review and no upload to code scanning: both need
-#     GitHub Code Security on a private repo, see docs/recherches/ci-scanner-actions.md)
+#     (no dependency-review and no upload to code scanning: Trivy already blocks
+#     the same vulnerabilities, see docs/recherches/ci-scanner-actions.md)
 #   - scanner les images Docker     -> Trivy image (see cd.yml)
 #   - scanner les secrets           -> Gitleaks + Trivy secret scanner
 #   - limiter les permissions CI    -> permissions: least privilege below
@@ -33,7 +33,7 @@ jobs:
       # On a PR, the action lists the PR commits to pick the range to scan.
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - name: Gitleaks
@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       # Trivy reads the packages of a .NET project only from a lock file
       # (packages.lock.json), not from a .csproj, and our projects do not commit
