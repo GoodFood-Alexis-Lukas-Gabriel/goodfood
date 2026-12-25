@@ -34,6 +34,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
+      # Its tag also holds a Java version, 3.9-eclipse-temurin-21, and Dependabot
+      # moves that one with Maven's: every version is left out, not only the majors.
+      - dependency-name: maven
     schedule:
       interval: weekly
     cooldown:
@@ -71,6 +74,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: dotnet-ef
         update-types: ["version-update:semver-major"]
+    # One pull request for all the services: apart, two packages on neighbouring lines
+    # end up in conflict. A major version stays alone, so it cannot block the others.
+    groups:
+      dotnet-packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
     schedule:
       interval: weekly
     cooldown:
