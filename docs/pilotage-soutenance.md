@@ -51,7 +51,7 @@ Sous-tâches :
 3. relier les dépendances ;
 4. estimer les éléments ;
 5. prioriser les éléments indispensables avant les bonus ;
-6. placer Mailjet après validation du parcours obligatoire ;
+6. placer les bonus après validation du parcours obligatoire ; seule Notification ne l'attend pas, et passe après les autres tickets du développeur Spring Boot (D-46) ;
 7. identifier clairement les tâches hors POC.
 
 ### Tâche : désigner les rôles Scrum

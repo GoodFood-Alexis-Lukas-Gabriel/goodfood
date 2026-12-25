@@ -149,7 +149,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-12 | Observabilité | Premier libre | 8,5 | 3 → 4 |
 | EP-13 | Démonstration | Équipe | 5,5 | 4 |
 
-Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (EP-09) n'est planifié qu'après validation du parcours obligatoire de bout en bout (EP-11 / GF-76).
+Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception : Notification (EP-09) n'attend pas GF-76, mais passe après les autres tickets du développeur Spring Boot (D-46). GF-100 attend les messages d'Order et de Delivery.
 
 ### 7.3 EP-00 — Pilotage et Scrum
 
@@ -330,7 +330,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 ### 7.12 EP-09 — Notification bonus
 
 - **Objectif** : prouver qu'un microservice **Spring Boot** consomme réellement RabbitMQ et, en bonus, envoie un email Mailjet.
-- **Resp.** : SB · **Dépend de** : GF-70, GF-28, GF-67. Planifié **après** GF-76 (parcours obligatoire validé).
+- **Resp.** : SB · **Dépend de** : GF-70, GF-28, GF-67. N'attend pas GF-76 (D-46).
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
@@ -341,7 +341,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Mailjet (
 **Critères d'acceptation**
 
 - GF-61 — consomme au moins un événement (`OrderPlaced` ou `DeliveryCompleted`) ; consumer idempotent (`eventId`) ; DLQ configurée ; le service démarre dans Minikube et le message consommé est visible dans les logs/métriques.
-- GF-62 — provider `mock` par défaut, `mailjet` par configuration ; email de confirmation rendu depuis un template ; clés Mailjet via Secret ; tests sans accès réseau ; aucun SMS ni push.
+- GF-62 — provider `mock` par défaut, `mailjet` par configuration ; e-mail « commande reçue » rendu depuis un template (« annulée » et « livrée » : GF-100) ; clés Mailjet via Secret ; tests sans accès réseau ; aucun SMS ni push.
 - GF-63 — Dockerfile, probes, métriques ; chart Helm ; raccordement RabbitMQ documenté ; pipeline verte.
 
 ### 7.13 EP-10 — Plateforme

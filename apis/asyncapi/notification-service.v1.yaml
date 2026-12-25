@@ -1,0 +1,57 @@
+asyncapi: 3.0.0
+info:
+  title: GoodFood Notification Service, messages RabbitMQ
+  version: 1.0.0
+  description: |
+    Ce que Notification Service consomme (GF-61, 23/12/2026). Il ne publie rien. Conventions
+    communes (exchanges, files, retries, DLQ, enveloppe) : apis/asyncapi/README.md.
+
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: Broker du cluster Minikube. L'adresse réelle vient de la configuration (SPRING_RABBITMQ_ADDRESSES).
+
+channels:
+  notificationEvents:
+    address: notification-service.events
+    description: |
+      File de Notification Service, liée à l'exchange goodfood.events par la routing key
+      order.placed. Erreur passagère : notification-service.events.retry (délai, puis retour dans
+      la file). Après 3 nouveaux essais ou message non traitable : notification-service.events.dlq,
+      par l'exchange goodfood.dlx.
+    messages:
+      orderPlaced:
+        $ref: '#/components/messages/OrderPlaced'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: notification-service.events
+          durable: true
+          exclusive: false
+          autoDelete: false
+
+operations:
+  receiveOrderPlaced:
+    action: receive
+    channel:
+      $ref: '#/channels/notificationEvents'
+    summary: Commande créée, publiée par Order Service (routing key order.placed).
+    messages:
+      - $ref: '#/channels/notificationEvents/messages/orderPlaced'
+
+components:
+  messages:
+    OrderPlaced:
+      name: OrderPlaced
+      title: Commande créée
+      payload:
+        $ref: '../events/order-placed.v1.schema.json'
+      examples:
+        - name: commande-lille
+          payload:
+            $ref: '../events/examples/order-placed.v1.json'
