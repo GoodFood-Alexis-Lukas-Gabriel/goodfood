@@ -33,7 +33,7 @@ jobs:
       # On a PR, the action lists the PR commits to pick the range to scan.
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - name: Gitleaks
@@ -52,7 +52,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       # Trivy reads the packages of a .NET project only from a lock file
       # (packages.lock.json), not from a .csproj, and our projects do not commit

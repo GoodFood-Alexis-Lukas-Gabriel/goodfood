@@ -30,7 +30,7 @@ jobs:
       modules: ${{ steps.scan.outputs.modules }}
       count: ${{ steps.scan.outputs.count }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - id: scan
         run: |
           all="$(bash .github/scripts/detect-modules.sh)"
@@ -51,7 +51,7 @@ jobs:
       matrix:
         module: ${{ fromJson(needs.detect.outputs.modules) }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Compute image name (lowercase)
         id: img
@@ -104,7 +104,7 @@ jobs:
       contents: read
       packages: read # the cluster pulls our private images
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Read cluster settings
         id: cluster-settings

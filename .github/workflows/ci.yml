@@ -25,7 +25,7 @@ jobs:
       modules: ${{ steps.scan.outputs.modules }}
       count: ${{ steps.scan.outputs.count }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - id: scan
         run: |
           modules="$(bash .github/scripts/detect-modules.sh)"
@@ -41,7 +41,7 @@ jobs:
     name: charts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Read cluster settings
         id: cluster-settings
@@ -74,7 +74,7 @@ jobs:
       matrix:
         module: ${{ fromJson(needs.detect.outputs.modules) }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 21
         if: matrix.module.type == 'maven' || matrix.module.type == 'gradle'
