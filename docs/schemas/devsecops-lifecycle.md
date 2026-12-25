@@ -59,7 +59,7 @@ Il n'y en a pas : elle est dans les huit. Plus un problème est vu tôt, plus il
 En DevOps, ceux qui développent et ceux qui exploitent partagent une seule chaîne automatique. En DevSecOps, la sécurité entre dans cette même chaîne : un contrôle automatique à chaque phase, au lieu d'un audit à la fin.
 
 **« Qu'est-ce qui empêche de fusionner avec un contrôle rouge ? »**
-Aujourd'hui, la règle de l'équipe. Elle a déjà servi : le 22/12, la PR #33 a été refusée à cause des droits d'un pod, corrigée, puis acceptée. Les protections de branche sont écrites et créées sur GitHub, mais l'offre gratuite ne les applique pas à un dépôt privé. C'est une limite connue, acceptée et écrite (DL-06). Une offre payante ou un dépôt public les activerait.
+GitHub, depuis le 25/12 : le bouton de fusion reste bloqué tant que les contrôles exigés ne sont pas verts, même pour un admin. Avant, le dépôt était privé, et l'offre gratuite n'y applique pas les protections de branche : c'était la règle de l'équipe. Elle a servi le 22/12 : la PR #33 a été refusée à cause des droits d'un pod, corrigée, puis acceptée.
 
 **« Vous êtes trois : qui tient ces cinq métiers ? »**
 Une personne en tient plusieurs : un métier est ici une responsabilité, pas un poste. (Donner les noms du livret, une fois écrits.)
@@ -98,7 +98,7 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | 3. Actions de CI figées | [actions.lock](../../.github/workflows/actions.lock), vérifié à chaque PR par [verify-actions-lockfile.yml](../../.github/workflows/verify-actions-lockfile.yml) |
 | 4. Droits d'accès testés (401, 403) | Risques AUTH-1 et AUTH-2 : [stratégie de tests](../test-strategy.md#32-authentification-et-autorisation) §3.2 ; tests verts sur la PR #37 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51017508960) |
 | 4. Seuil de qualité | [sonar.yml](../../.github/workflows/sonar.yml), [sonar.md](../sonar.md) ; limite sur le C# : [tests-in-pipeline.md](tests-in-pipeline.md#questions-probables-du-jury) |
-| Flèche rouge | « Critères bloquants » : [stratégie de tests](../test-strategy.md#7-place-dans-la-cicd) §7 ; ce que GitHub n'applique pas : [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 ; cas de la PR #33 : [les deux runs](tests-in-pipeline.md#preuves-dans-le-dépôt) |
+| Flèche rouge | « Critères bloquants » : [stratégie de tests](../test-strategy.md#7-place-dans-la-cicd) §7 ; ce que GitHub impose : [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 ; cas de la PR #33 : [les deux runs](tests-in-pipeline.md#preuves-dans-le-dépôt) |
 | Fusion dans `dev`, recette validée | D-10 et D-11 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |
 | 5. Image scannée avant tout déploiement | [cd.yml](../../.github/workflows/cd.yml) : `deploy-minikube` ne part pas si le job `images`, qui scanne, échoue |
 | 6. Helm sur Minikube | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml) |

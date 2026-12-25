@@ -14,8 +14,16 @@
 - **Sans effet sur l'accès de l'équipe** (vérifié le 20/12) : exiger la 2FA, puisque aucun membre n'est sans 2FA ; passer la permission de base à « No permission », puisque les trois ont un rôle direct sur le dépôt, qui passe avant la permission de base, et que le dépôt n'a aucun fork.
 - **Appliqué le 20/12/2026** par Gabriel, dans l'interface : 2FA exigée et permission de base « No permission ». Relu avec l'API le même jour à 16:17 : `two_factor_requirement_enabled: true`, `default_repository_permission: none` ; les trois membres sont toujours là, aucun n'est sans 2FA, et tous gardent le rôle `admin` sur le dépôt.
 - **Retenu le 20/12/2026** (« 1 ») : les droits de Lukas restent tels quels. Options écartées : réserver aux propriétaires la suppression, le transfert, le changement de visibilité et la création de dépôts ; en plus, passer Lukas en `maintain` ; faire de Lukas un propriétaire. Limite acceptée : depuis le compte de Lukas, une fausse manœuvre ou une session volée peut rendre le dépôt public, le supprimer ou y inviter un compte extérieur.
+- **Dépôt public depuis le 25/12/2026.** Demande de Gabriel : les trois membres contribuent, toute autre personne ne fait que lire.
+  - Déjà en place (API) : trois collaborateurs, tous `admin` ; ni invitation, ni clé de déploiement, ni webhook ; `pull_request_creation_policy: collaborators_only` ; signalement privé de failles coupé ; aucun workflow lancé par `pull_request_target`, `issue_comment` ou `workflow_run`.
+  - Réglé le 25/12 (API) : interactions réservées aux collaborateurs (issues, commentaires, PR) jusqu'au 25/06/2027, la durée la plus longue que GitHub accepte ; accord d'un membre avant tout contrôle lancé par une PR d'une personne extérieure (`approval_policy: all_external_contributors`, avant `first_time_contributors`).
+  - Ce qu'on ne peut pas empêcher : lire et copier le dépôt, son historique et les journaux d'Actions.
+  - Contrôlé le même jour : Gitleaks 8.24.3 ne trouve aucun secret dans les 239 commits de toutes les branches et PR ; les images GHCR refusent un inconnu (`403`).
 
 ## Sources
+
+- API GitHub, relue et changée le 25/12/2026 : `repos/…/interaction-limits`, `repos/…/actions/permissions/fork-pr-contributor-approval`, `repos/…/private-vulnerability-reporting`, `repos/…/collaborators`. Schéma des valeurs possibles : dépôt `github/rest-api-description`.
+- Doc GitHub, lue dans sa source le 25/12/2026 : `setting-repository-visibility.md` (« Anyone can fork your repository », « Actions history and logs will be visible to everyone »), `disabling-pull-requests.md` (« Collaborators only »), `limiting-interactions-in-your-repository.md`.
 
 - API GitHub, lue avec `gh api` le 20/12/2026 : `orgs/…/members` (avec `role=admin`, et `filter=2fa_disabled`, qui rend une liste vide) ; `orgs/…/memberships/Kizz4` (`admin`) ; `orgs/…/outside_collaborators`, `orgs/…/teams` et `orgs/…/invitations` (vides) ; `repos/…/collaborators` (trois `admin`) ; `orgs/…` (réglages des membres, `plan.name: free`) ; `repos/…` (`forks_count: 0`). Relus le même jour à 16:17, après les changements.
 - Doc GitHub, lue dans sa source (dépôt `github/docs`) le 20/12/2026 :
