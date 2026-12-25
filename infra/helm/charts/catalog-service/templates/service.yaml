@@ -1,0 +1,16 @@
+# Expose seulement le port de l'API : le port de gestion (/metrics) reste joignable sur le pod
+# par Prometheus, mais n'est pas publié par le Service que la gateway appelle.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "catalog-service.fullname" . }}
+  labels:
+    {{- include "catalog-service.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "catalog-service.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http

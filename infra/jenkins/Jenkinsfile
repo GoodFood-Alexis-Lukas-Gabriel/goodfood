@@ -1,0 +1,126 @@
+// Ce que Jenkins fait de chaque commit, jusqu'au premier échec. Les étapes portent le
+// nom des jobs GitHub Actions dont elles refont le travail : secrets et dependencies
+// (security.yml), build (ci.yml), image (cd.yml). Les images construites restent dans
+// le second Docker : rien n'est publié ni déployé.
+def modules = []
+
+// Lance des commandes dans le SDK du module : l'image de l'étape « build » de son
+// Dockerfile, pour que sa version ne soit choisie qu'à un endroit.
+def insideSdk(module, Closure commands) {
+    def image = sh(returnStdout: true, script: """
+        awk 'toupper(\$1) == "FROM" && toupper(\$(NF-1)) == "AS" && \$NF == "build" { print \$(NF-2) }' ${module.path}/Dockerfile
+    """).trim()
+    if (!image) {
+        error "Pas d'étape « build » (FROM <image> AS build) dans ${module.path}/Dockerfile."
+    }
+    docker.image(image).inside("-v ${env.CI_CACHE_DIR}:${env.CI_CACHE_DIR} ${env.CI_TEST_ARGS}", commands)
+}
+
+pipeline {
+    agent any
+    options {
+        skipDefaultCheckout()
+        timeout(time: 30, unit: 'MINUTES')
+    }
+    environment {
+        TRIVY_CACHE_DIR = "${env.CI_CACHE_DIR}/trivy"
+        NUGET_PACKAGES = "${env.CI_CACHE_DIR}/nuget"
+        // Dans le conteneur du SDK, le compte du build n'a pas de dossier personnel.
+        DOTNET_CLI_HOME = '/tmp/dotnet'
+    }
+    stages {
+        stage('Detect modules') {
+            steps {
+                checkout scm
+                // L'espace de travail reste d'un build à l'autre.
+                sh 'git clean -xdff'
+                // Créés ici par le compte jenkins : sinon le second Docker les crée au nom de root.
+                sh 'mkdir -p "$TRIVY_CACHE_DIR" "$NUGET_PACKAGES"'
+                script {
+                    // En deux lignes : dans un tube, un échec de detect-modules.sh serait ignoré.
+                    def lines = sh(returnStdout: true, script: '''
+                        modules="$(bash .github/scripts/detect-modules.sh)"
+                        printf '%s' "$modules" | jq -r '.[] | [.name, .path, .type] | @tsv'
+                    ''').trim()
+                    def notBuilt = []
+                    for (line in lines.readLines()) {
+                        def field = line.tokenize('\t')
+                        if (field[2] == 'dotnet') {
+                            modules << [name: field[0], path: field[1], type: field[2]]
+                        } else {
+                            notBuilt << field[0]
+                        }
+                    }
+                    if (notBuilt) {
+                        currentBuild.description = "Pas construits par Jenkins : ${notBuilt.join(', ')}"
+                    }
+                    if (!modules) {
+                        error "Aucun module .NET sur cette branche : Jenkins n'a rien à construire."
+                    }
+                }
+            }
+        }
+        stage('secrets') {
+            // HEAD : l'historique de ce commit, pas celui des autres branches du clone.
+            steps { sh 'gitleaks git --log-opts=HEAD --redact --verbose --no-banner' }
+        }
+        stage('dependencies') {
+            steps {
+                script {
+                    // Trivy ne lit les paquets d'un projet .NET que dans un packages.lock.json, que nos
+                    // projets n'ont pas : il est écrit ici, comme dans security.yml.
+                    for (module in modules) {
+                        insideSdk(module) {
+                            sh "cd ${module.path} && dotnet restore --use-lock-file"
+                        }
+                        def lockFiles = sh(returnStdout: true, script: """
+                            find ${module.path} -name packages.lock.json -not -path '*/obj/*'
+                        """).trim()
+                        if (!lockFiles) {
+                            error "Aucun packages.lock.json dans ${module.path} après dotnet restore : Trivy n'y lirait aucun paquet."
+                        }
+                    }
+                }
+                sh 'trivy fs --scanners vuln,secret,misconfig --config .github/trivy-blocking.yaml --exit-code 1 .'
+            }
+        }
+        stage('build') {
+            steps {
+                script {
+                    for (module in modules) {
+                        stage("build (${module.name})") {
+                            insideSdk(module) {
+                                sh "bash .github/scripts/build-and-test.sh ${module.path} ${module.type}"
+                            }
+                            // Un module sans résultats de tests ne doit pas passer inaperçu.
+                            sh "ls ${module.path}/TestResults/*.trx"
+                        }
+                    }
+                }
+            }
+            post {
+                // Un seul appel pour tous les modules : au second appel, mstest ne publie rien.
+                always { mstest testResultsFile: '**/TestResults/*.trx', keepLongStdio: true }
+            }
+        }
+        stage('image') {
+            steps {
+                script {
+                    for (module in modules) {
+                        stage("image (${module.name})") {
+                            // Sans réseau, le cache ne suffit pas à docker build : il lui faut aussi les images
+                            // de départ (FROM, parfois suivi de --platform=…). Elles sont téléchargées ici à
+                            // chaque build en ligne ; hors ligne, l'échec est ignoré, car celles du dernier
+                            // build servent.
+                            sh """
+                                awk 'toupper(\$1) == "FROM" { print (\$2 ~ /^--/ ? \$3 : \$2) }' ${module.path}/Dockerfile | xargs -n 1 docker pull || true
+                            """
+                            sh "docker build -t local/${module.name}:ci ${module.path}"
+                            sh "trivy image --image-src docker --config .github/trivy-blocking.yaml --exit-code 1 local/${module.name}:ci"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -72,15 +72,15 @@ n'est vue qu'après sa fusion dans `dev` et un `/plugin marketplace update
 goodfood`.
 [Documentation](https://code.claude.com/docs/en/plugins/install#add-a-private-marketplace).
 
-Le dépôt est privé : Claude Code clone avec les accès Git du poste, sans rien
-demander. Pour vérifier le sien :
+Le dépôt est public depuis le 25/12/2026 : le cloner ne demande aucun accès. Si
+Claude Code n'arrive pas à cloner le catalogue, vérifier d'abord son poste :
 
 ```bash
 git -c core.askPass= ls-remote https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood.git HEAD
 ```
 
-Si la commande demande un mot de passe ou échoue : `gh auth login`, puis
-`gh auth setup-git`. Une clé SSH sans phrase secrète marche aussi.
+Si la commande demande un mot de passe ou échoue, le poste garde sans doute un
+ancien accès GitHub : `gh auth login`, puis `gh auth setup-git`.
 
 Limites :
 - `session` et `learning` n'ont pas de hook : pas de rappel des notes de

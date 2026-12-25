@@ -12,7 +12,8 @@
 - **Observé le 20/12/2026** sur le run 34480578009, du 10/09/2026 (101 jours) : le run existe encore, avec les 96 checks de son commit, mais son journal répond `HTTP 410`. L'effacement des journaux est donc vérifié ; celui des runs et des checks ne se voit pas encore.
 - **Une durée plus courte par artefact** est possible : `ci.yml` garde ses rapports de test 7 jours (`retention-days: 7`).
 - **Nos preuves** : le plus ancien run cité dans une description de PR est le 49157598462, de #8, du 13/12/2026, soit 26 jours avant la soutenance. Avec 90 jours, les journaux de décembre restent lisibles jusqu'en mars 2027. Avec moins de 27 jours, ceux du 13/12 seraient effacés avant le 08/01.
-- **Le gain de sécurité d'une durée plus courte** : faible sur ce dépôt privé. GitHub masque dans les journaux les secrets que le job utilise ; une durée plus courte ne protège donc que d'un secret que GitHub ne masque pas (DÉDUIT).
+- **Depuis le 25/12/2026, le dépôt est public** : l'historique et les journaux d'Actions sont visibles par tous. Toujours 90 jours (API relue le 25/12), le plus qu'un dépôt public permet.
+- **Le gain de sécurité d'une durée plus courte** : faible quand le dépôt était privé. GitHub masque dans les journaux les secrets que le job utilise ; une durée plus courte ne protège donc que d'un secret que GitHub ne masque pas (DÉDUIT).
 - **Retenu le 20/12/2026** (« on garde 90 jours ») : 90 jours, sans changement. Options écartées : 30 jours (4 jours de marge pour les preuves du 13/12), plus de 90 jours (plafond de l'organisation à relever), copier les preuves hors de GitHub puis raccourcir.
 
 ## Sources

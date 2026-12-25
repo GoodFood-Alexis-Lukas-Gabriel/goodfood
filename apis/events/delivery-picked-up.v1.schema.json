@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/delivery-picked-up.v1.schema.json",
+  "title": "DeliveryPickedUp v1",
+  "description": "Événement publié par Delivery Service quand le livreur a retiré le repas au restaurant. Lu par Order Service (commande en IN_DELIVERY) ; la Saga n'en a pas besoin.",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "DeliveryPickedUp"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deliveryId",
+            "courierId"
+          ],
+          "properties": {
+            "deliveryId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identifiant de la livraison (mission) dans Delivery Service."
+            },
+            "courierId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifiant Keycloak du livreur (claim sub)."
+            }
+          }
+        }
+      }
+    }
+  ]
+}
