@@ -29,3 +29,8 @@ keycloak:
   resources:
     requests:
       cpu: 25m
+
+spring-cloud-gateway:
+  resources:
+    requests:
+      cpu: 25m

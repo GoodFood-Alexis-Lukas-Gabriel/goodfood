@@ -24,7 +24,8 @@ Catalog et Order sur 8080 (API) et 8081 (métriques).
 
 « Essayé » : lancé le 22/12/2026 dans des conteneurs jetables, avec un projet
 et un realm d'essai qui ne sont pas gardés dans le dépôt. Une autre date est
-dite sur place. Dans Minikube, seul Keycloak a été essayé, le 23/12 (§5).
+dite sur place. Dans Minikube : Keycloak le 23/12 (§5), puis la gateway devant
+lui et devant les services le 25/12 (§9).
 
 ### 1. Versions
 
@@ -631,7 +632,7 @@ gateway viennent donc des `values`.
 |---|---|---|---|
 | `mockJwt()` avec `WebTestClient` | les règles d'accès par rôle, le routage | la signature, l'expiration, l'émetteur, ni que `Authorization` est transmis (essayé : absent à l'arrivée) | secondes |
 | Token signé par une clé de test et JWKS local | AUTH-1 entier : absent, mal signé, expiré, mauvais émetteur | la forme des tokens de Keycloak | secondes (essayé) |
-| Testcontainers avec Keycloak | le fichier realm s'importe, les trois utilisateurs, rôles, `aud`, `sub` | le montage des adresses dans le cluster | image à tirer, puis 10 à 20 s (DÉDUIT des démarrages mesurés ; non essayé) |
+| Testcontainers avec Keycloak | le fichier realm s'importe, les trois utilisateurs, rôles, `aud`, `sub` | le montage des adresses dans le cluster | image à tirer, puis 14 à 17 s (essayé le 25/12/2026, GF-29, avec la connexion à travers la gateway) |
 
 - **Recommandation** : clé locale pour la gateway, `mockJwt()` pour les règles
   de rôle, **un** test Testcontainers pour le fichier realm (GF-30).
@@ -682,6 +683,10 @@ Options :
 
 **Recommandation : 1 dans la PR du premier module**, puis 2 avec GF-74.
 
+L'option 1 est en place depuis la gateway (GF-28). Depuis GF-29, `sonar.yml` ne
+fait plus que compiler : le rapport de couverture vient du job `build` de
+`ci.yml`, dans le même run.
+
 **Image.** `cd.yml` ne construit que les modules qui ont un `Dockerfile` : des
 buildpacks demanderaient de changer le workflow. Dockerfile en deux étapes,
 essayé : démarre en lecture seule avec `/tmp`, prêt en 1,6 s, 207 Mio sous une
@@ -718,9 +723,61 @@ corrigée. Scan du 22/12/2026 :
 | `eclipse-temurin:21-jre-noble` | 2 |
 | `gcr.io/distroless/java21-debian13:nonroot` | 0 |
 
-La ligne `RUN apk upgrade` a été essayée sur la base seule, pas dans le
-`Dockerfile` complet. Distroless est l'autre bon choix (non essayé avec la
-gateway).
+Le 25/12/2026, la base seule est encore refusée (`busybox`, `libssl3`,
+`libcrypto3`) et l'image complète de la gateway, avec `apk upgrade`, a 0 faille.
+Distroless est l'autre bon choix (non essayé avec la gateway).
+
+### 9. La gateway dans Minikube
+
+**Essayé le 25/12/2026** (GF-29) : cluster jetable, chart installé par
+`infra/minikube/deploy-goodfood.sh`, avec Keycloak, Catalog, Order et Payment
+construits depuis la branche. Tout passe par `http://localhost:8080`, avec la
+commande `port-forward` que le script affiche.
+
+| Essai | Résultat |
+|---|---|
+| connexion des trois comptes, par le client web et le client mobile | réussie, `iss` = `http://localhost:8080/realms/goodfood` |
+| `demo-client` lit les restaurants, commande, relit sa commande | `200`, `201`, `200` |
+| `demo-livreur` lit cette commande | `403`, rendu par Order |
+| sans jeton ; signature abîmée | `401` les deux fois |
+| `/admin/`, le realm `master` | `401` sans jeton, `404` avec |
+| cinq chemins piégés (`..`, `%2e%2e`, `..%2f`) sous `/realms/goodfood/` et `/resources/` | `400` |
+| Saga et Delivery, pas installés | `503`, les autres routes marchent |
+| Services du cluster | tous en `ClusterIP` : rien d'ouvert sans la commande |
+| le site web de la PR #68 (`b0b2905`), sans une ligne changée, dans Chromium | connexion, panier, commande affichée, aucune erreur dans la console |
+| Keycloak arrêté | un jeton déjà donné passe ; la page de connexion rend `503` ; la gateway reste prête |
+| Keycloak recréé deux fois de suite, un appel par seconde vers Catalog avec le même jeton | 40 appels, 40 fois `200`, en 41 s |
+| pod de la gateway supprimé | la commande `port-forward` ne sert plus (DL-43) ; relancée, le même jeton passe, 8 s en tout |
+
+Mémoire au repos (`kubectl top pod`) : 165 à 187 Mio pour la gateway, 522 à
+552 Mio pour Keycloak.
+
+Quatre pièges vus pendant ces essais :
+
+- **Dans Kubernetes, Spring croit les en-têtes `X-Forwarded-*` de l'appelant.** Il
+  reconnaît la plateforme à ses variables d'environnement et suppose un proxy
+  devant lui. Sur le cluster, `Origin: http://evil.example` avec
+  `X-Forwarded-Host: evil.example` passait le contrôle CORS (`401` au lieu de
+  `403`) ; le jeton restait exigé. Un site web n'aurait pas pu s'en servir : le
+  navigateur demande d'abord la permission d'envoyer cet en-tête, et la gateway la
+  refuse (`403`). Hors du cluster, rien ne se voyait. Corrigé par
+  `server.request.header.forwarded.strategy: none`, ce que la doc de Spring Boot
+  conseille sans proxy. Les tests qui partent de `GatewayTest` tournent maintenant
+  avec `spring.main.cloud-platform=kubernetes`.
+- **`apk upgrade` et le cache de la CD.** `cd.yml` garde les couches d'un run à
+  l'autre (`type=gha`). Celle d'`apk upgrade` y resterait tant que l'image de base
+  ne change pas, avec d'anciens correctifs, et Trivy refuserait un jour l'image
+  (DÉDUIT). `no-cache-filters: runtime` refait cette étape à chaque build ; essayé
+  sur un poste avec `--no-cache-filter runtime` : `apk upgrade` se relance, Maven
+  reste en cache.
+- **`OPTIONS` vers Keycloak.** Avant certains appels, un navigateur demande la
+  permission par une requête `OPTIONS`. La gateway y répond elle-même, sans
+  permission, et Keycloak ne la reçoit pas. Une page web ne peut donc pas appeler
+  `userinfo`. La connexion et l'échange du code ne la demandent pas : ils passent.
+- **Chromium 156 et une page fabriquée par Playwright** (`route.fulfill`) : elle
+  ne peut pas appeler `localhost` (« Permission was denied for this request to
+  access the `loopback` address space »). Servir la page depuis un vrai petit
+  serveur HTTP.
 
 ### Retenu pour GF-30, le 23/12/2026
 
@@ -732,9 +789,9 @@ gateway).
   dans un Secret, base vide (§3 et §4). Plus aucun refus de jeton, il reste une
   reconnexion (D-42, limite DL-40).
 - **Emplacement du fichier realm** : dans le chart de Keycloak (§4, D-42).
-- **Audience** : un mapper par service sur les deux clients (§4). Sa vérification
-  reste à activer, dans la gateway puis dans les services, avec leur auteur
-  (DL-10).
+- **Audience** : un mapper par service sur les deux clients (§4). La gateway
+  vérifie la sienne depuis GF-29. Reste à le faire dans les services, avec leur
+  auteur (DL-10).
 
 ### Points à décider
 
@@ -769,6 +826,11 @@ Lues le 22/12/2026.
   `AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet`, branche
   `dev` ; `BaseConfigurationManager.cs` et `ConfigurationManager.cs` de la version
   8.19.2 (relecture des clés).
+- En-têtes `X-Forwarded-*`, lus le 25/12/2026 : `CloudPlatform.java`,
+  `ServerPropertyAdapters.java` et la page « Deploying to the Cloud » de
+  `spring-projects/spring-boot` ; nom du réglage dans les métadonnées de
+  `spring-boot-web-server` 4.2.1. `no-cache-filters` : README de
+  `docker/build-push-action`.
 - Erreurs : `AbstractErrorWebExceptionHandler.java` (Spring Boot 4.2.1) et
   `DisconnectedClientHelper.java` (Spring Framework 7.1.1).
 - Clé fixe : `docs/documentation/server_admin/topics/realms/keys.adoc` et
@@ -813,15 +875,18 @@ Lues le 22/12/2026.
 
 ## Limites
 
-- Dans Minikube, seul Keycloak a été essayé, avec le chart de GF-30 (§5). La
-  gateway, Catalog et Order l'ont été hors du cluster.
+- Les essais dans Minikube (§5 et §9) viennent d'un seul poste, sous Linux. La CD
+  installe aussi Keycloak, les services et la gateway sur un cluster neuf (run
+  [51816210735](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51816210735),
+  25/12/2026) : tous les pods sont prêts, mais elle ne s'y connecte pas.
 - Non essayés : téléphone, Windows, Firefox et Safari (seul Chromium l'a été),
-  Testcontainers, WebSocket, SSE, webhooks, `sonar.yml`.
-- Non essayés non plus : Order après deux recréations de Keycloak, une connexion
+  WebSocket, SSE, webhooks.
+- Non essayés non plus : Order après deux recréations de Keycloak (Catalog l'a
+  été, §9), une connexion
   coupée au milieu d'une réponse, et une coupure venue du client (elle passerait
   aussi par le `503` du §6, DÉDUIT).
 - Les durées et la mémoire viennent d'un poste, un seul lancement à chaque fois,
-  pas du nœud Minikube, sauf celles de l'essai de Keycloak dans Minikube (§5).
+  pas du nœud Minikube, sauf celles des essais dans Minikube (§5 et §9).
 - Les scans d'images changent chaque jour : revoir au moment de la PR.
 
 ## Pourra resservir pour

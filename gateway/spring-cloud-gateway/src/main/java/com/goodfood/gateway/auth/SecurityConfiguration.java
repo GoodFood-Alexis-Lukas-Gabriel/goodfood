@@ -7,21 +7,42 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.reactive.JwkSetUriReactiveJwtDecoderBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
 
-/** Qui peut appeler la gateway : une personne avec un jeton de Keycloak, depuis le site web du projet ou hors d'un navigateur. */
+/**
+ * Qui peut appeler la gateway : une personne avec un jeton de Keycloak, depuis le site web du projet ou hors d'un navigateur.
+ * Les pages où elle obtient ce jeton sont ouvertes à tous.
+ */
 @Configuration
 public class SecurityConfiguration {
 
+    /** Tout passe, sans contrôle ni en-tête de sécurité ajouté : Keycloak protège lui-même ses pages. */
     @Bean
+    @Order(1) // Avant l'API, qui prend tous les autres chemins.
+    SecurityWebFilterChain keycloakPages(
+            ServerHttpSecurity http, @Value("${keycloak.public-paths}") String[] publicPaths) {
+        return http
+                .securityMatcher(ServerWebExchangeMatchers.pathMatchers(publicPaths))
+                .authorizeExchange(exchanges -> exchanges.anyExchange().permitAll())
+                // Le navigateur envoie le formulaire de connexion avec « Origin: null » : le CORS de l'API le refuserait.
+                .cors(ServerHttpSecurity.CorsSpec::disable)
+                .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                .headers(ServerHttpSecurity.HeaderSpec::disable)
+                .build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityWebFilterChain api(ServerHttpSecurity http, @Value("${WEB_ORIGIN}") String webOrigin) {
         CorsConfiguration cors = corsFor(webOrigin);
         return http

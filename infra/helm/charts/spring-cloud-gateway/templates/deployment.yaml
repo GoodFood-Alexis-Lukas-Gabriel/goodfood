@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "spring-cloud-gateway.fullname" . }}
+  labels:
+    {{- include "spring-cloud-gateway.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "spring-cloud-gateway.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "spring-cloud-gateway.labels" . | nindent 8 }}
+      {{- if .Values.metrics.prometheusAnnotations }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.ports.management | quote }}
+        prometheus.io/path: /actuator/prometheus
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      # Sinon Kubernetes ajoute des variables pour chaque Service. Celle du nôtre,
+      # SPRING_CLOUD_GATEWAY_PORT=tcp://…, ressemble à un réglage de Spring.
+      enableServiceLinks: false
+      securityContext:
+        {{- include "spring-cloud-gateway.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: spring-cloud-gateway
+          image: {{ include "spring-cloud-gateway.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.ports.http }}
+            - name: management
+              containerPort: {{ .Values.ports.management }}
+          env:
+            - name: SERVER_PORT
+              value: {{ .Values.ports.http | quote }}
+            - name: MANAGEMENT_SERVER_PORT
+              value: {{ .Values.ports.management | quote }}
+            # Deux adresses pour Keycloak : la publique est écrite dans chaque jeton, l'autre le joint
+            # depuis le cluster.
+            - name: PUBLIC_URL
+              value: {{ required "global.publicUrl est obligatoire : l'adresse que le navigateur ouvre pour se connecter, avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.publicUrl | quote }}
+            - name: KEYCLOAK_URI
+              value: {{ required "keycloak.uri est obligatoire (adresse de Keycloak dans le cluster)" .Values.keycloak.uri | quote }}
+            - name: WEB_ORIGIN
+              value: {{ required "global.webOrigin est obligatoire : l'adresse de l'appli web, avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.webOrigin | quote }}
+            # Les services sont dans la même release : Helm met son nom devant le leur. Un service
+            # absent n'empêche pas la gateway de démarrer : elle répond 503 à sa place.
+            - name: CATALOG_URI
+              value: http://{{ .Release.Name }}-catalog-service:8080
+            - name: ORDER_URI
+              value: http://{{ .Release.Name }}-order-service:8080
+            - name: PAYMENT_URI
+              value: http://{{ .Release.Name }}-payment-service:8080
+            - name: DELIVERY_URI
+              value: http://{{ .Release.Name }}-delivery-service:8080
+            - name: SAGA_URI
+              value: http://{{ .Release.Name }}-saga-orchestrator:8080
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "spring-cloud-gateway.securityContext" . | nindent 12 }}
+          volumeMounts:
+            # Le système de fichiers est en lecture seule : Java écrit ses fichiers temporaires ici.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -36,11 +36,24 @@ class RoutingTest extends GatewayTest {
         "/payments/webhooks/stripe, PAYMENT,  /webhooks/stripe",
         "/delivery/deliveries/mine, DELIVERY, /deliveries/mine",
         "/saga/1,                   SAGA,     /1",
+        "/realms/goodfood/account,  KEYCLOAK, /realms/goodfood/account",
+        "/resources/login/img.png,  KEYCLOAK, /resources/login/img.png",
     })
     void each_public_path_reaches_its_service(String publicPath, FakeService service, String receivedPath) {
         getWithToken(publicPath).expectStatus().isOk();
 
         assertThat(service.lastPath()).isEqualTo(receivedPath);
+    }
+
+    /** De Keycloak, seules les pages de connexion sont publiques : qui a sa console peut se donner tous les rôles. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/admin/master/console/",
+        "/admin/realms/goodfood/users",
+        "/realms/master/protocol/openid-connect/auth",
+    })
+    void admin_console_and_master_realm_are_not_published(String path) {
+        assertProblem(getWithToken(path), 404, "Route inconnue");
     }
 
     @ParameterizedTest

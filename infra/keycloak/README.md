@@ -2,10 +2,13 @@
 
 Keycloak est le serveur de connexion. On tape son mot de passe sur sa page, jamais dans nos applis. Il
 donne alors à l'appli un **jeton** : un texte signé, valable 5 minutes, qui dit qui est connecté et avec
-quel rôle. L'appli envoie ce jeton à chaque appel, et chaque service le vérifie lui-même.
+quel rôle. L'appli envoie ce jeton à chaque appel : la gateway le vérifie, puis chaque service le vérifie à
+son tour.
 
-[`deploy-goodfood.sh`](../minikube/README.md#déployer) installe Keycloak avec les services. Les raisons de
-ces choix sont dans le [livret](../../docs/livret-scrum.md), D-41 et D-42.
+[`deploy-goodfood.sh`](../minikube/README.md#déployer) installe Keycloak avec les services. La page de
+connexion passe par la gateway, à la même adresse que le reste de GoodFood :
+[comment l'ouvrir](../minikube/README.md#ouvrir-goodfood). Les raisons de ces choix sont dans le
+[livret](../../docs/livret-scrum.md), D-41 et D-42.
 
 ## Où est quoi
 
@@ -43,9 +46,12 @@ Personne ne peut créer un autre compte : l'inscription est fermée.
 
 ## Ouvrir la console d'administration
 
-Elle montre les comptes et qui est connecté, et permet de corriger un compte pendant un essai. La première
-commande affiche son mot de passe, la seconde ouvre un tunnel qui n'écoute que sur ce PC ; garder le
-terminal ouvert :
+Elle montre les comptes et qui est connecté, et permet de corriger un compte pendant un essai. La gateway
+ne la publie pas : il faut un tunnel direct vers Keycloak, sur le port 8080 du PC, celui dont GoodFood se
+sert aussi. **Arrêter d'abord la commande qui ouvre GoodFood**, et la relancer après.
+
+La première commande affiche le mot de passe de la console, la seconde ouvre le tunnel, qui n'écoute que sur
+ce PC ; garder le terminal ouvert :
 
 ```bash
 cluster_kubectl get secret keycloak-admin -o jsonpath='{.data.password}' | base64 -d; echo
@@ -53,8 +59,8 @@ cluster_kubectl port-forward svc/keycloak 8080:8080
 ```
 
 Puis aller sur `http://localhost:8080/admin`, avec le compte `admin`, et choisir `goodfood` dans *Manage
-realms*. Le port 8080 du PC doit être libre. Un autre port ne marche pas : Keycloak écrit
-`http://localhost:8080` dans ses pages et dans ses jetons.
+realms*. Un autre port ne marche pas : Keycloak écrit `http://localhost:8080` dans ses pages et dans ses
+jetons.
 
 Ce qu'on change ici disparaît avec le pod. Pour le garder, l'écrire dans le realm.
 
@@ -77,7 +83,8 @@ peut se connecter. Chacun se reconnecte ensuite une fois ; un jeton déjà donn�
 - **L'`id` d'un compte ne change pas.** C'est le `sub` du jeton, qu'Order enregistre avec chaque commande.
 - **Un service de plus a besoin de son audience** : l'ajouter sous `protocolMappers`, aux deux applis
   (`goodfood-web` et `goodfood-mobile`), sur le modèle des autres. Sans elle, un service qui vérifie
-  l'audience refuse le jeton.
+  l'audience refuse le jeton. Celle de la gateway, `spring-cloud-gateway`, doit rester : sans elle, la
+  gateway refuse tous les jetons.
 - **Pas de clé `clientScopes`.** Keycloak n'ajouterait plus les siens, et le jeton perdrait `sub` et les
   rôles.
 - **L'appli `admin-cli` reste coupée** (`"enabled": false`). Keycloak l'ajoute à chaque realm. Active, elle
@@ -101,12 +108,16 @@ cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-keycloak"
 cluster_kubectl rollout status "deployment/$GOODFOOD_RELEASE-keycloak"
 ```
 
-Redémarrer ensuite chaque service qui vérifie des jetons. Sinon, il garde l'ancienne clé en mémoire et
-accepte encore ce qu'elle a signé (essayé avec Catalog) :
+Redémarrer ensuite la gateway et chaque service qui vérifie des jetons. Sinon, ils gardent l'ancienne clé
+en mémoire et acceptent encore ce qu'elle a signé (essayé avec Catalog) :
 
 ```bash
+cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-spring-cloud-gateway"
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
+cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-order-service"
 ```
+
+La gateway a un pod neuf : relancer la commande qui ouvre GoodFood.
 
 Les mots de passe se changent comme la clé, avec `keycloak-demo-users` ou `keycloak-admin` à la place de
 `keycloak-signing-key`. Les services n'ont alors pas à redémarrer.
@@ -116,7 +127,7 @@ Les mots de passe se changent comme la clé, avec `keycloak-demo-users` ou `keyc
 | À vérifier | Attendu |
 |---|---|
 | La signature | RS256, avec la clé publique lue sur `http://keycloak:8080/realms/goodfood/protocol/openid-connect/certs` |
-| L'émetteur, `iss` | `<adresse publique>/realms/goodfood`. L'adresse publique est `global.publicUrl` : Helm la donne à tous les charts, celui du service peut donc la lire sans la recopier. Aucun ne le fait encore |
+| L'émetteur, `iss` | `<adresse publique>/realms/goodfood`. L'adresse publique est `global.publicUrl` : Helm la donne à tous les charts, celui du service peut donc la lire sans la recopier, comme le fait celui de la [gateway](../helm/charts/spring-cloud-gateway/templates/deployment.yaml) |
 | L'audience, `aud` | Une liste, qui contient le nom du service, par exemple `order-service` |
 | La fin, `exp` | Pas encore passée |
 
