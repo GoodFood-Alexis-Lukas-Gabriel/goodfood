@@ -57,8 +57,9 @@ Le développeur Spring Boot prend en charge :
 15. Le livreur confirme la livraison.
 16. Delivery Service publie DeliveryCompleted.
 17. La Saga clôture la commande.
-18. En bonus, Notification Service envoie un email Mailjet.
 ```
+
+En bonus, Notification Service envoie un e-mail par Mailjet quand la commande est créée (étape 4). Les e-mails « annulée » (étape 8) et « livrée » (étape 16) sont prévus dans GF-100.
 
 Le POC ne contient pas de Preparation Service. Le passage du paiement à la livraison est volontairement simplifié et devra être présenté comme une limitation du démonstrateur.
 
