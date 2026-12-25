@@ -3,7 +3,7 @@
 Jenkins est un serveur qu'on installe soi-même. À chaque commit, il refait le travail de GitHub
 Actions : trouver les modules, chercher les secrets et les failles, construire, tester, fabriquer les
 images. GoodFood s'en sert pour comparer deux solutions de CI (décision D-08 du
-[livret](../../docs/livret-scrum.md)).
+[livret](../../docs/livret-scrum.md)) : [ce que la comparaison montre](../../docs/ci-cd.md#la-comparaison).
 
 Trois mots reviennent dans ses pages :
 

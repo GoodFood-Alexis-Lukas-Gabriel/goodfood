@@ -368,4 +368,5 @@ Synthèse des actions issues des rétrospectives, pour la conclusion de soutenan
 | Résultats Sonar / scans sécurité | onglets GitHub Actions & SonarCloud | continue |
 | Dashboard Grafana, HPA avant/pendant/après | _à compléter_ | |
 | Comparaison de RabbitMQ et de Kafka : programme, résultats, conclusion | [tests/comparisons/broker](../tests/comparisons/broker/README.md) | 2026-12-23 |
+| Comparaison de GitHub Actions et de Jenkins : mesures, avantages, inconvénients, limites | [ci-cd.md](ci-cd.md#la-comparaison) ; captures : [captures/ci-cd](captures/ci-cd/) | 2026-12-25 |
 | Vidéo / captures de secours | _à compléter_ | |

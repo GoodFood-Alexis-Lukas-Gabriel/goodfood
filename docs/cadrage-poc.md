@@ -113,7 +113,7 @@ Pour sécuriser la démonstration des trois technologies :
 - Notification Service doit être démarré et consommer au moins un événement ;
 - au moins un service Python (Django) et un service ASP.NET Core doivent participer au parcours principal.
 
-La consigne écrite demande également deux solutions CI/CD. GitHub Actions est la solution principale de GoodFood ; la seconde, Jenkins (livret Scrum, D-08), reste à mettre en place et à comparer.
+La consigne écrite demande également deux solutions CI/CD. GitHub Actions est la solution principale de GoodFood ; la seconde est Jenkins (livret Scrum, D-08). Elles sont comparées, mesures à l'appui, dans [ci-cd.md](ci-cd.md#la-comparaison).
 
 ## 7. Backlog Jira détaillé
 

@@ -18,7 +18,7 @@ Ce qui est noté :
 
 | Option | Exécute les mêmes tests | Coût et compte | Mémoire sur le poste | Sans réseau | Ce qu'on peut montrer face à GitHub Actions | Travail |
 |---|---|---|---|---|---|---|
-| Jenkins local | Oui (essayé) | Gratuit, aucun compte | Jenkins 0,8 Gio au pic ; tests, images et scans jusqu'à 3 Gio | Oui, caches remplis (`DÉDUIT`, à essayer) | Le plus : serveur à soi contre service en ligne | Moyen à élevé |
+| Jenkins local | Oui (essayé) | Gratuit, aucun compte | Jenkins 0,8 Gio au pic ; tests, images et scans jusqu'à 3 Gio | Oui, caches remplis (essayé le 23/12/2026, réseau de Docker coupé) | Le plus : serveur à soi contre service en ligne | Moyen à élevé |
 | GitLab CI, machines de GitLab | Oui | 400 minutes par mois, carte bancaire possible | Nulle | Non | Moyen : deux services en ligne, YAML proche | Faible à moyen |
 | GitLab CI, runner à nous | Oui | Gratuit, aucune minute comptée | Les tests | Non | Moyen, plus le déploiement sur notre cluster | Moyen |
 | GitLab complet en local | Oui | Gratuit | 8 Go au moins, en plus de Minikube | Oui | Comme GitLab | Élevé, peu réaliste ici |
@@ -87,7 +87,7 @@ Ce que font aujourd'hui les [workflows](../../.github/workflows/) :
 ### Face à GitHub Actions
 
 - Forces : un seul fichier lisible, étapes et dépendances affichées en graphe, registre d'images intégré.
-- Faiblesses : quota 400 minutes contre 12 $ inclus sur GitHub Free pour les organisations, soit environ 2 000 minutes Linux (`DÉDUIT` : 12 / 0,006 $, [facturation GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions)) ; pas de catalogue d'actions équivalent, les commandes sont écrites à la main.
+- Faiblesses : quota 400 minutes contre 12 $ inclus sur GitHub Free pour les dépôts privés d'une organisation, soit environ 2 000 minutes Linux (notre dépôt est public depuis le 25/12/2026 : ses minutes sont gratuites, [détail](github-actions-credit.md) ; `DÉDUIT` : 12 / 0,006 $, [facturation GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions)) ; pas de catalogue d'actions équivalent, les commandes sont écrites à la main.
 - Limites : notre dépôt reste sur GitHub ; sans miroir gratuit, les PR GitHub ne déclenchent rien.
 
 ## Option 2 : Jenkins
@@ -199,11 +199,55 @@ Lancé sur le poste Linux (Docker Engine 29.9.3 en mode rootless), avec une copi
 
 On garde la médiane et les trois valeurs.
 
-**Ce que la mesure ne prouve pas** : les machines diffèrent (2 cœurs hébergés contre le poste), donc une durée ne classe pas les outils ; trois essais ne donnent pas une statistique ; un seul petit dépôt ne dit rien à grande échelle ; la personne qui mesure connaît déjà mieux GitHub Actions.
+**Ce que la mesure ne prouve pas** : les machines diffèrent (4 CPU chez GitHub depuis que le dépôt est public, 20 sur le poste), donc une durée ne classe pas les outils ; trois essais ne donnent pas une statistique ; un seul petit dépôt ne dit rien à grande échelle ; la personne qui mesure connaît déjà mieux GitHub Actions.
 
 **Preuves à garder** : pour chaque solution, la vue d'un run vert, la vue et le journal du run rouge, le relevé des durées (export texte), la page des secrets sans les valeurs, les deux fichiers de pipeline au commit mesuré. Les liens GitHub expirent avec les journaux (90 jours, voir [github-actions-log-retention](github-actions-log-retention.md)).
 
 **Si le réseau tombe à la soutenance** : une vidéo courte de chaque run (vert et rouge) et les captures, en local. Avec Jenkins, rejouer en direct sur le clone local, après avoir rempli les caches la veille et essayé une fois réseau coupé (Trivy sans mise à jour de sa base).
+
+## Les mesures du 25/12/2026
+
+Même travail des deux côtés : détection des modules, Gitleaks, Trivy, construction, tests et images de Catalog et d'Order. Sonar et le déploiement, que GitHub Actions est seul à faire, sont comptés à part.
+
+### Durées
+
+En secondes, dans l'ordre des passages.
+
+| | Attente avant le départ | Durée | Médiane de la durée |
+|---|---|---|---|
+| GitHub Actions, 4 CPU par machine | 7, 6, 7, 7 | 112, 122, 107, 130 | 117 |
+| Jenkins, caches vidés | — | 86, 91, 94 | 91 |
+| Jenkins, caches gardés | 38, 28, 30 | 42, 41, 40 | 41 |
+
+- **GitHub Actions** : commits `b9df35c` (1 passage) et `7d0a59c` (3), qui ne diffèrent que par des documents, des commentaires et une règle de branche. Du début du premier job à la fin du dernier, sans compter les jobs des autres modules. Avec tous les modules, Sonar et le déploiement dans Minikube : 359, 313, 355 et 383. La veille, dépôt encore privé, donc sur 2 CPU : 115 et 142.
+- **Jenkins** : `b9df35c`, dont la Saga a été retirée pour ne garder que ces deux services, sur un PC de 20 CPU et 32 Go. Au premier passage, le build est lancé au démarrage : il n'y a pas d'attente à mesurer. Ensuite, Jenkins regarde le dépôt chaque minute. Il démarre en 13, 6 et 7 s.
+
+| Étape, médiane | GitHub Actions | Jenkins, caches vidés | Jenkins, caches gardés |
+|---|---|---|---|
+| Trivy sur les fichiers | 66 | 32 | 8 |
+| Construction et tests des deux services | 48 et 49, en même temps | 39 | 29 |
+| Images des deux services et leur scan | 58 et 86, en même temps | 18 | 2 |
+
+GitHub donne une machine à chaque job : ces durées ne s'additionnent pas, et chacune compte l'installation des outils. Les images y sont aussi publiées. Jenkins fait les étapes l'une après l'autre, avec des outils déjà là.
+
+### Résultat
+
+Le même : 219 tests réussis (Catalog 66, Order 153), aucun constat de Gitleaks ni de Trivy.
+
+### Un test en échec
+
+La même faute des deux côtés : un centime changé dans la valeur qu'attend un test d'Order, sur une branche d'essai supprimée depuis.
+
+- **Jenkins** : build rouge 37 s après son départ, 218 tests réussis et 1 en échec, images non construites. Le nom du test est [sur la page du build](../captures/ci-cd/jenkins-red-build.png) ; la valeur attendue, la valeur reçue et la ligne sont [un clic plus loin](../captures/ci-cd/jenkins-failed-test.png).
+- **GitHub Actions** : CI rouge en 1 min 52 s, tous modules compris ([run 51806985845](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51806985845)). [La page du run](../captures/ci-cd/github-red-run.png) montre le job d'Order en rouge et « Process completed with exit code 1 », sans le nom du test. Le nom, les deux valeurs et la ligne sont dans le journal du job, au milieu de 286 lignes. La cause : l'action qui publie les résultats n'a pas le droit de le faire (« Resource not accessible by integration »), et GF-97 s'en occupe.
+
+### Ce que chaque solution demande
+
+| | GitHub Actions | Jenkins |
+|---|---|---|
+| Fichiers propres à la solution, sans les lignes vides ni les commentaires | 368 lignes (`ci.yml`, `security.yml`, `cd.yml`), déploiement compris | 276 lignes, plus 226 pour figer 75 greffons |
+| Mémoire au pic | Rien sur le poste | 1 536 Mio pour Jenkins (son plafond), 2 437 à 2 709 pour le second Docker (plafond 3 072) |
+| Disque | Rien sur le poste | 5,5 Gio de caches et 1,7 Go d'images |
 
 ## Recommandation
 
@@ -223,7 +267,7 @@ Les liens sont dans le texte, lus le 22/12/2026. Pages de documentation lues par
 
 ## Limites
 
-- Jenkins a été essayé sur un seul module (.NET), un seul poste, une fois par mesure. Pas essayés : Windows, le déploiement, le dépôt lu sur GitHub, un build sans réseau. Ni GitLab ni Argo CD n'ont été essayés.
+- Jenkins a été essayé sur un seul poste, sous Linux, avec des modules .NET. Pas essayés : Windows, le déploiement, le dépôt lu sur GitHub. Ni GitLab ni Argo CD n'ont été essayés.
 - Ce que gitlab.com demande à la création d'un compte n'est pas connu avant de le faire.
 - Les points marqués `DÉDUIT`, `INCONNU` ou `NON VÉRIFIÉ` ci-dessus.
 
