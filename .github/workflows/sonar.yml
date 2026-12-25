@@ -71,7 +71,7 @@ jobs:
 
       - name: SonarQube scan (waits for Quality Gate)
         if: steps.guard.outputs.run == 'true'
-        uses: SonarSource/sonarqube-scan-action@v6.0.0
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           # An unset variable reads as an empty string, which the scanner rejects:
