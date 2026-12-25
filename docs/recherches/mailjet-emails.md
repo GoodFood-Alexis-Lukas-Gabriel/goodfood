@@ -7,6 +7,11 @@
 
 ## Réponse
 
+**Retenu** le 23/12/2026 (D-47 et D-48 du [livret](../livret-scrum.md)) : le SDK
+officiel, un template Thymeleaf dans Git, une seule adresse de démonstration, et
+une campagne par message contre les doublons. Le code est dans
+`services/notification-service`.
+
 ### SDK officiel ou appel direct
 
 `com.mailjet:mailjet-client` **6.2.0** (Maven Central, mis à jour le
@@ -36,19 +41,20 @@ Il compile et envoie avec Boot 4.2.1 (essai contre un faux serveur).
 
 La forme connue est **confirmée** en 6.2.0 (`TransactionalEmail`,
 `SendContact`, `SendEmailsRequest.sendWith` qui lève `MailjetException`,
-`SentMessageStatus.ERROR`) :
-
-```java
-MailjetClient client = new MailjetClient(ClientOptions.builder()
-        .baseUrl(properties.baseUrl()).apiKey(key).apiSecretKey(secret)
-        .okHttpClient(new OkHttpClient.Builder()
-                .callTimeout(Duration.ofSeconds(10)).retryOnConnectionFailure(false).build())
-        .build());
-```
+`SentMessageStatus.ERROR`). Le code : `MailjetEmailSender`.
 
 Par défaut, OkHttp limite à 10 s la connexion, la lecture et l'écriture, pas
-l'appel entier, et `retryOnConnectionFailure` est actif (code d'OkHttp
-5.0.0-alpha.14). Le couper évite un renvoi non demandé (`DÉDUIT`).
+l'appel entier : il faut `callTimeout`. Et si la réponse se perd sur une
+connexion déjà ouverte, il renvoie l'e-mail de lui-même, sauf avec
+`retryOnConnectionFailure(false)` (essayé le 23/12 : `MailjetEmailSenderTest`).
+Un cas échappe à ce réglage : après une réponse 503 avec `Retry-After: 0`, OkHttp
+renvoie l'e-mail une fois (code d'OkHttp, et essayé le 23/12 avec un faux
+serveur). Il porte la même campagne : Mailjet doit bloquer le doublon.
+
+En échange, un essai peut échouer pour rien : OkHttp reprend sans la vérifier une
+connexion inactive depuis moins de 10 s, même si l'autre côté l'a fermée sans
+prévenir (code d'OkHttp, et vu avec un faux serveur). Aucun e-mail n'est perdu :
+le nouvel essai part 5 s plus tard.
 
 | | SDK | `RestClient` sur `POST /v3.1/send` |
 |---|---|---|
@@ -59,7 +65,7 @@ l'appel entier, et `retryOnConnectionFailure` est actif (code d'OkHttp
 
 Authentification de l'appel direct : HTTP Basic, clé publique et clé privée.
 La note recommandait `RestClient`, pour un seul appel. **Retenu : le SDK**, le
-client officiel (23/12/2026, pour GF-62).
+client officiel (D-48).
 
 ### Bac à sable et champs utiles
 
@@ -77,8 +83,7 @@ client officiel (23/12/2026, pour GF-62).
   `eventId`, il y a une campagne par e-mail : une autre commande passe, et le
   même message envoyé une 2e fois est bloqué (statut `blocked`, « duplicate in
   campaign »). Le SDK 6.2.0 a les deux champs (`TransactionalEmail`) ; le premier
-  sans le second est refusé (`send-0012`). C'est ce que la note **propose**. Ce
-  qu'elle laisse :
+  sans le second est refusé (`send-0012`). **Retenu** (D-48). Ce que cela laisse :
   - non écrit : la durée de la protection, son effet quand le 2e envoi part
     5 secondes après le 1er, la réponse de l'API au 2e (`DÉDUIT` : `success`) ;
   - une campagne est créée par e-mail : les statistiques par campagne du compte
@@ -154,6 +159,10 @@ client officiel (23/12/2026, pour GF-62).
 | 400 global (JSON refusé) | `MailjetClientRequestException` | DLQ |
 | 401 (clé fausse ou suspendue) | `MailjetUnauthorizedException`, sous-classe de `MailjetClientRequestException` | DLQ |
 | 403 (expéditeur non validé) | `MailjetClientRequestException` | DLQ |
+| 200, mais le corps est vide, coupé ou d'une autre forme | selon le cas, `MailjetClientRequestException` de statut 200, ou une erreur de lecture qui n'est pas une `MailjetException` | DLQ : l'e-mail est peut-être parti, regarder avant de le rejouer |
+
+Les codes d'une erreur, comme `mj-0013` (adresse mal écrite) ou `mj-0015` (clé
+fausse), sont expliqués dans la page `send-api-errors` citée aux sources.
 
 Pour les réponses 400, 403 et 5xx, le message de l'exception est le corps brut
 de la réponse, qui peut citer une adresse (code du SDK à l'étiquette 6.2.0,
@@ -175,7 +184,8 @@ message attend en DLQ.
 **Recommandation** : Thymeleaf (`spring-boot-starter-thymeleaf`, Thymeleaf
 3.1.7 avec Boot 4.2.1). `th:text` échappe le HTML (essai : un nom de produit
 `<script>` sort en `&lt;script&gt;`) ; ne pas utiliser `th:utext`. L'objet est
-du texte simple. Ajouter une version texte.
+du texte simple. Pas de version texte pour l'instant : elle sera à ajouter si les
+e-mails arrivent en indésirables.
 
 À `OrderPlaced`, la commande est créée mais **pas payée** : écrire « commande
 reçue », pas « confirmée » ni « payée ».
@@ -201,9 +211,9 @@ le site de la CNIL).
 Le token du client ne peut pas être réutilisé plus tard par un consommateur
 asynchrone : il expire et n'est pas dans le message (`DÉDUIT`).
 
-**Recommandation** : A pour le POC, derrière une interface qui répond « quelle
-adresse pour ce client ? ». B est la suite si le temps le permet ; C est à
-écarter.
+**Retenu : A** (D-47), sans interface pour l'adresse tant qu'il n'y en a qu'une.
+La suite est dans GF-101 : un compte créé pendant la démonstration reçoit
+l'e-mail à son adresse. C est écartée.
 
 Si B : la branche `main` de Keycloak annonce en plus un scope `kc-admin-api`
 obligatoire pour ces appels (absent de l'étiquette 26.8.4, dernière version le
@@ -217,10 +227,8 @@ sur `127.0.0.1`, port 0, suffit (essayé : corps envoyé, statuts 200, 400, 401,
 `RestClient` : `MockRestServiceServer`. Le provider `mock` reste le défaut et
 n'appelle rien.
 
-Configuration (noms retenus pour GF-62) : `NOTIFICATION_PROVIDER` (`mock` par
-défaut), `MAILJET_API_KEY`, `MAILJET_API_SECRET`, `MAILJET_SENDER`, et pour la
-piste A, retenue elle aussi, `MAILJET_DEMO_RECIPIENT`. Les clés dans un Secret ;
-les adresses réelles hors de Git aussi.
+Les variables sont dans `services/notification-service/env.example`. Les clés vont
+dans un Secret ; les adresses réelles restent hors de Git aussi.
 
 ## Sources
 
@@ -250,7 +258,8 @@ Lues le 22/12/2026, sauf l'expéditeur et la clé secrète (23/12/2026).
   comptes bridés : `…/articles/360042624754` ; domaine :
   `…/articles/360042561594` ; <https://www.mailjet.com/pricing/?currency=eur>.
 - <https://api.osv.dev> (GHSA-ghc9-756g-vrcv).
-- Code d'OkHttp, étiquette `parent-5.0.0-alpha.14`, `OkHttpClient.kt`.
+- Code d'OkHttp, version 5.0.0-alpha.14 : `OkHttpClient.kt`,
+  `RetryAndFollowUpInterceptor.kt`, `RealConnection.kt` (`isHealthy`).
 - Keycloak : doc via Context7 (`/keycloak/keycloak`) et
   `docs/guides/server-admin/partials/realm-access/admin-api-audience.adoc`.
 - CNIL : <https://www.cnil.fr/fr/reglement-europeen-protection-donnees/chapitre2>

@@ -15,6 +15,17 @@
     <java.version>21</java.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <!-- mailjet-client demande la 20231013, qui a une faille (GHSA-ghc9-756g-vrcv). À retirer quand il en demandera une plus récente. -->
+      <dependency>
+        <groupId>org.json</groupId>
+        <artifactId>json</artifactId>
+        <version>20260814</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <!-- Et non spring-boot-starter-amqp, qui désigne AMQP 1.0 depuis Spring Boot 4.2 : @RabbitListener n'y existe pas. -->
     <dependency>
@@ -30,6 +41,15 @@
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-thymeleaf</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.mailjet</groupId>
+      <artifactId>mailjet-client</artifactId>
+      <version>6.2.0</version>
+    </dependency>
+    <dependency>
       <groupId>io.micrometer</groupId>
       <artifactId>micrometer-registry-prometheus</artifactId>
       <scope>runtime</scope>
@@ -38,6 +58,13 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-rabbitmq-test</artifactId>
       <scope>test</scope>
+      <exclusions>
+        <!-- Une seconde copie d'org.json, que mailjet-client apporte déjà : les tests pourraient prendre l'une ou l'autre. -->
+        <exclusion>
+          <groupId>com.vaadin.external.google</groupId>
+          <artifactId>android-json</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

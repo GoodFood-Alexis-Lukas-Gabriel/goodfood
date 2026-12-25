@@ -1,12 +1,12 @@
 # notification-service
 
 Le service qui prévient le client. Quand Order Service enregistre une commande, il publie un message dans RabbitMQ :
-Notification le lit, le traite, et ignore un message déjà traité. Arrêtée ou en panne, elle ne bloque aucune commande :
-les messages l'attendent dans sa file. Stack : **Java 21, Spring Boot 4.2, Spring AMQP** (décisions D-45 et D-46 du
-[livret Scrum](../../docs/livret-scrum.md)).
+Notification le lit et envoie l'e-mail « commande reçue ». Arrêtée ou en panne, elle ne bloque aucune commande : les
+messages l'attendent dans sa file. Stack : **Java 21, Spring Boot 4.2, Spring AMQP, Thymeleaf, Mailjet** (décisions D-45 à
+D-48 du [livret Scrum](../../docs/livret-scrum.md)).
 
-> **État** : la lecture des messages, les nouveaux essais, la mise de côté et les compteurs (GF-61). Traiter une commande
-> écrit pour l'instant une ligne dans le journal : l'e-mail arrive avec GF-62, l'image et le chart avec GF-63.
+> **État** : l'e-mail « commande reçue » (GF-62). Par défaut, rien ne part : un simulateur écrit une ligne dans le journal à
+> la place de Mailjet. L'image et le chart arrivent avec GF-63, les e-mails « annulée » et « livrée » avec GF-100.
 
 ## Organisation
 
@@ -14,13 +14,17 @@ les messages l'attendent dans sa file. Stack : **Java 21, Spring Boot 4.2, Sprin
 notification-service/
 ├── pom.xml                                   dépendances et outils (détecté par la CI)
 ├── env.example                               modèle de configuration locale
-├── src/main/resources/application.yaml       RabbitMQ, port, état de santé, journal
+├── src/main/resources/
+│   ├── application.yaml                      RabbitMQ, port, état de santé, journal
+│   ├── templates/order-received.html         l'e-mail « commande reçue »
+│   └── email/logo.png                        le logo, joint à chaque e-mail
 ├── src/main/java/com/goodfood/notification/
-│   ├── NotificationApplication.java          démarrage
+│   ├── NotificationApplication.java          démarrage, choix entre Mailjet et le simulateur
 │   ├── NotificationProperties.java           réglages propres à ce service
+│   ├── email/                                écrire un e-mail, l'envoyer par Mailjet ou le simuler
 │   ├── events/                               lire un message, refuser ce qui est illisible
 │   └── messaging/                            files, écoute, traitement, messages déjà traités
-└── src/test/java/com/goodfood/notification/  tests, avec un vrai RabbitMQ
+└── src/test/java/com/goodfood/notification/  tests, avec un vrai RabbitMQ et un faux Mailjet
 ```
 
 Les tests sont dans `src/test/java`, la place qu'attend Maven, et non dans un dossier `tests/`
@@ -38,23 +42,27 @@ Pour lire ce code sans connaître RabbitMQ ni Spring :
   rien ne les appelle dans le code.
 - **`@RabbitListener`** : Spring appelle cette méthode pour chaque message de la file. Si elle finit sans erreur, il envoie
   l'accusé de réception.
+- **Template** : l'e-mail écrit d'avance, avec des trous. Thymeleaf les remplit là où il lit `th:text`, et rend inoffensif du
+  HTML glissé dans un nom de plat.
 
 ## Ce que devient un message
 
 | Ce qui arrive | Ce que fait le service | Compteur (`outcome`) |
 |---|---|---|
-| Message lisible et neuf | Le traite, puis retient son `eventId` | `applied` |
+| Message lisible et neuf | Envoie l'e-mail, puis retient son `eventId` | `applied` |
 | `eventId` déjà traité | L'ignore | `already_done` |
-| Erreur pendant le traitement | L'envoie dans `notification-service.events.retry`, qui le rend 5 secondes plus tard, 3 fois au plus | `retried` |
+| Mailjet saturé, en panne ou muet pendant 10 secondes, ou toute autre erreur | L'envoie dans `notification-service.events.retry`, qui le rend 5 secondes plus tard, 3 fois au plus | `retried` |
 | Encore une erreur après ces 3 nouveaux essais | Le met dans la DLQ, `notification-service.events.dlq` | `dead_lettered` |
 | Message illisible, champ manquant, type ou version inconnus | Le met tout de suite dans la DLQ : réessayer ne changerait rien | `dead_lettered` |
+| Mailjet refuse la clé, l'adresse qui envoie ou le contenu, ou sa réponse est illisible | Pareil. Réponse illisible : l'e-mail est peut-être parti | `dead_lettered` |
 
 Un message qui attend son nouvel essai ne bloque pas les suivants.
 
 Trois limites :
 
-- Les `eventId` déjà traités sont gardés en mémoire : après un redémarrage, un message qui revient est traité une deuxième
-  fois (limite DL-45 du livret).
+- Un message peut donner deux envois à Mailjet : il n'a pas répondu à temps, alors que le premier e-mail était parti ; le
+  service a redémarré, et il garde en mémoire seulement les `eventId` déjà traités ; ou on a rejoué le message à la main.
+  C'est alors Mailjet qui doit refuser le second (limite DL-45 du livret, et « Envoyer de vrais e-mails » plus bas).
 - La file est créée au premier démarrage du service. Un message publié avant est perdu pour lui. Ensuite, elle les garde
   tous, même quand il est arrêté.
 - Supprimer `.retry` ou la DLQ pendant que le service tourne perd les messages qu'il y envoie ensuite : RabbitMQ confirme
@@ -67,7 +75,8 @@ services dans [`apis/asyncapi`](../../apis/asyncapi/README.md).
 ## Configuration
 
 Les variables sont dans [`env.example`](env.example), avec le rôle de chacune. Toutes ont une valeur par défaut, faite pour
-un RabbitMQ lancé sur le poste. Une valeur impossible arrête le démarrage, et la ligne `ERROR` du journal nomme la variable.
+un RabbitMQ lancé sur le poste, sauf celles de Mailjet, exigées seulement pour envoyer de vrais e-mails. Une valeur
+impossible ou manquante arrête le démarrage, et la ligne `ERROR` du journal nomme la variable.
 
 ## Commandes
 
@@ -81,6 +90,9 @@ mvn verify
 
 # Seulement la comparaison avec les contrats d'apis/, sans Docker
 mvn test -Dtest=OrderEventContractTest
+
+# Seulement l'e-mail, sans Docker : l'aperçu est dans target/email-preview/order-received.html, à ouvrir dans un navigateur
+mvn test -Dtest=OrderReceivedEmailTest
 ```
 
 ### Lancer le service seul et lui envoyer un message
@@ -106,6 +118,8 @@ mvn test -Dtest=OrderEventContractTest
      --routing-key order.placed --payload-file - < ../../apis/events/examples/order-placed.v1.json
    ```
 
+   Le journal du service montre un « E-mail simulé », puis un message « déjà traité ».
+
 4. Lire les compteurs : un `applied`, et un `already_done` pour le doublon. Encore à zéro ? Le service a démarré avant
    RabbitMQ, et il réessaie toutes les 5 secondes : le message l'attend dans sa file.
 
@@ -115,6 +129,97 @@ mvn test -Dtest=OrderEventContractTest
 
 La page `http://localhost:15672` (compte `guest`, mot de passe `guest`) montre les files et leurs messages, onglet *Queues
 and Streams*. À la fin, `docker stop notification-rabbitmq` arrête ce RabbitMQ et l'efface.
+
+### Vérifier l'e-mail avec Mailpit
+
+À faire quand le template change. [Mailpit](https://mailpit.axllent.org/) est une fausse boîte aux lettres : il montre
+l'e-mail et le compare à une table de ce que chaque messagerie sait afficher. Il faut aussi `curl` et
+[`jq`](https://jqlang.org/download/).
+
+1. Écrire l'aperçu et démarrer Mailpit :
+
+   ```bash
+   mvn test -Dtest=OrderReceivedEmailTest
+   docker run -d --rm --name notification-mailpit -p 127.0.0.1:8025:8025 axllent/mailpit:v1.35.1
+   ```
+
+2. Lui donner l'aperçu, avec son logo :
+
+   ```bash
+   jq -n --rawfile html target/email-preview/order-received.html --arg logo "$(base64 < target/email-preview/logo.png | tr -d '\n')" '{
+       From: {Email: "envoi@goodfood.example", Name: "GoodFood"},
+       To: [{Email: "demo@goodfood.example"}],
+       Subject: "Votre commande GoodFood est reçue",
+       HTML: ($html | sub("src=\"logo.png\""; "src=\"cid:logo\"")),
+       Attachments: [{Content: $logo, Filename: "logo.png", ContentType: "image/png", ContentID: "logo"}]
+     }' | curl -s -H 'content-type: application/json' -d @- http://localhost:8025/api/v1/send
+   ```
+
+3. Le regarder sur `http://localhost:8025`, puis lister ce qu'au moins une messagerie n'affiche pas comme prévu :
+
+   ```bash
+   curl -s http://localhost:8025/api/v1/message/latest/html-check | jq -r '.Warnings[].Slug' | sort
+   ```
+
+À la fin, `docker stop notification-mailpit`. La liste attendue, dont les défauts sont acceptés, est dans la
+[recherche](../../docs/recherches/html-emails.md) : regarder ce qui s'y ajoute. Cette table n'est pas un vrai affichage : il
+reste à ouvrir l'e-mail dans de vraies boîtes.
+
+### Envoyer de vrais e-mails
+
+Il faut un compte Mailjet, avec une adresse qui envoie validée chez lui. La
+[recherche](../../docs/recherches/mailjet-emails.md#offre-gratuite) dit où trouver ses clés, et combien d'e-mails un compte
+neuf peut envoyer. Tous les e-mails arrivent à une seule adresse de démonstration, `MAILJET_DEMO_RECIPIENT`, quel que soit le
+client (décision D-47 du livret). Dans le terminal du service, après l'étape 2 de « Lancer le service seul » et `Ctrl+C` :
+
+```bash
+# read -s : ce qui est tapé ne s'affiche pas. Les clés ne vont ni dans Git ni dans l'historique du terminal.
+read -rsp 'Clé API : ' MAILJET_API_KEY; echo
+read -rsp 'Clé secrète : ' MAILJET_API_SECRET; echo
+read -rp 'Adresse qui envoie : ' MAILJET_SENDER
+read -rp 'Adresse de démonstration : ' MAILJET_DEMO_RECIPIENT
+export MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
+NOTIFICATION_PROVIDER=mailjet mvn spring-boot:run
+```
+
+Puis, dans l'autre terminal, publier l'exemple une fois (étape 3) : le journal dit « E-mail accepté par Mailjet », et
+l'e-mail arrive, peut-être dans les indésirables.
+
+> **À prouver au premier vrai envoi** : Mailjet refuse un second e-mail du même message. Sa documentation le promet, sans
+> dire de délai, et personne ne l'a essayé. Pour le voir :
+>
+> 1. Une fois l'e-mail arrivé, arrêter le service avec `Ctrl+C` : il oublie les messages déjà traités.
+> 2. Relancer la dernière ligne ci-dessus (les clés sont encore dans le terminal), puis publier le même exemple.
+> 3. **Rien ne doit arriver**, même dans les indésirables. Le journal dira sans doute encore « E-mail accepté par Mailjet »,
+>    et le compteur `applied`, remis à zéro par le redémarrage, passera à 1 : seule la boîte aux lettres fait foi.
+>
+> Si un second e-mail arrive, un client peut recevoir deux fois le même (limite DL-45 du livret).
+
+Mailjet reconnaît un message à son `eventId`, mis dans `CustomCampaign` avec `DeduplicateCampaign`, et l'exemple garde
+toujours le même. Pour recevoir un autre e-mail, lui en donner un nouveau :
+
+```bash
+sed "s/\"eventId\": \"......../\"eventId\": \"$(printf '%08x' $RANDOM)/" ../../apis/events/examples/order-placed.v1.json |
+  docker exec -i notification-rabbitmq rabbitmqadmin publish message --exchange goodfood.events \
+    --routing-key order.placed --payload-file -
+```
+
+### Ajouter un e-mail
+
+Exemple avec « commande annulée », sur le message `OrderCancelled` (GF-100) :
+
+1. **Contrat** : ajouter le message à notre file dans
+   [`notification-service.v1.yaml`](../../apis/asyncapi/notification-service.v1.yaml), puis sa routing key et son exemple dans
+   `OrderEventContractTest`.
+2. **Liaison** : relier la routing key `order.cancelled` à notre file, dans `RabbitMqConfiguration`.
+3. **Contenu du message** : `events/OrderCancelled`, avec seulement les champs que l'e-mail montre.
+4. **E-mail** : `email/OrderCancelledEmail`, un `@Component` qui suit `OrderEmail`, avec son template et son test. Avant
+   d'écrire ce deuxième template, sortir l'en-tête et le pied de `order-received.html` dans un morceau commun
+   (`th:fragment`) : l'allure des e-mails reste réglée à un seul endroit.
+
+L'envoi, les nouveaux essais et les compteurs ne changent pas. Une étape 1 ou 4 oubliée fait échouer
+`every_message_of_our_contract_has_its_email`. L'étape 2 oubliée ne se voit que par la routing key ajoutée dans
+`OrderEventContractTest` à l'étape 1 : sans elle, tous les tests passent et le message n'arrive jamais.
 
 ### Lire un message mis de côté, puis le rejouer
 
@@ -139,9 +244,12 @@ sed 's/"eventId": "..../"eventId": "0000/; s/"eventVersion": 1/"eventVersion": 2
    jq -r '.[0].payload' /tmp/dlq.json > /tmp/message.json      # son contenu, dans un fichier à part
    ```
 
-2. **Réparer la cause.** Si la raison est « Échec après 3 nouveaux essais », le message est bon : la cause est dans le journal
-   du service, aux lignes « Échec du traitement ». Sinon, c'est le message qu'il faut corriger, dans `/tmp/message.json`. Ici,
-   y remettre `"eventVersion": 1`.
+2. **Réparer la cause.** La raison dit où chercher :
+   - « Échec après 3 nouveaux essais » : le message est bon. La cause est dans le journal du service, aux lignes « Échec du
+     traitement ».
+   - « Mailjet a refusé l'e-mail » ou « Réponse de Mailjet illisible » : le message est bon. Suivre le tableau du journal, à
+     la fin de ce README.
+   - Une autre raison : c'est le message qu'il faut corriger, dans `/tmp/message.json`. Ici, y remettre `"eventVersion": 1`.
 
 3. **Le remettre dans notre file.** Le compteur `applied` augmente d'un.
 
@@ -163,6 +271,9 @@ dans notre file, et non dans `goodfood.events`, que d'autres services écoutent 
 
 Le même message peut être deux fois dans la DLQ, si RabbitMQ a confirmé la première copie trop tard. Le rejouer une fois
 suffit, puis retirer les deux.
+
+Si l'e-mail de ce message était déjà parti, Mailjet doit refuser le second, ce qui reste à prouver (« Envoyer de vrais
+e-mails »). Il refuserait sans doute aussi de renvoyer un e-mail que la messagerie du client a rejeté.
 
 ### Changer l'attente avant un nouvel essai
 
@@ -189,10 +300,13 @@ Sur le port 8081 :
 | `/actuator/health/liveness` | `UP` tant qu'il écoute sa file ou réessaie de joindre RabbitMQ. `DOWN` : l'écoute s'est arrêtée pour de bon, Kubernetes doit le relancer |
 | `/actuator/prometheus` | Les métriques, dont `goodfood_messages_handled_total`, par type de message et par issue |
 
+Mailjet en panne ne change pas l'état de santé : relancer le service n'y ferait rien. Ce sont les compteurs `retried` et
+`dead_lettered` qui le montrent.
+
 Le journal est en JSON, une ligne par événement. Les lignes écrites pendant le traitement d'un message portent son `eventId`,
 son `orderId` et son `correlationId` : chercher la valeur du `correlationId` pour suivre une commande d'un service à l'autre.
 Un message refusé dès la lecture (illisible, incomplet ou d'une version inconnue) n'a pas ces champs : le chercher dans la
-DLQ. Le journal ne montre ni le client, ni son adresse, ni le contenu du message.
+DLQ. Le journal ne montre ni le client, ni une adresse, ni le contenu du message, ni une clé.
 
 | Dans le journal | Cause | Que faire |
 |---|---|---|
@@ -201,3 +315,6 @@ DLQ. Le journal ne montre ni le client, ni son adresse, ni le contenu du message
 | `ACCESS_REFUSED`, et le service a l'air sain | Un droit a été retiré après la création des files : des messages ne passent plus. Si c'est celui d'écrire dans `goodfood.dlx`, RabbitMQ redonne sans arrêt au service le message à mettre de côté : rien n'est perdu, mais le journal se remplit très vite et un cœur est occupé | Rendre le droit : la ligne nomme la file ou l'échange refusé. Si le journal dit seulement `Channel closed by application`, chercher la ligne `ACCESS_REFUSED` |
 | `PRECONDITION_FAILED` | Une file ou un échange existe déjà, avec d'autres réglages | Pour `.retry`, suivre « Changer l'attente avant un nouvel essai ». Pour un échange, comparer avec les autres services : ils doivent tous le déclarer pareil |
 | `Message mis en DLQ` | La raison est à la fin de la ligne | Suivre « Lire un message mis de côté, puis le rejouer » |
+| `Mailjet n'a pas confirmé l'e-mail` | Mailjet est saturé (`MailjetRateLimitException`), en panne (`MailjetServerException`), ou injoignable, coupé ou muet pendant 10 secondes (`MailjetClientCommunicationException`) | Rien : le service réessaie seul. Après 3 nouveaux essais, le message attend dans la DLQ |
+| `Mailjet a refusé l'e-mail` | `HTTP 401` : clé fausse ou suspendue. `HTTP 403` ou `send-0008` : adresse qui envoie pas validée chez Mailjet. `mj-0013` : adresse mal écrite. Les autres codes sont dans [sa documentation](https://dev.mailjet.com/docs/email-api/send-api-v31/send-api-errors) | Corriger la variable `MAILJET_…`, relancer le service, puis rejouer le message |
+| `Réponse de Mailjet illisible` | Mailjet a répondu, sans dire clairement s'il a pris l'e-mail | Regarder si l'e-mail est arrivé avant de rejouer le message |

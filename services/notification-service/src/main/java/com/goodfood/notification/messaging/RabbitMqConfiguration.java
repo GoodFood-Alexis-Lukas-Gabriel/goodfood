@@ -64,8 +64,8 @@ public class RabbitMqConfiguration {
     }
 
     /**
-     * Laisse finir le message en cours : coupé au milieu, il reviendrait et serait traité deux fois. 20 s, c'est plus que
-     * l'attente d'une copie (5 s) et moins que les 30 s que Kubernetes laisse à un pod pour s'arrêter.
+     * Laisse finir le message en cours : coupé au milieu, il reviendrait et serait traité deux fois. 20 s, c'est plus qu'un
+     * envoi (10 s) et l'attente d'une copie (5 s), et moins que les 30 s que Kubernetes laisse à un pod pour s'arrêter.
      */
     @Bean
     ContainerCustomizer<SimpleMessageListenerContainer> shutdownTimeout() {
