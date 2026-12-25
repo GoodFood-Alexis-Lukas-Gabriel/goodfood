@@ -1,13 +1,19 @@
 package com.goodfood.notification.messaging;
 
+import com.goodfood.notification.email.EmailSender;
+import com.goodfood.notification.email.OrderEmail;
 import com.goodfood.notification.events.MessageEnvelope;
 import com.goodfood.notification.events.MessageRejectedException;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Traite un message lisible, une seule fois. Une exception veut dire qu'il n'est pas traité. */
+/** Envoie l'e-mail qui correspond à un message lisible, une seule fois. Une exception veut dire qu'il n'est pas traité. */
 @Component
 public class OrderEventHandler {
 
@@ -21,16 +27,19 @@ public class OrderEventHandler {
 
     private static final Logger log = LoggerFactory.getLogger(OrderEventHandler.class);
 
-    private static final Set<String> KNOWN_EVENT_TYPES = Set.of("OrderPlaced");
-
     private final ProcessedEvents processedEvents;
+    private final EmailSender emailSender;
+    private final Map<String, OrderEmail> emailsByEventType;
 
-    OrderEventHandler(ProcessedEvents processedEvents) {
+    OrderEventHandler(ProcessedEvents processedEvents, EmailSender emailSender, List<OrderEmail> emails) {
         this.processedEvents = processedEvents;
+        this.emailSender = emailSender;
+        this.emailsByEventType = emails.stream()
+                .collect(Collectors.toUnmodifiableMap(OrderEmail::eventType, Function.identity()));
     }
 
     public Set<String> knownEventTypes() {
-        return KNOWN_EVENT_TYPES;
+        return emailsByEventType.keySet();
     }
 
     public Outcome handle(MessageEnvelope envelope) {
@@ -38,11 +47,12 @@ public class OrderEventHandler {
             log.info("Message {} déjà traité : ignoré", envelope.eventId());
             return Outcome.ALREADY_DONE;
         }
-        if (!KNOWN_EVENT_TYPES.contains(envelope.eventType())) {
+        OrderEmail email = emailsByEventType.get(envelope.eventType());
+        if (email == null) {
             throw new MessageRejectedException("Type de message inconnu : " + envelope.eventType());
         }
-        log.info("Commande {} reçue", envelope.orderId());
-        // Noté en dernier : si le traitement échoue, le nouvel essai doit le refaire.
+        emailSender.send(envelope.eventId(), email.subject(), email.html(envelope));
+        // Noté en dernier : si l'envoi échoue, le nouvel essai doit le refaire.
         processedEvents.add(envelope.eventId());
         return Outcome.APPLIED;
     }

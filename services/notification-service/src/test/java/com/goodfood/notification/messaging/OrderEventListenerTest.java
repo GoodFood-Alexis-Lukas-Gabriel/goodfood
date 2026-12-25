@@ -1,6 +1,7 @@
 package com.goodfood.notification.messaging;
 
 import static com.goodfood.notification.messaging.OrderEventContractTest.ORDER_PLACED_EXAMPLE;
+import static com.goodfood.notification.messaging.OrderEventContractTest.contract;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.DEAD_LETTER_EXCHANGE;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.DEAD_LETTER_QUEUE;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.EVENTS_EXCHANGE;
@@ -11,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.calls;
 import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
@@ -20,7 +23,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.goodfood.notification.NotificationProperties;
-import com.goodfood.notification.events.MessageEnvelope;
+import com.goodfood.notification.email.EmailSender;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
@@ -58,8 +61,12 @@ import tools.jackson.databind.node.ObjectNode;
 @Testcontainers
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        // Au lieu de 5 s : les trois nouveaux essais tiennent dans deux secondes.
-        properties = "notification.retry-delay=500ms")
+        properties = {
+            // Au lieu de 5 s : les trois nouveaux essais tiennent dans deux secondes.
+            "notification.retry-delay=500ms",
+            // Jamais de vrai e-mail, même dans un terminal où les clés de Mailjet sont exportées.
+            "notification.provider=mock"
+        })
 @ExtendWith(OutputCaptureExtension.class)
 class OrderEventListenerTest {
 
@@ -93,9 +100,12 @@ class OrderEventListenerTest {
     @Autowired
     private MeterRegistry metrics;
 
-    /** Le vrai traitement, auquel un test peut demander d'échouer. */
-    @MockitoSpyBean
+    @Autowired
     private OrderEventHandler handler;
+
+    /** Le simulateur, auquel un test peut demander d'échouer. */
+    @MockitoSpyBean
+    private EmailSender emailSender;
 
     @LocalServerPort
     private int port;
@@ -133,26 +143,26 @@ class OrderEventListenerTest {
     @Test
     void failing_message_is_set_aside_after_three_retries_and_the_next_one_passes() {
         double appliedBefore = countOf("OrderPlaced", "applied");
-        String failing = orderPlaced().toString();
-        String next = orderPlaced().toString();
-        doThrow(new IllegalStateException("panne simulée")).when(handler).handle(envelopeOf(failing));
+        UUID failing = UUID.randomUUID();
+        UUID next = UUID.randomUUID();
+        doThrow(new IllegalStateException("panne simulée")).when(emailSender).send(eq(failing), any(), any());
 
-        publish(failing);
-        publish(next);
+        publish(orderPlaced(failing).toString());
+        publish(orderPlaced(next).toString());
 
         Message deadLetter = nextDeadLetter();
         assertThat(deadLetter.getMessageProperties().getHeaders())
                 .containsEntry("x-retry-count", 3)
                 .containsEntry("x-error", "Échec après 3 nouveaux essais : IllegalStateException");
         assertThat(deadLetter.getMessageProperties().getReceivedDeliveryMode()).isEqualTo(MessageDeliveryMode.PERSISTENT);
-        verify(handler, times(4)).handle(envelopeOf(failing));
-        InOrder nextPassesBetweenTwoTries = inOrder(handler);
-        nextPassesBetweenTwoTries.verify(handler, calls(1)).handle(envelopeOf(failing));
-        nextPassesBetweenTwoTries.verify(handler, calls(1)).handle(envelopeOf(next));
-        nextPassesBetweenTwoTries.verify(handler, calls(1)).handle(envelopeOf(failing));
+        verify(emailSender, times(4)).send(eq(failing), any(), any());
+        InOrder nextPassesBetweenTwoTries = inOrder(emailSender);
+        nextPassesBetweenTwoTries.verify(emailSender, calls(1)).send(eq(failing), any(), any());
+        nextPassesBetweenTwoTries.verify(emailSender, calls(1)).send(eq(next), any(), any());
+        nextPassesBetweenTwoTries.verify(emailSender, calls(1)).send(eq(failing), any(), any());
 
         // La panne est finie : le message est rejoué comme le dit le README, son contenu seul, dans notre file.
-        doCallRealMethod().when(handler).handle(envelopeOf(failing));
+        doCallRealMethod().when(emailSender).send(eq(failing), any(), any());
         rabbit.send(EVENTS_QUEUE, MessageBuilder.withBody(deadLetter.getBody()).build());
 
         await().untilAsserted(() -> assertThat(countOf("OrderPlaced", "applied")).isEqualTo(appliedBefore + 2));
@@ -211,11 +221,17 @@ class OrderEventListenerTest {
         publish(message.toString());
 
         await().untilAsserted(() ->
-                assertThat(output).containsPattern("Commande .* reçue.*\"correlationId\":\"parcours-d-awa\""));
+                assertThat(output).containsPattern("E-mail simulé.*\"correlationId\":\"parcours-d-awa\""));
         // Le journal suit la commande, sans dire qui l'a passée ni où elle part.
         assertThat(output).doesNotContain(
                 message.at("/payload/customerId").asString(),
                 message.at("/payload/deliveryAddress/street").asString());
+    }
+
+    @Test
+    void every_message_of_our_contract_has_its_email() {
+        assertThat(handler.knownEventTypes()).containsExactlyInAnyOrderElementsOf(
+                contract("notification-service.v1.yaml").at("/components/messages").propertyNames());
     }
 
     @Test
@@ -232,12 +248,12 @@ class OrderEventListenerTest {
 
     /** L'exemple officiel, avec un eventId neuf : le service se souvient des messages des autres tests. */
     private static ObjectNode orderPlaced() {
-        ObjectNode example = (ObjectNode) JsonMapper.shared().readTree(ORDER_PLACED_EXAMPLE);
-        return example.put("eventId", UUID.randomUUID().toString());
+        return orderPlaced(UUID.randomUUID());
     }
 
-    private static MessageEnvelope envelopeOf(String message) {
-        return MessageEnvelope.read(message.getBytes(StandardCharsets.UTF_8));
+    private static ObjectNode orderPlaced(UUID eventId) {
+        ObjectNode example = (ObjectNode) JsonMapper.shared().readTree(ORDER_PLACED_EXAMPLE);
+        return example.put("eventId", eventId.toString());
     }
 
     /** RabbitMQ prend la copie, mais ne la confirme jamais. */
