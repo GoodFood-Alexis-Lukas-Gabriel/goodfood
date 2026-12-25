@@ -875,7 +875,10 @@ Lues le 22/12/2026.
 
 ## Limites
 
-- Les essais dans Minikube (§5 et §9) viennent d'un seul poste, sous Linux.
+- Les essais dans Minikube (§5 et §9) viennent d'un seul poste, sous Linux. La CD
+  installe aussi Keycloak, les services et la gateway sur un cluster neuf (run
+  [51816210735](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51816210735),
+  25/12/2026) : tous les pods sont prêts, mais elle ne s'y connecte pas.
 - Non essayés : téléphone, Windows, Firefox et Safari (seul Chromium l'a été),
   WebSocket, SSE, webhooks.
 - Non essayés non plus : Order après deux recréations de Keycloak (Catalog l'a

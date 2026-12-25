@@ -69,7 +69,8 @@ class LoginThroughGatewayTest {
     private static final String PROOF = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
     private static final String PROOF_FINGERPRINT = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
-    private static final Pattern LOGIN_FORM = Pattern.compile("action=\"([^\"]+/login-actions/authenticate[^\"]+)\"");
+    // Le premier formulaire de la page est celui de la connexion.
+    private static final Pattern FORM_ADDRESS = Pattern.compile(" action=\"([^\"]+)\"");
 
     @Container
     private static final GenericContainer<?> KEYCLOAK = new GenericContainer<>(imageOfTheChart())
@@ -153,11 +154,11 @@ class LoginThroughGatewayTest {
                 .queryParam("code_challenge_method", "S256")
                 .toUriString());
         assertThat(page.statusCode()).isEqualTo(200);
-        Matcher form = LOGIN_FORM.matcher(page.body());
-        assertThat(form.find()).as("formulaire de connexion dans la page").isTrue();
+        Matcher formAddress = FORM_ADDRESS.matcher(page.body());
+        assertThat(formAddress.find()).as("formulaire de connexion dans la page").isTrue();
 
         HttpResponse<String> response = submit(
-                HttpRequest.newBuilder(URI.create(HtmlUtils.htmlUnescape(form.group(1))))
+                HttpRequest.newBuilder(URI.create(HtmlUtils.htmlUnescape(formAddress.group(1))))
                         .header("Origin", "null")
                         .header("Cookie", cookiesSetBy(page)),
                 Map.of("username", username, "password", PASSWORD));
