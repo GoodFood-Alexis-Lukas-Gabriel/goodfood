@@ -30,7 +30,7 @@ jobs:
       modules: ${{ steps.scan.outputs.modules }}
       count: ${{ steps.scan.outputs.count }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - id: scan
         run: |
           all="$(bash .github/scripts/detect-modules.sh)"
@@ -51,7 +51,7 @@ jobs:
       matrix:
         module: ${{ fromJson(needs.detect.outputs.modules) }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Compute image name (lowercase)
         id: img
@@ -68,7 +68,7 @@ jobs:
 
       - name: Image metadata
         id: meta
-        uses: docker/metadata-action@v5.10.0
+        uses: docker/metadata-action@v6.2.0
         with:
           images: ${{ steps.img.outputs.name }}
           tags: |
@@ -104,7 +104,7 @@ jobs:
       contents: read
       packages: read # the cluster pulls our private images
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Read cluster settings
         id: cluster-settings
@@ -119,11 +119,12 @@ jobs:
           minikube-version: ${{ steps.cluster-settings.outputs.minikube-version }}
           start: false
 
-      # Same script as on the team's machines (infra/minikube/README.md), with the
-      # runner's resources: a GitHub-hosted runner for a private repository has
-      # 2 CPUs and 8 GB (GitHub docs, data/reusables/actions/supported-github-runners.md),
-      # and 3072 MiB is what minikube would pick by itself there: 25% of the memory,
-      # with a floor of 3072 (minikube v1.39.0, cmd/minikube/cmd/start.go#suggestMemoryAllocation).
+      # Same script as on the team's machines (infra/minikube/README.md), with values that
+      # also fit the smaller runner GitHub gives a private repository: 2 CPUs and 8 GB,
+      # against 4 CPUs and 16 GB for a public one, as ours is since 2026-12-25
+      # (GitHub docs, data/reusables/actions/supported-github-runners.md). 3072 MiB is what
+      # minikube would pick by itself on the small one: 25% of the memory, with a floor
+      # of 3072 (minikube v1.39.0, cmd/minikube/cmd/start.go#suggestMemoryAllocation).
       - name: Start Minikube
         run: bash infra/minikube/start-cluster.sh
         env:
