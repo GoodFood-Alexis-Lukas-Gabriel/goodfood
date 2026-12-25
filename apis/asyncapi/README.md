@@ -12,6 +12,7 @@ sont dans [`apis/events/`](../events).
 | [`order-service.v1.yaml`](order-service.v1.yaml) | Ce qu'Order Service publie et consomme |
 | [`payment-service.v1.yaml`](payment-service.v1.yaml) | Ce que Payment Service publie et consomme (Lukas, arrive avec la PR #46) |
 | [`delivery-service.v1.yaml`](delivery-service.v1.yaml) | Ce que Delivery Service publie et consomme |
+| [`notification-service.v1.yaml`](notification-service.v1.yaml) | Ce que Notification Service consomme |
 
 Chaque fichier décrit les files du service et les messages qu'il envoie ; la Saga y est le
 seul service qui envoie des commandes. Le flux complet est dans la description de
