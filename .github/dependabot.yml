@@ -27,6 +27,13 @@ updates:
     ignore:
       - dependency-name: aquasec/trivy
       - dependency-name: gitleaks/gitleaks
+      # .NET 10 and Java 21: moving to another one is a decision, applied by hand
+      # everywhere the version is written. Their fixes still arrive.
+      # Decision: docs/consignes-et-decisions.md, "Montées de .NET et de Java".
+      - dependency-name: dotnet/*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     cooldown:
@@ -47,6 +54,23 @@ updates:
   - package-ecosystem: nuget
     directories:
       - "/services/*"
+    # These packages have the major version of .NET itself: same rule as its images,
+    # in the docker entry.
+    ignore:
+      - dependency-name: Microsoft.AspNetCore.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: Microsoft.Bcl.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: Microsoft.EntityFrameworkCore.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: Microsoft.Extensions.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: Npgsql.EntityFrameworkCore.*
+        update-types: ["version-update:semver-major"]
+      - dependency-name: EFCore.NamingConventions
+        update-types: ["version-update:semver-major"]
+      - dependency-name: dotnet-ef
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     cooldown:
