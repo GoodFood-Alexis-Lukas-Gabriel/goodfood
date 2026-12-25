@@ -10,9 +10,19 @@ import org.springframework.util.Assert;
  *
  * @param retryDelay attente avant un nouvel essai
  * @param maxRetries nouveaux essais avant la mise en DLQ : avec 3, un message est essayé 4 fois en tout
+ * @param provider qui envoie les e-mails
  */
 @ConfigurationProperties("notification")
-public record NotificationProperties(@DefaultValue("5s") Duration retryDelay, @DefaultValue("3") int maxRetries) {
+public record NotificationProperties(
+        @DefaultValue("5s") Duration retryDelay,
+        @DefaultValue("3") int maxRetries,
+        @DefaultValue("mock") EmailProvider provider) {
+
+    /** MOCK n'envoie rien : il écrit une ligne dans le journal. */
+    public enum EmailProvider {
+        MOCK,
+        MAILJET
+    }
 
     public NotificationProperties {
         long retryDelayMs = retryDelay.toMillis();

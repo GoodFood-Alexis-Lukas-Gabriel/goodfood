@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.goodfood.notification.NotificationProperties;
+import com.goodfood.notification.NotificationProperties.EmailProvider;
 import com.goodfood.notification.events.MessageEnvelope;
 import com.networknt.schema.InputFormat;
 import com.networknt.schema.Schema;
@@ -26,9 +27,9 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /** Le code lit et écoute bien ce que décrivent les contrats du dossier apis/, à la racine du dépôt. */
-class OrderEventContractTest {
+public class OrderEventContractTest {
 
-    static final String ORDER_PLACED_EXAMPLE = contractFile("events/examples/order-placed.v1.json");
+    public static final String ORDER_PLACED_EXAMPLE = contractFile("events/examples/order-placed.v1.json");
 
     @Test
     void official_example_is_valid_and_readable() {
@@ -49,11 +50,10 @@ class OrderEventContractTest {
     void names_match_the_contract() {
         JsonNode published = contract("order-service.v1.yaml").at("/channels/orderPlaced");
         JsonNode exchange = published.at("/bindings/amqp/exchange");
-        JsonNode ourContract = contract("notification-service.v1.yaml");
-        JsonNode ourQueue = ourContract.at("/channels/notificationEvents");
+        JsonNode ourQueue = contract("notification-service.v1.yaml").at("/channels/notificationEvents");
 
         Declarables declared = new RabbitMqConfiguration()
-                .exchangesAndQueues(new NotificationProperties(Duration.ofSeconds(5), 3));
+                .exchangesAndQueues(new NotificationProperties(Duration.ofSeconds(5), 3, EmailProvider.MOCK));
 
         assertThat(declared.getDeclarablesByType(Exchange.class))
                 .extracting(Exchange::getName, Exchange::getType, Exchange::isDurable, Exchange::isAutoDelete)
@@ -76,8 +76,6 @@ class OrderEventContractTest {
                 RabbitMqConfiguration.RETRY_QUEUE,
                 RabbitMqConfiguration.DEAD_LETTER_QUEUE,
                 RabbitMqConfiguration.DEAD_LETTER_EXCHANGE);
-        assertThat(new OrderEventHandler(new ProcessedEvents()).knownEventTypes())
-                .containsExactlyInAnyOrderElementsOf(ourContract.at("/components/messages").propertyNames());
     }
 
     private static Schema orderPlacedSchema() {
@@ -93,7 +91,7 @@ class OrderEventContractTest {
         return contractFile("events/" + url.substring(url.lastIndexOf('/') + 1));
     }
 
-    private static JsonNode contract(String fileName) {
+    static JsonNode contract(String fileName) {
         return YAMLMapper.shared().readTree(contractFile("asyncapi/" + fileName));
     }
 

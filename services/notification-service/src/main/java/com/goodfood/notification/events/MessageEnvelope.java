@@ -44,6 +44,15 @@ public record MessageEnvelope(
         return envelope;
     }
 
+    /** Lit le contenu propre à ce message. Refuse un champ manquant, comme pour l'enveloppe. */
+    public <T> T payloadAs(Class<T> payloadType) {
+        try {
+            return JSON.treeToValue(payload, payloadType);
+        } catch (JacksonException e) {
+            throw new MessageRejectedException("Contenu de %s illisible ou incomplet".formatted(eventType));
+        }
+    }
+
     /** L'erreur de Jackson n'est pas gardée : elle recopie des morceaux du message. */
     private static Optional<MessageEnvelope> parse(byte[] body) {
         try {
