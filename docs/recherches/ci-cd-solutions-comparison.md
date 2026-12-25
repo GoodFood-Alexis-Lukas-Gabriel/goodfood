@@ -141,6 +141,8 @@ Lancé sur le poste Linux (Docker Engine 29.9.3 en mode rootless), avec une copi
 
 **Jour J, ce qui peut casser** : mémoire avec Minikube, Jenkins pas démarré, cache Maven/NuGet ou base de vulnérabilités de Trivy vide sans réseau.
 
+**Un casque éteint peut faire échouer les tests** (vu le 23/12/2026, corrigé) : Ryuk, le conteneur de ménage de Testcontainers, démarre par défaut avec tous les droits ([réglage `TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED`, `true` par défaut](https://github.com/testcontainers/testcontainers-dotnet/blob/4.17.0/docs/custom_configuration/index.md)), donc avec chaque périphérique du PC. Avec un Docker rootless, un périphérique débranché après le démarrage du second Docker reste dans sa liste mais ne peut plus être monté : Ryuk ne démarre plus, et les tests qui ont besoin d'une base échouent. Reproduit sans matériel, avec un faux périphérique. `infra/jenkins/compose.yaml` met ce réglage à `false` : Ryuk n'a besoin que de la socket de Docker. Avec Docker Desktop : `INCONNU`, pas essayé.
+
 ### Sécurité
 
 - Le second démon tourne en `--privileged`, qui « gives all capabilities to the container » ([Docker](https://docs.docker.com/engine/containers/run/)). Avec un Docker rootless, il reste borné aux droits du compte (`DÉDUIT`) ; avec Docker Desktop, `NON VÉRIFIÉ`.

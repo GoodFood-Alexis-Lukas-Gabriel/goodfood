@@ -34,14 +34,6 @@ source "$settings_file"
 # shellcheck source=../startup-checks.sh
 source "$(dirname "$0")/../startup-checks.sh"
 
-# Marge laissée au système en plus de la mémoire demandée : celle que minikube
-# conseille de garder sur la mémoire totale (minikube v1.39.0,
-# cmd/minikube/cmd/start.go#validateRequestedMemorySize). Le script l'applique à
-# la mémoire libre et refuse de démarrer en dessous (décision 4 de GF-64, ligne
-# « Cluster Minikube » de docs/consignes-et-decisions.md) : quand une machine
-# Linux manque de mémoire, le noyau tue des programmes, Docker compris.
-MEMORY_MARGIN_MIB=1024
-
 # Délai d'attente des métriques : celui que minikube s'accorde pour --wait
 # (--wait-timeout, 6 min, cmd/minikube/cmd/start_flags.go).
 METRICS_TIMEOUT_SECONDS=360
@@ -71,19 +63,6 @@ require_pinned_minikube() {
   fi
   require_pinned_version minikube "$found_version" "$expected_version" "$settings_file" \
     "https://github.com/kubernetes/minikube/releases/tag/$expected_version"
-}
-
-# Garde la mémoire totale de Docker, en octets, dans docker_memory_bytes :
-# require_free_memory la compare à la demande. La valeur sert dans un calcul,
-# donc une réponse vide ou qui n'est pas un nombre entier vaut aussi un refus.
-require_docker_answering() {
-  local docker_refusal="Docker ne répond pas pour ton utilisateur. Voir « Prérequis » dans $readme_file."
-  if ! docker_memory_bytes="$(docker info --format '{{.MemTotal}}')"; then
-    refuse_start "$docker_refusal"
-  fi
-  case "$docker_memory_bytes" in
-    "" | *[!0-9]*) refuse_start "$docker_refusal" ;;
-  esac
 }
 
 # minikube garde les CPU et la mémoire d'un cluster existant, avec un simple
@@ -149,14 +128,14 @@ Deux sorties :
   fi
 }
 
-# Décision 4 de GF-64 (voir MEMORY_MARGIN_MIB) : refuser quand la mémoire libre
-# ne couvre pas la demande plus MEMORY_MARGIN_MIB. minikube ne regarde que des
-# mémoires totales : il refuse une demande plus grande que celle de Docker, mais
-# sans marge et sans dire où en donner plus à Docker
+# Décision 4 de GF-64 (voir MEMORY_MARGIN_MIB, dans infra/startup-checks.sh) :
+# refuser quand la mémoire libre ne couvre pas celle du cluster plus la marge.
+# minikube ne regarde que des mémoires totales : il refuse une demande plus grande
+# que celle de Docker, mais sans marge et sans dire où en donner plus à Docker
 # (cmd/minikube/cmd/start_flags.go#getMemorySize).
 # Sauté pour un cluster qui tourne déjà : il a déjà sa mémoire.
 # Lit existing_profiles, rempli par la lecture unique en bas du script.
-require_free_memory() {
+require_cluster_memory() {
   local profile_status
   if ! profile_status="$(jq -r --arg name "$GOODFOOD_MINIKUBE_PROFILE" \
       '.valid[] | select(.Name == $name) | .Status | ascii_downcase' <<<"$existing_profiles")"; then
@@ -175,48 +154,13 @@ require_free_memory() {
     return
   fi
 
-  local required_memory_mib=$((GOODFOOD_MINIKUBE_MEMORY_MIB + MEMORY_MARGIN_MIB))
   # Relancer avec moins de mémoire ne vaut que sans profil de ce nom : un profil
   # existant garde la sienne, et require_matching_profile refuserait l'écart.
   local or_relaunch_with_less_memory=""
   if [ -z "$profile_status" ]; then
     or_relaunch_with_less_memory=", ou relancer avec moins : GOODFOOD_MINIKUBE_MEMORY_MIB=<Mio> bash $0"
   fi
-
-  # MemAvailable (en Kio) se lit sous Linux. macOS n'a pas de /proc/meminfo, et
-  # le runtime de Git Bash n'y écrit pas MemAvailable
-  # (msys2-runtime, winsup/cygwin/fhandler/proc.cc#format_proc_meminfo).
-  local available_memory_kib="" field value
-  if [ -r /proc/meminfo ]; then
-    while read -r field value _; do
-      if [ "$field" = "MemAvailable:" ]; then
-        available_memory_kib="$value"
-        break
-      fi
-    done </proc/meminfo
-  fi
-  if [ -z "$available_memory_kib" ]; then
-    echo "Mémoire libre non mesurée sur ce système."
-  else
-    local available_memory_mib=$((available_memory_kib / 1024))
-    if [ "$available_memory_mib" -lt "$required_memory_mib" ]; then
-      refuse_start "Mémoire libre : $available_memory_mib Mio, pour $required_memory_mib demandés ($GOODFOOD_MINIKUBE_MEMORY_MIB, plus $MEMORY_MARGIN_MIB de marge pour le système).
-Libérer de la mémoire$or_relaunch_with_less_memory"
-    fi
-    echo "Mémoire libre : $available_memory_mib Mio, pour $required_memory_mib demandés avec la marge."
-  fi
-
-  # Docker Desktop fait tourner Docker dans une machine virtuelle qui n'a, par
-  # défaut, que la moitié de la mémoire du PC. Sous Windows avec WSL 2, cette
-  # limite ne se règle pas dans Docker Desktop, mais dans .wslconfig
-  # (docs.docker.com/desktop/settings-and-maintenance/settings, « Resources » ;
-  # learn.microsoft.com/windows/wsl/wsl-config, clé memory).
-  # docker_memory_bytes vient de require_docker_answering.
-  local docker_memory_mib=$((docker_memory_bytes / 1024 / 1024))
-  if [ "$docker_memory_mib" -lt "$required_memory_mib" ]; then
-    refuse_start "Docker n'a que $docker_memory_mib Mio en tout, pour $required_memory_mib demandés avec la marge.
-Donner plus de mémoire à Docker (réglages de Docker Desktop ; sous Windows avec WSL 2, clé memory de .wslconfig)$or_relaunch_with_less_memory"
-  fi
+  require_free_memory "$GOODFOOD_MINIKUBE_MEMORY_MIB" "$or_relaunch_with_less_memory"
 }
 
 # Lancé sans test (voir la règle pour les erreurs).
@@ -297,14 +241,14 @@ require_whole_number GOODFOOD_MINIKUBE_MEMORY_MIB "$GOODFOOD_MINIKUBE_MEMORY_MIB
 # un kubectl de la version du cluster.
 require_tools "$readme_file" minikube jq docker
 require_pinned_minikube
-require_docker_answering
+require_docker_answering "$readme_file"
 # Une seule lecture, gardée dans existing_profiles : la commande interroge l'état
 # de chaque profil. Sans profil, elle rend deux listes vides.
 if ! existing_profiles="$(minikube profile list -o json)"; then
   refuse_start "minikube ne donne pas la liste de ses profils (minikube profile list -o json)."
 fi
 require_matching_profile
-require_free_memory
+require_cluster_memory
 start_cluster
 limit_cluster_cpus
 wait_for_metrics
