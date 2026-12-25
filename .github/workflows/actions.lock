@@ -19,7 +19,7 @@ workflows:
         - 'actions/setup-node@v7.2.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'azure/setup-helm@v5.1.0'
-        - 'mikepenz/action-junit-report@v4.3.1'
+        - 'mikepenz/action-junit-report@v6.7.1'
     '.github/workflows/demo-failure.yml': []
     '.github/workflows/pr-lint.yml': []
     '.github/workflows/security.yml':
@@ -138,9 +138,9 @@ dependencies:
         commit: 'sha1-e9e035a86bbc3caea26a450bd4dbf9d0c453682e'
         owner_id: 4564227
         repo_id: 256652584
-    'mikepenz/action-junit-report@v4.3.1':
-        ref: 'v4.3.1'
-        commit: 'sha1-db71d41eb79864e25ab0337e395c352e84523afe'
+    'mikepenz/action-junit-report@v6.7.1':
+        ref: 'v6.7.1'
+        commit: 'sha1-a16be3a69023e9bd7e748ede768b3282ea7b30ce'
         owner_id: 1476232
         repo_id: 330384746
     'sonarsource/sonarqube-scan-action@v8.5.1':
