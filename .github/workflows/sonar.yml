@@ -27,7 +27,7 @@ jobs:
     name: sonar
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0  # full history for accurate blame / new-code detection
 
