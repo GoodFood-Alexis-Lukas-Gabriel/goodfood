@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/envelope.v1.schema.json",
+  "title": "Enveloppe commune des messages GoodFood (v1)",
+  "description": "Champs imposés à tout message RabbitMQ de la Saga (docs/architecture-technique.md §4). Le contenu propre au message est dans payload.",
+  "type": "object",
+  "required": ["eventId", "eventType", "eventVersion", "correlationId", "orderId", "occurredAt", "payload"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid", "description": "Identifiant unique du message : un consommateur qui le revoit l'ignore (idempotence)." },
+    "eventType": { "type": "string", "pattern": "^[A-Z][A-Za-z]+$", "description": "Nom du message, en PascalCase : OrderPlaced, CancelOrder…" },
+    "eventVersion": { "type": "integer", "minimum": 1, "description": "Version du schéma du message. Un changement cassant crée une nouvelle version." },
+    "correlationId": { "type": "string", "minLength": 1, "maxLength": 100, "description": "Identifiant du parcours, repris de l'en-tête X-Correlation-Id de la requête d'origine et recopié dans chaque message qui en découle." },
+    "orderId": { "type": "string", "format": "uuid", "description": "Commande concernée : clé de corrélation de la Saga." },
+    "occurredAt": { "type": "string", "format": "date-time", "description": "Date du fait ou de la demande, en UTC (ISO 8601)." },
+    "payload": { "type": "object" }
+  }
+}

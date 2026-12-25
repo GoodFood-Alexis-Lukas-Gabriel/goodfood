@@ -1,0 +1,21 @@
+{
+  "eventId": "0194f3a2-5c1e-7b4d-9a2e-3f1c5d7e9b01",
+  "eventType": "OrderPlaced",
+  "eventVersion": 1,
+  "correlationId": "c0a8012e-demo-parcours-1",
+  "orderId": "0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90",
+  "occurredAt": "2026-12-18T12:30:00Z",
+  "payload": {
+    "customerId": "6f1c2a9e-0b7d-4c55-9a51-3d2f8e7b1c40",
+    "restaurantId": "0b6f1c2a-0001-4000-8000-000000000001",
+    "restaurantName": "GoodFood Lille Centre",
+    "pickupAddress": { "street": "12 rue Faidherbe", "city": "Lille" },
+    "deliveryAddress": { "street": "8 place du Théâtre", "postalCode": "59800", "city": "Lille", "country": "FR", "instructions": "3e étage, digicode à l'interphone" },
+    "totalAmount": 27.30,
+    "currency": "EUR",
+    "items": [
+      { "menuItemId": "5a000000-0000-4000-8000-000000000001", "productName": "Burger classique", "unitPrice": 11.90, "quantity": 2 },
+      { "menuItemId": "5a000000-0000-4000-8000-000000000002", "productName": "Frites", "unitPrice": 3.50, "quantity": 1 }
+    ]
+  }
+}

@@ -89,7 +89,7 @@ conséquence, pas la cause.
 |---|---|---|
 | `Detect modules` | « Aucun module .NET sur cette branche » | Jenkins ne construit que les modules .NET, et cette branche n'en a pas (« Limites »). |
 | `secrets` | Une règle, un fichier, une ligne et un commit ; la valeur est masquée | Gitleaks a trouvé un secret dans l'historique de la branche. S'il est vrai, le remplacer tout de suite : le retirer du fichier ne l'efface pas de l'historique. |
-| `dependencies` | `awk: cannot open "services/…/Dockerfile"` | Ce module n'a pas de `Dockerfile`, où Jenkins lit avec quel SDK le construire. La branche reste rouge tant qu'il n'en a pas : c'est le cas de `dev` jusqu'à celui de Catalog. |
+| `dependencies` | `awk: cannot open "services/…/Dockerfile"` | Ce module n'a pas de `Dockerfile`, où Jenkins lit avec quel SDK le construire. La branche reste rouge tant qu'il n'en a pas : c'est le cas de `dev` quand le code d'un service arrive avant son `Dockerfile`. |
 | `dependencies` ou `image` | Un tableau avec `HIGH` ou `CRITICAL` | Trivy a trouvé une faille déjà corrigée, un mauvais réglage ou un secret. Pour une faille, le tableau donne le paquet et la version à prendre. |
 | `build` | Un ou plusieurs tests en échec | Leur nom est aussi sur la page du build. |
 | `build` | « No MSTest TRX test report files were found », puis une longue trace Java | C'est une conséquence : la construction a échoué avant les tests. La cause est plus haut. |

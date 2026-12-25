@@ -35,7 +35,7 @@ case "$module_type" in
     # --no-build: never run a dependency's setup script, only install prebuilt wheels.
     uv sync --locked --no-build
     uv run --locked --no-build ruff check .
-    uv run --locked --no-build pytest --junitxml=test-results/pytest.xml ;;
+    uv run --locked --no-build pytest --junitxml=test-results/pytest.xml --cov --cov-report=xml:coverage/coverage.xml ;;
   *)
     echo "Unknown module type: $module_type" >&2
     exit 1 ;;

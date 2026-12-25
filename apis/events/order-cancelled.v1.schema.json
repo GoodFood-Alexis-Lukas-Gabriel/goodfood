@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/order-cancelled.v1.schema.json",
+  "title": "OrderCancelled v1",
+  "description": "Événement publié par Order Service quand une commande passe en CANCELLED. Lu par Notification Service, qui prévient le client (GF-100). La Saga ne l'écoute pas : c'est elle qui a demandé l'annulation.",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "OrderCancelled"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "customerId",
+            "reason"
+          ],
+          "properties": {
+            "customerId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifiant Keycloak du client (claim sub)."
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Raison reprise de CancelOrder, pour les logs et le message au client : PAYMENT_DECLINED…"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
