@@ -2,7 +2,7 @@
 # comme dans .github/workflows/cd.yml.
 
 # --- Build : Maven et JDK 21 -------------------------------------------------------------
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /src
 
 # Dépendances seules d'abord : cette couche reste en cache tant que pom.xml ne change pas.
