@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/create-delivery.v1.schema.json",
+  "title": "CreateDelivery v1",
+  "description": "Commande envoyée par la Saga à Delivery Service une fois le paiement autorisé : créer la mission de livraison. Les adresses sont celles d'OrderPlaced.",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "CreateDelivery"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "customerId",
+            "restaurantId",
+            "restaurantName",
+            "pickupAddress",
+            "deliveryAddress"
+          ],
+          "properties": {
+            "customerId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifiant Keycloak du client (claim sub) : lui seul suit cette livraison."
+            },
+            "restaurantId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "restaurantName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "pickupAddress": {
+              "$ref": "address.v1.schema.json",
+              "description": "Adresse du restaurant, où le livreur retire le repas."
+            },
+            "deliveryAddress": {
+              "$ref": "address.v1.schema.json",
+              "description": "Adresse du client."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

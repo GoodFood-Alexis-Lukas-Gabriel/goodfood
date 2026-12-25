@@ -12,7 +12,7 @@ Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plu
 |---|---|---|
 | `.github/workflows/ci.yml` | push `dev` et `main`, PR, manuel | Détecte les modules du monorepo selon son [organisation](architecture-technique.md#7-organisation-du-repository), par fichier de build et non par nom, puis exécute `build`, `test` et `lint` par stack (Maven/Gradle, .NET, Node, Python). Un module .NET (`*.sln`, `*.slnx` ou `*.csproj`) doit avoir un `global.json` : la CI installe le SDK qui y est déclaré. Publie les rapports de test. Job final **`ci-gate`** = check unique à exiger. |
 | `.github/workflows/security.yml` | push `dev` et `main`, PR, manuel, hebdo | **`secrets`** : Gitleaks sur l'historique complet. **`dependencies`** : `dotnet restore --use-lock-file` dans chaque module .NET, pour écrire les `packages.lock.json` que Trivy lit (il ne lit pas un `.csproj`), et `mvn dependency:resolve` sur chaque `pom.xml`, pour télécharger les paquets Java que Trivy cherche (il saute sans erreur ceux qu'il n'obtient pas), puis Trivy fs (vuln + secrets + misconfig, échec sur CRITICAL/HIGH), puis le rapport complet (toutes sévérités) dans le résumé du job, sans bloquer. Ni `dependency-review` ni envoi au code scanning : les deux demandent GitHub Code Security sur un dépôt privé, et Trivy bloque déjà les mêmes failles ([recherche](recherches/ci-scanner-actions.md)). |
-| `.github/workflows/sonar.yml` | push `dev`, PR vers `dev`, manuel | Construit et teste d'abord les modules Maven (`mvn verify`) : Sonar lit leurs classes compilées et leur couverture. Puis analyse SonarQube/SonarCloud Java + C# + JS/TS, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
+| `.github/workflows/sonar.yml` | appelé par `ci.yml` après les tests, pour `dev` et les PR qui la visent | Construit et teste d'abord les modules Maven (`mvn verify`) : Sonar lit leurs classes compilées et leur couverture. Puis analyse SonarQube/SonarCloud Java, Python et JS/TS (pas encore le C#, voir [sonar.md](sonar.md)), avec la couverture des tests Python du même run, **Quality Gate bloquant** (`sonar.qualitygate.wait=true`). Auto-skip tant que `SONAR_TOKEN` est absent. |
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré puis rempli par les deux scripts des postes ([`infra/minikube/`](../infra/minikube/README.md)), avec les ressources du runner : les bases et RabbitMQ, puis tous les services, avec les images de ce commit. Un seul pod qui ne démarre pas, ou un service qui ne lit pas sa file RabbitMQ, fait échouer le job. Il affiche ensuite les pods et le CPU qu'ils demandent, puis lance le smoke `tests/end-to-end/run.sh`. |
 | `.github/workflows/verify-actions-lockfile.yml` | push `dev` et `main`, PR | **`actions-lockfile`** : vérifie avec l'action officielle de l'extension `gh actions-lock` (`--verify`) que le fichier de verrouillage `actions.lock` est complet, à jour, et que ses entrées viennent bien de leur source (risque DEV-3 de la [stratégie de tests](test-strategy.md)). À part des autres workflows, pour tourner même quand GitHub en refuse un qui ne correspond plus au fichier. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
@@ -57,19 +57,19 @@ Settings → Advanced Security :
 
 Le rôle de chaque branche (`dev`, recette, passage dans `main`) est décrit dans [pilotage-soutenance.md](pilotage-soutenance.md) §3.
 
-**Ces rulesets ne bloquent rien.** Le dépôt est privé et l'organisation est sur l'offre GitHub Free : GitHub n'y applique ni ruleset, ni protection de branche, ni `CODEOWNERS` ([recherche](recherches/github-free-branch-protection.md)). L'équipe les crée quand même, réglés comme si l'offre les appliquait, pour montrer la protection visée. Une PR peut donc être fusionnée avec un contrôle rouge et sans relecture ([livret Scrum](livret-scrum.md), DL-06).
+**GitHub applique ces rulesets depuis le 25/12/2026**, jour où le dépôt est devenu public : sur un dépôt privé, l'offre GitHub Free ne les applique pas ([recherche](recherches/github-free-branch-protection.md)). Une PR ne se fusionne donc plus avec un contrôle rouge. Personne ne peut passer outre, admins compris : la liste de contournement (*Bypass list*) est vide.
 
-Importer les trois rulesets, un fichier à la fois : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset*.
+Pour les recréer, importer les trois fichiers, un à la fois : Settings → Rules → Rulesets → *New ruleset* → *Import a ruleset*.
 
 | Fichier | Cible | Ce qu'il exige |
 |---|---|---|
-| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire). Une approbation d'un autre membre (`CODEOWNERS`) qui n'a pas fait le dernier push ; un nouveau push l'annule ; fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar` et `actions-lockfile`, sur une branche à jour. Commits signés. Ni suppression ni force-push. |
-| `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, sauf trois. Fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)). Pas de `sonar`, que `sonar.yml` ne lance que pour `dev`. Branche à jour non exigée : après un commit de fusion, `main` a un commit que `dev` n'a pas. |
+| `.github/rulesets/dev-branch-ruleset.json` | `dev` | Une PR, fusionnée en squash (historique linéaire), fils de discussion résolus. Contrôles `ci-gate`, `jira-key`, `secrets`, `dependencies`, `sonar / sonar` et `actions-lockfile`, sur une branche à jour : si `dev` a avancé, cliquer sur *Update branch* dans la PR. Ni suppression ni force-push. Aucune approbation ni signature exigée. |
+| `.github/rulesets/main-branch-ruleset.json` | `main` | Les règles de `dev`, plus deux : l'approbation d'un autre membre, qui n'a pas fait le dernier push (un nouveau push l'annule), et des commits signés. Trois différences : fusion par commit de fusion, pour garder sur `main` les commits des stories et leurs auteurs ([recherche](recherches/github-merge-methods.md)) ; pas de `sonar`, que `sonar.yml` ne lance que pour `dev` ; branche à jour non exigée, car après un commit de fusion, `main` a un commit que `dev` n'a pas. |
 | `.github/rulesets/version-tag-ruleset.json` | tags `v*` | Un tag de version ne se déplace pas et ne se supprime pas : `cd.yml` publie les images à partir de lui. |
 
-Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés ne gênent pas les fusions : GitHub signe les commits qu'il crée en fusionnant (vu le 20/12 sur les 7 commits de `dev` absents de `main`).
+Sur `main`, `jira-key` demande une clé `GF-` dans le titre de la PR `dev` → `main`, puisque sa branche n'en a pas. Les commits signés n'y demandent aucun réglage sur les postes : `main` ne reçoit que des commits de `dev`, et GitHub signe lui-même ceux qu'il crée en fusionnant (vu le 25/12 sur les 50 commits de `dev` absents de `main`).
 
-Les trois rulesets ont été créés le 20/12 en important ces fichiers. Relus par l'API GraphQL, ils sont identiques aux fichiers, sauf sur la revue `CODEOWNERS`, que GitHub n'a pas gardée : sur notre offre, l'écran d'un ruleset n'a pas cette case. Il propose à la place de nommer des relecteurs, option laissée de côté le 20/12. Le contrôle `actions-lockfile` (GF-66) est venu après leur création : l'ajouter aussi aux contrôles requis des rulesets `dev` et `main` sur GitHub.
+Un ruleset se change à deux endroits : sur GitHub, qui l'applique, et dans son fichier. Ils disent la même chose, sauf pour la revue `CODEOWNERS` de `main` : le fichier la demande, GitHub ne l'a pas gardée à l'import du 20/12. Sans effet ici, car `CODEOWNERS` nomme les trois membres : l'approbation de n'importe lequel suffit dans les deux cas. Autre écart, sans effet lui aussi : GitHub n'accepte `actions-lockfile` que s'il vient de GitHub Actions.
 
 Settings → General, réglages que GitHub applique :
 - *Default branch* : `dev` ;
@@ -77,20 +77,33 @@ Settings → General, réglages que GitHub applique :
 
 ### 4. CODEOWNERS
 
-`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Sur notre offre, GitHub ne l'applique pas : il ne demande aucune relecture, et les rulesets créés sur GitHub ne peuvent même pas exiger la revue `CODEOWNERS` (§3).
+`.github/CODEOWNERS` nomme les trois membres comme relecteurs de tout le dépôt. Depuis que le dépôt est public, GitHub leur demande une relecture à chaque PR ouverte, Dependabot compris (vu le 25/12 sur #70). Vers `dev`, cette demande ne bloque pas la fusion ; vers `main`, il faut une approbation (§3).
+
+### 5. Accès au dépôt public
+
+Seuls les trois membres peuvent écrire. Toute autre personne peut lire et copier le dépôt, rien de plus. Les réglages qui le garantissent :
+
+| Réglage | Où | Valeur |
+|---|---|---|
+| Accès en écriture | Settings → Collaborators and teams | Les trois membres, personne d'autre |
+| Qui peut ouvrir une PR | Settings → General → *Features* → *Pull requests* | Collaborateurs seulement |
+| Issues et commentaires | Settings → Moderation options → *Interaction limits* | Collaborateurs seulement, **jusqu'au 25/06/2027** : GitHub limite ce réglage à six mois, à refaire ensuite |
+| Contrôles lancés par une PR venue d'une copie | Settings → Actions → General | Accord d'un membre pour toute personne extérieure |
+
+Les journaux des workflows sont publics eux aussi : ne jamais y afficher un secret, même tiré au hasard pour un essai. Les images Docker restent privées (D-36) : la visibilité d'un paquet ne suit pas celle du dépôt.
 
 ## Ajout d'un service dans la chaîne
 
 Aucune modification des workflows n'est nécessaire, sauf pour un Secret dont la valeur vient de GitHub (« Ajouter un service au cluster », étape 4). Il suffit que le dossier du service contienne :
 
 - un fichier de build reconnu : `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`/`*.slnx`, `package.json` ou `pyproject.toml` ;
-- pour un module Python : `uv.lock` et `.python-version`, avec `pytest` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
+- pour un module Python : `uv.lock` et `.python-version`, avec `pytest`, `pytest-cov` et `ruff` dans le groupe de dépendances `dev`. La CI utilise [uv](https://docs.astral.sh/uv/) et échoue si `uv.lock` n'est plus à jour, si aucun test n'est trouvé, ou si une dépendance n'existe pas déjà compilée (_wheel_) ;
 - un `Dockerfile` (pour être livré par `cd.yml`) ;
 - des tests produisant du JUnit XML / TRX.
 
 Vérifier la détection en local : `bash .github/scripts/detect-modules.sh` (nécessite `jq` + Git Bash sous Windows).
 
-Couverture dans Sonar : celle des modules Maven est branchée. `sonar.yml` la mesure lui-même avec `mvn verify` ; le `pom.xml` du module doit avoir le plugin JaCoCo, qui écrit le rapport (exemple : celui de la [gateway](../gateway/spring-cloud-gateway/pom.xml)). Pour un autre langage : décommenter sa ligne dans `sonar-project.properties` et publier le rapport depuis `ci.yml`.
+Couverture dans Sonar : celle des modules Maven est branchée. `sonar.yml` la mesure lui-même avec `mvn verify` ; le `pom.xml` du module doit avoir le plugin JaCoCo, qui écrit le rapport (exemple : celui de la [gateway](../gateway/spring-cloud-gateway/pom.xml)). Celle des modules Python l'est aussi : `ci.yml` la mesure et `sonar.yml` l'envoie ; le module dit quoi mesurer dans `[tool.coverage.run]` de son `pyproject.toml`. Pour un autre langage, écrire le rapport dans un dossier que `ci.yml` publie déjà, et décommenter sa ligne dans `sonar-project.properties`.
 
 ### Ajouter un service au cluster
 
@@ -106,11 +119,12 @@ Couverture dans Sonar : celle des modules Maven est branchée. `sonar.yml` la me
 
 La consigne écrite demande **deux solutions CI/CD**, comparées avec leurs avantages et leurs inconvénients. GitHub Actions est la principale ; la seconde est **Jenkins** ([livret Scrum](livret-scrum.md), D-08).
 
-- **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire.
-- **Ce qu'il fait** : les mêmes étapes que GitHub Actions (détection des modules, construction et tests, Gitleaks, Trivy, images), décrites dans un `Jenkinsfile`. Les commandes sont dans des scripts que les deux solutions appellent, sinon la comparaison ne prouverait rien.
+- **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire. Le démarrer, lire un build, l'arrêter : [`infra/jenkins/`](../infra/jenkins/README.md).
+- **Ce qu'il fait** : les mêmes étapes que GitHub Actions, décrites dans un `Jenkinsfile` : détection des modules, Gitleaks, Trivy, puis, pour les modules .NET seulement, construction, tests et images. Il ne publie et ne déploie rien. L'analyse Sonar, le contrôle des charts, celui des workflows et celui des failles dans les bibliothèques Java restent à GitHub Actions.
+- **Ce que les deux partagent**, sinon la comparaison ne prouverait rien : la détection des modules (`.github/scripts/detect-modules.sh`), la construction et les tests (`.github/scripts/build-and-test.sh`), et ce qui fait échouer un scan Trivy (`.github/trivy-blocking.yaml`). L'appel de Gitleaks et de Trivy reste propre à chacune : leurs versions dans Jenkins se changent avec leur action ([livret Scrum](livret-scrum.md), DL-28).
 - **Ce qu'on compare** : durée, résultat identique, lisibilité d'un échec, secrets, coût. Le protocole et les options écartées sont dans la [recherche](recherches/ci-cd-solutions-comparison.md).
 
-Rien n'est encore en place : l'essai et la comparaison sont suivis dans GF-98.
+Restent à faire dans GF-98 : les mesures et la comparaison.
 
 ## Références d'actions à surveiller
 

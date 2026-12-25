@@ -21,6 +21,12 @@ updates:
       - "/services/*"
       - "/gateway/*"
       - "/apps/*"
+      - "/infra/jenkins"
+    # Jenkins uses the versions that trivy-action and gitleaks-action choose for the
+    # workflows: change them by hand with their action (docs/livret-scrum.md, DL-28).
+    ignore:
+      - dependency-name: aquasec/trivy
+      - dependency-name: gitleaks/gitleaks
     schedule:
       interval: weekly
     cooldown:

@@ -62,7 +62,7 @@ Nos défauts graves sont entre le code et ce qu'il utilise : deux demandes en m�
 Il lui faut l'application entière, déployée. Sans lui, la CI répond en moins de deux minutes (1 min 39 s sur la PR #37). On garde cette réponse rapide pour chaque changement, et le parcours complet pour après la fusion. Sa durée reste à mesurer.
 
 **« Un test rouge empêche-t-il vraiment de fusionner ? »**
-C'est la règle de l'équipe. GitHub ne l'impose pas sur notre offre gratuite : voir la même question dans [devsecops-lifecycle.md](devsecops-lifecycle.md#questions-probables-du-jury).
+Oui, GitHub bloque la fusion depuis que le dépôt est public (25/12) : voir la même question dans [devsecops-lifecycle.md](devsecops-lifecycle.md#questions-probables-du-jury).
 
 **« Vos contrôles voient-ils vraiment votre code C# ? »**
 Les tests, la recherche de secrets et, depuis GF-99, la recherche de failles dans les paquets, oui. Un contrôle passe encore à côté :
@@ -116,7 +116,7 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | Image : scan | Job `images` de [cd.yml](../../.github/workflows/cd.yml) |
 | Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui sans test à lancer |
 | En continu : scans de la semaine | `schedule` de [security.yml](../../.github/workflows/security.yml) ; scan du 21/12, vert : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/50780504057) |
-| « Règle de l'équipe » | [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 ; limite DL-06 : [livret](../livret-scrum.md#7-bis-dettes-et-limites-acceptées) §7 bis |
+| « Imposé par GitHub » | [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 |
 | « Pas de livraison » | Même tableau du §7 de la stratégie de tests ; D-10 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |
 | Performance, test instable, défaut échappé | [Stratégie de tests](../test-strategy.md#9-ce-quon-ne-teste-pas-ou-quon-teste-moins-et-pourquoi) §9, §7 et [§8](../test-strategy.md#amélioration-continue) |
 

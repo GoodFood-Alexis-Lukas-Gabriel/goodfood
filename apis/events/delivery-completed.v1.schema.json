@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/delivery-completed.v1.schema.json",
+  "title": "DeliveryCompleted v1",
+  "description": "Événement publié par Delivery Service quand le livreur confirme la livraison. Lu par la Saga, qui envoie CompleteOrder.",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "DeliveryCompleted"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deliveryId",
+            "courierId"
+          ],
+          "properties": {
+            "deliveryId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identifiant de la livraison (mission) dans Delivery Service."
+            },
+            "courierId": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Identifiant Keycloak du livreur (claim sub)."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

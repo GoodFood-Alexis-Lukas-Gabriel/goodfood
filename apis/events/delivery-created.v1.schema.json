@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/delivery-created.v1.schema.json",
+  "title": "DeliveryCreated v1",
+  "description": "Événement publié par Delivery Service quand la mission est créée et proposée aux livreurs. Lu par la Saga, et par Order Service (commande en DELIVERY_PENDING).",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "DeliveryCreated"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "deliveryId"
+          ],
+          "properties": {
+            "deliveryId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identifiant de la livraison (mission) dans Delivery Service."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

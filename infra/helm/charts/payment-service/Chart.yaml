@@ -1,0 +1,8 @@
+apiVersion: v2
+name: payment-service
+description: Payment Service de GoodFood (Django) - paiement des commandes, Stripe Sandbox ou Mock.
+type: application
+# Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
+version: 0.1.0
+# Version des messages servis (contrat apis/asyncapi/payment-service.v1.yaml).
+appVersion: "1.0.0"

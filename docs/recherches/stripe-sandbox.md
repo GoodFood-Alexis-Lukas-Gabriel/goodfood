@@ -18,6 +18,9 @@ APP-11 de `docs/test-strategy.md` (GF-73).
 - En `requires_capture` (autorisé, pas encore prélevé), l'annulation rend
   automatiquement le montant bloqué. Après l'annulation, aucun autre débit
   n'est possible sur ce PaymentIntent.
+- Avec `capture_method=automatic`, la carte est débitée dès la confirmation et le
+  statut passe à `succeeded`, qui n'est pas annulable (vérifié le 23/12 dans la
+  doc, pour GF-70 : https://docs.stripe.com/api/payment_intents/cancel).
 - Une annulation d'un PaymentIntent déjà annulé ou non annulable renvoie une
   erreur : la compensation doit relire le statut avant d'annuler.
 - Webhooks (vérifié le 17/12, pour APP-17) : un même événement peut arriver plus
@@ -69,6 +72,25 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   isole les données et les événements, pas le réseau : Stripe ne joint toujours
   pas une machine sans adresse publique, d'où `stripe listen` (`DÉDUIT`).
 
+- Rejouer une clé d'idempotence (vérifié le 23/12, pour GF-47) : l'API v1 rend la
+  première réponse enregistrée, même une erreur 500, sans la mettre à jour. Une
+  réponse « autorisé » rejouée peut donc être périmée : il faut relire le
+  PaymentIntent. La clé est gardée au moins 24 heures ; ensuite, la même demande
+  peut créer un second paiement.
+- Requête POST sans clé d'idempotence (vérifié le 24/12, pour GF-47) :
+  `stripe-python` en met une neuve à chaque appel. Payment confirme donc sans
+  clé, pour qu'une erreur 500 ne soit pas rejouée à chaque essai.
+- Refus sans `decline_code` (vérifié le 24/12) : une carte expirée
+  (`pm_card_chargeDeclinedExpiredCard`), un CVC faux ou une erreur de traitement
+  n'ont que le champ `code`.
+- Durée d'une autorisation (vérifié le 23/12) : un PaymentIntent non capturé est
+  annulé au bout de 7 jours par défaut.
+- Paiement sans le client devant l'écran (vérifié le 23/12) :
+  `error_on_requires_action=true` transforme une demande 3-D Secure en refus
+  (`authentication_required`) au lieu d'attendre une action.
+- Bibliothèque Python 17.1.0 (lu dans son code le 23/12) : délai de 80 s par appel
+  et 2 nouveaux essais par défaut ; Payment règle les deux lui-même.
+
 ## Sources
 
 - Documentation Stripe, via Context7 (`/websites/stripe`), le 17/12/2026 :
@@ -84,6 +106,15 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   https://docs.stripe.com/payments/payment-intents/verifying-status,
   https://docs.stripe.com/testing/overview, https://docs.stripe.com/keys et
   https://docs.stripe.com/testing-use-cases.
+- Documentation Stripe et `stripe-python`, via Context7 (`/websites/stripe`,
+  `/stripe/stripe-python`), le 23/12/2026 :
+  https://docs.stripe.com/api/idempotent_requests,
+  https://docs.stripe.com/error-low-level,
+  https://docs.stripe.com/api/payment_intents/capture et
+  https://docs.stripe.com/payments/without-card-authentication.
+- Documentation Stripe et `stripe-python`, via Context7, le 24/12/2026 :
+  https://docs.stripe.com/testing et
+  https://github.com/stripe/stripe-python/blob/master/stripe/_api_requestor.py.
 - Stripe CLI, wiki « Using Stripe API Keys » et « Using with Docker », le
   18/12/2026.
 - Stripe CLI, via Context7 (`/stripe/stripe-cli`), le 18/12/2026 : wiki
@@ -91,10 +122,10 @@ APP-11 de `docs/test-strategy.md` (GF-73).
 
 ## Limites
 
-- Non vérifié : la durée pendant laquelle une autorisation reste valable avant
-  d'expirer, et le comportement du mode Test sur ce point.
+- Non vérifié : la durée de 7 jours dans un sandbox, et selon le réseau de carte.
+- Non essayé contre le vrai Stripe au 23/12 : aucune clé de sandbox disponible.
 - Non vérifié : les webhooks émis lors d'une annulation.
 
 ## Pourra resservir pour
 
-- GF-73 (APP-4, APP-11, APP-17), la Saga et Payment (compensations).
+- GF-73 (APP-4, APP-11, APP-17), GF-47, la Saga et Payment (compensations).
