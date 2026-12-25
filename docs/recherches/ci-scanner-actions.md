@@ -64,7 +64,23 @@ Réponse courte : non, pas encore. Le job `dependencies` est vert pour Catalog e
 - le 22/12, sur deux `pom.xml` de Spring Boot 4.2.1 : 54 paquets chacun, aucun sans version ;
 - le 23/12, sur le `pom.xml` de la gateway, avec un dépôt Maven vide au départ. Sans l'étape : 4 bibliothèques, aucune avec sa version. Après l'étape : 106, toutes avec leur version, exactement celles que Maven livre avec la gateway (portées `compile` et `runtime`). Trivy ne lit pas celles des tests.
 
+### Suite du 25/12/2026 : tri de 17 PR Dependabot
+
+Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusionner** : la CI d'une PR ne construit pas les images et ne lance pas `cd.yml`.
+
+- **Prises**, rien de cassant pour notre usage : `actions/checkout` 7.0.1 (#60), `docker/metadata-action` 6.2.0 (#61, `cd.yml` essayé d'abord sur sa branche), `actions/upload-artifact` 7.0.2 (#62, compatible avec `download-artifact` v8), `coverlet.collector` 10.1.1 (#63, #73) et les paquets ASP.NET Core 10.0.16 (#64, #65, #66, #74, #75, #76).
+- **`dotnet/sdk` 11.0 (#70, #71) : à refuser.** Le `global.json` des services demande .NET 10. Essayé sur Catalog : l'image ne se construit plus (« A compatible .NET SDK was not found. Requested SDK version: 10.0.100 »), et la CD de `dev` serait passée au rouge.
+- **`Microsoft.Bcl.Cryptography` 11.0.1 (#67, #77) : à refuser.** Ce paquet n'est là que pour corriger CVE-2026-128145, et la 10.0.16 la corrige déjà ([avis](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)). La 11 accepte `net10.0`, mais elle mélangerait deux générations de .NET sans rien apporter.
+- **`uv` 0.14.0 (#72) : à attendre.** Publiée le 17/12, elle n'a pas 14 jours. Elle se change en même temps que `pipx install uv==…` dans `ci.yml`, que la PR ne touche pas.
+- **`coverlet.collector` dans la Saga (#78) : à attendre**, elle créerait un conflit avec la PR #53, encore ouverte.
+
+**Deux paquets écrits sur des lignes voisines donnent deux PR en conflit** : une fois #64 fusionnée, #66 ne pouvait plus l'être, et de même pour #74 avec #76 et #65 avec #63. Dependabot avait refait #61 seul après chaque fusion, mais pas ces trois-là : rien en 30 minutes, ni dans les 5 minutes qui ont suivi `@dependabot rebase` sur #66. Le conflit a été réglé à la main sur leurs branches. Piste : `groups` dans `.github/dependabot.yml`, pour recevoir ces paquets dans une seule PR.
+
+**Le délai de 14 jours ne protège pas toutes nos images.** Dependabot l'a sauté pour `uv` et pour .NET : « No verified registry publication date source for ghcr.io; skipping cooldown for astral-sh/uv:0.14.0 », et la même phrase pour `mcr.microsoft.com`. Il le respecte pour Docker Hub (« Skipping tag 3.13-slim due to cooldown period »). La doc dit seulement que Docker prend en charge `cooldown`. Pour une image de ces deux registres, regarder la date de publication avant de fusionner.
+
 ## Sources
+
+- PR Dependabot du 25/12/2026 : journal de la tâche Dependabot (run 51796854642) ; notes de version de chaque projet, lues par un sous-agent ; dates de publication par les API de GitHub et de NuGet ; image de Catalog construite sur un poste avec le `Dockerfile` de #70. Prise en charge de `cooldown` par registre : doc GitHub, [options de Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-).
 
 - Envoi du SARIF, 20/12/2026 : journal du run 50637614680 (job `dependencies`) et `gh api repos/…/code-scanning/analyses` (403), lus avec `gh`. Doc GitHub, source `github/docs` : `data/reusables/gated-features/code-scanning.md` (code scanning : dépôts publics, ou dépôts d'organisation en Team, Enterprise Cloud ou Enterprise Server avec GitHub Code Security) ; `content/actions/reference/workflows-and-actions/workflow-commands.md` (« each step is restricted to a maximum size of 1MiB » ; « Upload failures for job summaries do not affect the overall status of a step or a job »). Lus via Context7 : workflow `codeql.yml` de `github/codeql-action` (« We need `actions: read` to read from the Actions API in private repositories ») ; doc SonarQube Cloud, « Importing issues from SARIF reports » et « External analyzer reports » (« only available for CI-based analysis ») ; doc de Trivy, exemples de scan de secrets (correspondances remplacées par des `*`).
 - `git ls-remote --tags https://github.com/aquasecurity/trivy-action` et `git ls-remote` de chaque action citée dans `.github/workflows/` (13/12/2026).

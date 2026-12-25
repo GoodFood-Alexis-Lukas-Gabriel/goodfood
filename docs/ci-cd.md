@@ -122,9 +122,33 @@ La consigne écrite demande **deux solutions CI/CD**, comparées avec leurs avan
 - **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire. Le démarrer, lire un build, l'arrêter : [`infra/jenkins/`](../infra/jenkins/README.md).
 - **Ce qu'il fait** : les mêmes étapes que GitHub Actions, décrites dans un `Jenkinsfile` : détection des modules, Gitleaks, Trivy, puis, pour les modules .NET seulement, construction, tests et images. Il ne publie et ne déploie rien. L'analyse Sonar, le contrôle des charts, celui des workflows et celui des failles dans les bibliothèques Java restent à GitHub Actions.
 - **Ce que les deux partagent**, sinon la comparaison ne prouverait rien : la détection des modules (`.github/scripts/detect-modules.sh`), la construction et les tests (`.github/scripts/build-and-test.sh`), et ce qui fait échouer un scan Trivy (`.github/trivy-blocking.yaml`). L'appel de Gitleaks et de Trivy reste propre à chacune : leurs versions dans Jenkins se changent avec leur action ([livret Scrum](livret-scrum.md), DL-28).
-- **Ce qu'on compare** : durée, résultat identique, lisibilité d'un échec, secrets, coût. Le protocole et les options écartées sont dans la [recherche](recherches/ci-cd-solutions-comparison.md).
 
-Restent à faire dans GF-98 : les mesures et la comparaison.
+### La comparaison
+
+**GitHub Actions reste notre solution principale** : elle construit tous les modules, bloque une PR rouge et ne demande aucun serveur. **Jenkins** répond plus vite, sur le poste et sans réseau, et montre mieux un test en échec ; en échange, l'équipe entretient et protège un serveur.
+
+Mesuré le 25/12/2026 sur le même travail des deux côtés : Gitleaks, Trivy, construction, 219 tests et images de Catalog et d'Order. Médianes ; chaque valeur est dans la [recherche](recherches/ci-cd-solutions-comparison.md#les-mesures-du-25122026).
+
+| Mesure | GitHub Actions | Jenkins |
+|---|---|---|
+| Attente avant le départ | 7 s | 30 s : il regarde le dépôt chaque minute |
+| Durée | 117 s, sur des machines neuves à chaque fois | 91 s sans cache, 41 s avec |
+| Résultat | 219 tests réussis, aucun constat | Le même |
+| Trouver un test en échec, depuis la page du passage | [La page](captures/ci-cd/github-red-run.png) dit quel service a échoué. Le nom et la ligne ne sont que dans le journal du job | Le nom est [sur la page](captures/ci-cd/jenkins-red-build.png), la ligne [un clic plus loin](captures/ci-cd/jenkins-failed-test.png) |
+| Secrets à créer pour ce travail | Un, `GITLEAKS_LICENSE` : l'action le demande à une organisation | Aucun |
+| Ce que ça prend | Rien sur le poste | Jusqu'à 4,5 Gio de mémoire, et environ 7 Go de disque |
+
+Les machines diffèrent (4 CPU chez GitHub, 20 sur notre poste) : ces durées disent ce que nous attendons, pas quel outil est le plus rapide.
+
+| | GitHub Actions | Jenkins |
+|---|---|---|
+| **Avantages** | Aucun serveur à tenir. Une machine neuve à chaque passage. Le verdict est sur la PR, vu de toute l'équipe, et une PR rouge ne se fusionne pas (§3). Tous nos langages, Sonar et le déploiement | Marche sans réseau et sans compte (essayé, réseau de Docker coupé). Construit un commit avant tout push, et l'image avant la fusion. Les caches restent d'un build à l'autre. Un échec se lit en un clic |
+| **Inconvénients** | Rien ne se lance sans réseau. Un test en échec se cherche dans le journal (GF-97 y répondra). L'image n'est construite qu'après la fusion dans `dev` | Un serveur à installer, à mettre à jour et à protéger : 75 greffons et deux outils se montent à la main. Rien n'apparaît sur la PR. Le poste doit être allumé |
+| **Limites** | Dépend des conditions de GitHub : le 24/12, le crédit gratuit d'un dépôt privé était épuisé, et plus aucun contrôle ne s'est lancé jusqu'au passage du dépôt en public ([recherche](recherches/github-actions-credit.md)) | Modules .NET seulement. Ne publie et ne déploie rien. Tant qu'il est allumé, un paquet piégé peut atteindre le compte de la personne ([livret](livret-scrum.md), DL-27). Essayé sur un seul poste, sous Linux |
+
+**Quand choisir l'un ou l'autre** : GitHub Actions pour une équipe dont le code est déjà sur GitHub. Jenkins quand le code ou les machines ne peuvent pas sortir de l'entreprise, ou quand un service en ligne ne suffit pas, à condition que quelqu'un s'en occupe.
+
+Le protocole et les solutions écartées sont dans la [recherche](recherches/ci-cd-solutions-comparison.md).
 
 ## Références d'actions à surveiller
 
