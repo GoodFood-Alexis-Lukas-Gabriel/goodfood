@@ -74,6 +74,8 @@ Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusio
 - **`uv` 0.14.0 (#72) : à attendre.** Publiée le 17/12, elle n'a pas 14 jours. Elle se change en même temps que `pipx install uv==…` dans `ci.yml`, que la PR ne touche pas.
 - **`coverlet.collector` dans la Saga (#78) : à attendre**, elle créerait un conflit avec la PR #53, encore ouverte.
 
+**Deux paquets écrits sur des lignes voisines donnent deux PR en conflit** : une fois #64 fusionnée, #66 ne pouvait plus l'être, et de même pour #74 avec #76 et #65 avec #63. Dependabot avait refait #61 seul après chaque fusion, mais pas ces trois-là : rien en 30 minutes, ni dans les 5 minutes qui ont suivi `@dependabot rebase` sur #66. Le conflit a été réglé à la main sur leurs branches. Piste : `groups` dans `.github/dependabot.yml`, pour recevoir ces paquets dans une seule PR.
+
 **Le délai de 14 jours ne protège pas toutes nos images.** Dependabot l'a sauté pour `uv` et pour .NET : « No verified registry publication date source for ghcr.io; skipping cooldown for astral-sh/uv:0.14.0 », et la même phrase pour `mcr.microsoft.com`. Il le respecte pour Docker Hub (« Skipping tag 3.13-slim due to cooldown period »). La doc dit seulement que Docker prend en charge `cooldown`. Pour une image de ces deux registres, regarder la date de publication avant de fusionner.
 
 ## Sources
