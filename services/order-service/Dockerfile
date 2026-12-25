@@ -2,7 +2,7 @@
 # comme dans .github/workflows/cd.yml.
 
 # --- Build : SDK .NET 10 (la version exacte suit global.json) ---------------------------
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restauration seule d'abord : cette couche reste en cache tant que les dépendances ne changent pas.
