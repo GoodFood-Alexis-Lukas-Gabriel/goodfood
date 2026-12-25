@@ -24,18 +24,28 @@ final class TestTokens {
     }
 
     static String valid() {
-        JWTClaimsSet claims = new JWTClaimsSet.Builder()
-                .issuer(PUBLIC_URL + "/realms/goodfood")
-                .subject("demo-client")
-                .expirationTime(Date.from(Instant.now().plus(Duration.ofMinutes(5))))
-                .build();
-        SignedJWT token = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims);
-        try {
-            token.sign(new RSASSASigner(SIGNING_KEY));
-        } catch (JOSEException e) {
-            throw new IllegalStateException(e);
-        }
-        return token.serialize();
+        return sign(validClaims(), SIGNING_KEY);
+    }
+
+    /** Expiré depuis deux minutes : la gateway tolère une minute d'écart entre son horloge et celle de Keycloak. */
+    static String expired() {
+        return sign(validClaims().expirationTime(inMinutes(-2)), SIGNING_KEY);
+    }
+
+    static String signedByAnotherKey() {
+        return sign(validClaims(), newSigningKey());
+    }
+
+    static String fromAnotherIssuer() {
+        return sign(validClaims().issuer("http://unknown.example/realms/goodfood"), SIGNING_KEY);
+    }
+
+    static String forAnotherService() {
+        return sign(validClaims().audience("order-service"), SIGNING_KEY);
+    }
+
+    static String withoutAudience() {
+        return sign(validClaims().claim("aud", null), SIGNING_KEY);
     }
 
     /** La partie publique de la clé, dans le format que la gateway lit chez Keycloak. */
@@ -43,11 +53,33 @@ final class TestTokens {
         return new JWKSet(SIGNING_KEY.toPublicJWK()).toString();
     }
 
-    private static RSAKey newSigningKey() {
+    static RSAKey newSigningKey() {
         try {
             return new RSAKeyGenerator(2048).generate();
         } catch (JOSEException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static JWTClaimsSet.Builder validClaims() {
+        return new JWTClaimsSet.Builder()
+                .issuer(PUBLIC_URL + "/realms/goodfood")
+                .audience("spring-cloud-gateway")
+                .subject("demo-client")
+                .expirationTime(inMinutes(5));
+    }
+
+    private static Date inMinutes(int minutes) {
+        return Date.from(Instant.now().plus(Duration.ofMinutes(minutes)));
+    }
+
+    private static String sign(JWTClaimsSet.Builder claims, RSAKey key) {
+        SignedJWT token = new SignedJWT(new JWSHeader(JWSAlgorithm.RS256), claims.build());
+        try {
+            token.sign(new RSASSASigner(key));
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+        return token.serialize();
     }
 }

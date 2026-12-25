@@ -40,6 +40,13 @@ spring:
                 - Path=/saga/**
               filters:
                 - StripPrefix=1
+            - id: keycloak
+              uri: ${KEYCLOAK_URI}
+              predicates:
+                - Path=${keycloak.public-paths}
+              filters:
+                # Keycloak donne au site web les adresses à appeler, d'après celle qu'il lit dans l'en-tête Host.
+                - PreserveHostHeader
   security:
     oauth2:
       resourceserver:
@@ -48,14 +55,22 @@ spring:
           # l'adresse interne sert à lire les clés qui vérifient sa signature.
           issuer-uri: ${PUBLIC_URL}/realms/goodfood
           jwk-set-uri: ${KEYCLOAK_URI}/realms/goodfood/protocol/openid-connect/certs
+          # Keycloak écrit aussi dans le jeton les services auxquels il est destiné : la gateway doit en être.
+          audiences: ${spring.application.name}
 
 keycloak:
+  # Les pages de connexion et leurs images, ouvertes à tous. Rien d'autre de Keycloak n'est public : ni sa console
+  # d'administration (/admin), ni le realm qui la protège (/realms/master).
+  public-paths: /realms/goodfood/**,/resources/**
   # À l'essai, une requête qui relit les clés prend 16 ms en tout : 5 s laissent une large marge à un Keycloak chargé.
   # Un Keycloak muet fait ainsi attendre moins longtemps qu'un service muet (10 s).
   keys-response-timeout: 5s
 
 server:
   port: 8080
+  # Aucun proxy devant la gateway : n'importe qui peut écrire un en-tête X-Forwarded-*. Dans Kubernetes, Spring les croirait
+  # d'office, et un appel d'une origine inconnue passerait le contrôle CORS en se donnant pour la gateway.
+  request.header.forwarded.strategy: none
 
 management:
   server:

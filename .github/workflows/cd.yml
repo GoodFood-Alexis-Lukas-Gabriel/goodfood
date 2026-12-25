@@ -86,6 +86,11 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          # The "runtime" stage of the gateway installs the security fixes of its
+          # base image. Taken from the cache, it would keep the fixes of an older
+          # build, and Trivy would refuse the image. No effect on a Dockerfile
+          # without a stage of that name.
+          no-cache-filters: runtime
 
       - name: Scan image (Trivy)
         uses: aquasecurity/trivy-action@v0.36.0

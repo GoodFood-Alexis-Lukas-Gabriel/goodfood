@@ -12,12 +12,16 @@ import java.nio.charset.StandardCharsets;
 enum FakeService {
     CATALOG, ORDER, PAYMENT, DELIVERY, SAGA, KEYCLOAK;
 
-    private static final String KEYS_PATH = "/realms/goodfood/protocol/openid-connect/certs";
+    static final String KEYS_PATH = "/realms/goodfood/protocol/openid-connect/certs";
 
     private final HttpServer server = startServer();
     private volatile HttpExchange lastRequest;
 
     String address() {
+        return addressOf(server);
+    }
+
+    static String addressOf(HttpServer server) {
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
 
@@ -29,7 +33,8 @@ enum FakeService {
         return lastRequest.getRequestHeaders().getFirst(name);
     }
 
-    private HttpServer startServer() {
+    /** Un serveur de plus, qui répond pareil. Un test peut l'arrêter sans gêner les autres. */
+    HttpServer startServer() {
         try {
             HttpServer httpServer = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
             httpServer.createContext("/", this::answer);
@@ -45,6 +50,10 @@ enum FakeService {
         boolean keysRequested = request.getRequestURI().getPath().equals(KEYS_PATH);
         byte[] body = (keysRequested ? TestTokens.publishedKeys() : "{}").getBytes(StandardCharsets.UTF_8);
         request.getResponseHeaders().set("Content-Type", "application/json");
+        if (this == KEYCLOAK) {
+            // Le vrai Keycloak autorise lui-même le site web.
+            request.getResponseHeaders().set("Access-Control-Allow-Origin", GatewayTest.WEB_ORIGIN);
+        }
         request.sendResponseHeaders(200, body.length);
         request.getResponseBody().write(body);
         request.close();

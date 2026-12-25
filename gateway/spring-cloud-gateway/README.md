@@ -4,9 +4,10 @@ La porte d'entrée de GoodFood : le site web et l'appli mobile n'appellent qu'el
 puis transmet la requête au bon service. Stack : **Java 21, Spring Boot 4.2, Spring Cloud Gateway (WebFlux)**
 (décision D-40 du [livret Scrum](../../docs/livret-scrum.md)).
 
-> **État** : les routes, le jeton exigé, le CORS, l'identifiant de corrélation et les erreurs (GF-28). La gateway se lance
-> sur un poste, pas encore dans Minikube : il manque son image, son chart et les pages de connexion de Keycloak (GF-29).
-> Elle ne regarde encore ni à quel service le jeton est destiné (GF-29), ni le rôle de la personne (GF-31).
+> **État** : les routes, le jeton exigé, le CORS, l'identifiant de corrélation et les erreurs (GF-28) ; les pages de
+> connexion de Keycloak, le contrôle du destinataire du jeton, l'image et le
+> [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29). La gateway ne regarde pas encore le rôle de la
+> personne (GF-31).
 
 ## Organisation
 
@@ -14,13 +15,14 @@ puis transmet la requête au bon service. Stack : **Java 21, Spring Boot 4.2, Sp
 spring-cloud-gateway/
 ├── pom.xml                                dépendances et outils (détecté par la CI)
 ├── env.example                            modèle de configuration locale
+├── Dockerfile, .dockerignore              image, construite par la CD
 ├── src/main/resources/application.yaml    routes, délais, adresses, ports
 ├── src/main/java/com/goodfood/gateway/
 │   ├── GatewayApplication.java            démarrage
 │   ├── auth/                              qui peut appeler : jeton, CORS
 │   ├── observability/                     identifiant de corrélation, une ligne de journal par requête
 │   └── errors/                            réponse et ligne de journal de chaque erreur
-└── src/test/java/com/goodfood/gateway/    tests, avec de faux services
+└── src/test/java/com/goodfood/gateway/    tests, avec de faux services et, pour la connexion, un vrai Keycloak
 ```
 
 Les tests sont dans `src/test/java`, la place qu'attend Maven, et non dans un dossier `tests/`
@@ -44,19 +46,29 @@ Pour lire ce code sans connaître Spring :
 | `/payments/**` | Payment | sans `/payments` : `/payments/webhooks/stripe` arrive en `/webhooks/stripe` |
 | `/delivery/**` | Delivery | sans `/delivery` : `/delivery/deliveries/mine` arrive en `/deliveries/mine` |
 | `/saga/**` | Saga | sans `/saga` |
+| `/realms/goodfood/**`, `/resources/**` | Keycloak : pages de connexion et leurs images | inchangé |
 
 Le préfixe reste quand il nomme la ressource (`orders`), il part quand il nomme le service (`catalog`). Pour ajouter une
 route : `application.yaml`, puis une ligne dans `RoutingTest`.
 
-`/livez` et `/readyz` répondent sans jeton : Kubernetes s'en servira pour savoir si la gateway va bien. L'état de santé
+Tous ces chemins demandent un jeton, sauf ceux de Keycloak : c'est là qu'on l'obtient. La gateway relaie ses pages et n'y
+ajoute que l'identifiant de corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration (`/admin`),
+ni le realm qui la protège (`/realms/master`).
+
+Une appli web ne peut pas lire le profil de la personne sur l'adresse `userinfo` de Keycloak : avant cet appel, le
+navigateur demande la permission par une requête `OPTIONS`, et la gateway y répond à la place de Keycloak, sans la donner.
+Le nom et l'e-mail sont déjà dans le jeton d'identité (`id_token`), reçu à la connexion.
+
+`/livez` et `/readyz` répondent sans jeton : Kubernetes s'en sert pour savoir si la gateway va bien. L'état de santé
 (`/actuator/health`) et les métriques (`/actuator/prometheus`) sont sur un autre port, 8081.
 
 ## Ce que la gateway contrôle
 
 - **Le jeton** : un texte signé par Keycloak, qui dit qui est la personne. La gateway vérifie sa signature, l'adresse qui
-  l'a émis et son expiration. Le service le revérifie, puis contrôle le rôle et le propriétaire.
-- **Le site web qui appelle (CORS)** : dans un navigateur, seul le site `WEB_ORIGIN` a le droit d'appeler la gateway.
-  `curl` et l'appli mobile ne sont pas concernés.
+  l'a émis, son expiration et son destinataire : Keycloak y écrit la liste des services auxquels il est destiné (`aud`), et
+  `spring-cloud-gateway` doit en être. Le service le revérifie, puis contrôle le rôle et le propriétaire.
+- **Le site web qui appelle (CORS)** : dans un navigateur, seul le site `WEB_ORIGIN` a le droit d'appeler l'API.
+  `curl` et l'appli mobile ne sont pas concernés. Pour ses pages, Keycloak applique ses propres règles.
 - **L'identifiant de corrélation** (`X-Correlation-Id`) : gardé s'il est reçu, créé sinon. Il est dans la réponse, chez le
   service et dans le journal.
 
@@ -70,7 +82,7 @@ autre `title`, vient du service : la gateway la transmet telle quelle.
 |---|---|---|---|
 | `400` | aucun, réponse vide | Adresse refusée par sécurité (`//`, `..` ou `;`), ou mal formée (barre verticale ou `%` non encodé) | Corriger l'adresse |
 | `401` | Authentification requise | Pas de jeton | Ajouter l'en-tête `Authorization: Bearer <jeton>` |
-| `401` | Jeton refusé | Jeton expiré, abîmé, ou émis par une autre adresse que `PUBLIC_URL` | En demander un neuf, puis vérifier `PUBLIC_URL` |
+| `401` | Jeton refusé | Jeton expiré, abîmé, émis par une autre adresse que `PUBLIC_URL`, ou pas destiné à la gateway (`aud`) | En demander un neuf, puis vérifier `PUBLIC_URL`, puis les audiences du [realm](../../infra/keycloak/README.md) |
 | `403` | aucun, réponse vide | Un navigateur appelle depuis un autre site que `WEB_ORIGIN` | Vérifier `WEB_ORIGIN` |
 | `404` | Route inconnue | Aucune route pour ce chemin | Relire le tableau des routes |
 | `405`, `406` | Requête refusée | `/livez` ou `/readyz` appelé avec `POST`, `PUT`, `PATCH` ou `DELETE`, ou avec un en-tête `Accept` qui exclut le JSON | Corriger la méthode ou `Accept` |
@@ -94,8 +106,9 @@ une ligne JSON par événement :
 {"log":{"level":"ERROR"},"message":"GET /catalog/restaurants 503 SERVICE_UNAVAILABLE : … Connection refused: localhost/…:5136 <- … Connection refused","correlationId":"7e1ff69d-b268-4ceb-96c1-2a6e1abae184"}
 ```
 
-(Ligne raccourcie.) Ici, Catalog n'est pas démarré, ou son adresse est fausse : le port dit lequel. Quand le message contient
-`Could not obtain the keys`, c'est Keycloak qui est en cause, et la fin dit pourquoi :
+(Ligne raccourcie.) Ici, Catalog n'est pas démarré, ou son adresse est fausse : le chemin demandé et l'adresse disent quel
+service est en cause. Un chemin en `/realms/` ou `/resources/` : c'est Keycloak, et personne ne peut plus se connecter. Quand
+le message contient `Could not obtain the keys`, c'est aussi Keycloak, et la fin dit pourquoi :
 
 | À la fin du message | Ce qui se passe |
 |---|---|
@@ -114,21 +127,28 @@ manque une, la gateway ne démarre pas, et la ligne `ERROR` du journal la nomme.
 
 ## Commandes
 
-Il faut un [JDK 21](https://adoptium.net/temurin/releases/?version=21) et
-[Maven](https://maven.apache.org/install.html) 3.8.9 ou plus, qui télécharge le reste. Depuis ce dossier, dans un terminal
-Bash (Git Bash sous Windows) :
+Il faut un [JDK 21](https://adoptium.net/temurin/releases/?version=21),
+[Maven](https://maven.apache.org/install.html) 3.8.9 ou plus, qui télécharge le reste, et Docker démarré. Depuis ce dossier,
+dans un terminal Bash (Git Bash sous Windows) :
 
 ```bash
 # Tout vérifier, comme la CI : tests, couverture (target/site/jacoco/index.html) et SpotBugs, qui cherche les fautes probables
 mvn verify
 
+# La même chose sans Docker, donc sans le test qui se connecte à un vrai Keycloak
+mvn verify -Dtest='!LoginThroughGatewayTest'
+
 # Une seule classe de tests
 mvn test -Dtest=RoutingTest
 ```
 
-Les tests n'ont besoin ni de Docker, ni de Keycloak, ni des services : ils lancent la gateway avec de faux services et
-signent eux-mêmes leurs jetons. Un seul cas, `/unknown-name` dans `RoutingTest`, a besoin d'un DNS qui répond : sans réseau,
-il reçoit `504` au lieu de `503` et échoue.
+`LoginThroughGatewayTest` lance Keycloak dans Docker, avec la version et le realm de
+[son chart](../../infra/helm/charts/keycloak), et s'y connecte à travers la gateway comme le ferait un navigateur. La
+première fois, il télécharge l'image de Keycloak (750 Mo).
+
+Les autres tests n'ont besoin ni de Docker, ni de Keycloak, ni des services : ils lancent la gateway avec de faux services
+et signent eux-mêmes leurs jetons. Un seul cas, `/unknown-name` dans `RoutingTest`, a besoin d'un DNS qui répond : sans
+réseau, il reçoit `504` au lieu de `503` et échoue.
 
 ### Lancer la gateway seule
 
@@ -148,11 +168,30 @@ curl http://localhost:8081/actuator/health    # "status":"UP"
 Si un port est déjà pris, changer `SERVER_PORT`, ou ajouter `MANAGEMENT_SERVER_PORT` à `.env` pour le 8081, que Payment et
 Delivery utilisent aussi.
 
+### Lancer l'image
+
+```bash
+docker build -t spring-cloud-gateway .
+docker run --read-only --tmpfs /tmp -p 8080:8080 -p 8081:8081 \
+  -e PUBLIC_URL=... -e KEYCLOAK_URI=... -e WEB_ORIGIN=... \
+  -e CATALOG_URI=... -e ORDER_URI=... -e PAYMENT_URI=... -e DELIVERY_URI=... -e SAGA_URI=... \
+  spring-cloud-gateway
+```
+
+Java 21 sur Alpine, utilisateur non-root (UID 10001), système de fichiers en lecture seule avec `/tmp` inscriptible. Au
+repos, la gateway prend environ 200 Mio. Dans le conteneur, `localhost` est le conteneur lui-même : les adresses
+d'`env.example` n'y mènent pas aux programmes lancés sur le PC.
+
+Pour lancer la gateway avec tout GoodFood, passer plutôt par [Minikube](../../infra/minikube/README.md#ouvrir-goodfood).
+
 ### Obtenir un jeton à la main
 
 Il faut Keycloak et son realm `goodfood` ([`infra/keycloak`](../../infra/keycloak/README.md), GF-30) sur
-`http://localhost:8080`, et les outils `openssl`, `curl` et `jq`. Garder le même terminal pour les trois étapes. Dans les
-commandes, `tr -d '\r'` retire la fin de ligne que les programmes Windows ajoutent, et qui fausserait la valeur.
+`http://localhost:8080`, et les outils `openssl`, `curl` et `jq`. Avec GoodFood ouvert depuis Minikube, cette adresse est
+celle de la gateway, qui relaie Keycloak : à l'étape 3, mettre alors 8080 à la place de 8090.
+
+Garder le même terminal pour les trois étapes. Dans les commandes, `tr -d '\r'` retire la fin de ligne que les programmes
+Windows ajoutent, et qui fausserait la valeur.
 
 1. Fabriquer l'adresse de connexion :
 
