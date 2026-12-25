@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/address.v1.schema.json",
+  "title": "Adresse postale (v1)",
+  "description": "Adresse reprise par les messages qui en portent une : adresse de retrait (le restaurant) et adresse de livraison (le client). Ce n'est pas un message : les schémas de messages y renvoient par son $id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["street", "city"],
+  "properties": {
+    "street": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Numéro et voie : 12 rue Faidherbe." },
+    "postalCode": { "type": "string", "minLength": 4, "maxLength": 10, "description": "Code postal. Absent pour l'adresse d'un restaurant, que Catalog ne connaît pas." },
+    "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "country": { "enum": ["FR", "BE", "LU"], "description": "Pays de la franchise, code ISO 3166-1 alpha-2. Absent pour l'adresse d'un restaurant." },
+    "instructions": { "type": "string", "maxLength": 200, "description": "Indications pour le livreur (étage, digicode…), saisies par le client. Jamais de donnée de paiement." }
+  }
+}

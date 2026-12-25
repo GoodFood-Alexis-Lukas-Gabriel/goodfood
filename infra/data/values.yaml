@@ -6,6 +6,7 @@
 databases:
   catalog-db: catalog
   order-db: orders
+  payment-db: payments
 
 # Réglages communs à toutes les instances.
 postgresql:
@@ -54,3 +55,8 @@ rabbitmq:
       configure: '^(goodfood\.(events|commands|dlx)|order-service\.commands(\.retry|\.dlq)?)$'
       write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.commands(\.dlq)?)$'
       read: '^(goodfood\.(commands|dlx)|order-service\.commands(\.retry)?)$'
+    payment-service:
+      secret: payment-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|payment-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|payment-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|payment-service\.commands(\.retry)?)$'

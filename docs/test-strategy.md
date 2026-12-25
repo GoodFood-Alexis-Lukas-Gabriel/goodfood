@@ -231,7 +231,7 @@ flowchart LR
 | Étage | Contenu | Déclencheur | Bloque | Durée cible |
 |---|---|---|---|---|
 | Avant le commit | Recherche de secrets, clé du ticket dans le message (DEV-1) | Hook local | Le commit, mais contournable : la CI refait le contrôle | Quelques secondes |
-| PR | Unitaires, intégration, contrats, authentification, CORS, logs, accessibilité, scans, contrôle des charts et des workflows, Quality Gate | `ci.yml`, `security.yml`, à chaque PR | Rien : les rulesets exigent `ci-gate`, mais l'offre GitHub ne les applique pas ([livret](livret-scrum.md), DL-06) | Unitaires < 2 min, intégration < 5 min (piste du cours, à confirmer par mesure) |
+| PR | Unitaires, intégration, contrats, authentification, CORS, logs, accessibilité, scans, contrôle des charts et des workflows, Quality Gate | `ci.yml`, `security.yml`, à chaque PR | La fusion : les rulesets de `dev` et `main` exigent `ci-gate` et les scans, et celui de `dev` le Quality Gate ([ci-cd](ci-cd.md#3-protection-de-dev-et-main) §3) | Unitaires < 2 min, intégration < 5 min (piste du cours, à confirmer par mesure) |
 | Après déploiement | Isolation, exposition, mise à jour (DEV-5), sandbox Stripe de la CI et ses webhooks (APP-17), scan d'API ZAP (RES-4), bout en bout web et mobile, pannes provoquées et leurs alertes, charge réduite sans erreur | `cd.yml` | La livraison | À mesurer |
 | Chaque nuit | Mutation sur les règles métier critiques (Order, Saga, Payment, règle de prix de Catalog) | À créer | Rien : le score est suivi (§8) | — |
 | Chaque semaine | Scans complets, réglages du dépôt (DEV-2, DEV-4, DEV-6) | `security.yml` (planifié), contrôle des réglages à créer | Rien : un écart ouvre une alerte | — |
@@ -297,8 +297,13 @@ la DoD le vérifie.
 ### Deuxième solution CI/CD
 
 La seconde solution est Jenkins ([CI/CD](ci-cd.md#seconde-solution-cicd--jenkins)).
-Elle lance les mêmes tests de l'étage PR. La comparaison porte donc sur une même
-suite : durée, résultat identique, lisibilité d'un échec.
+Elle refait de l'étage PR les scans de Gitleaks et de Trivy et, pour les modules
+.NET seulement, la construction et les tests. Elle ne refait ni l'analyse Sonar
+(l'offre gratuite ne couvre que `dev` et les PR qui la visent,
+[sonar.md](sonar.md)), ni le contrôle des charts, ni celui des workflows, et son
+scan de Trivy ne lit pas toutes les bibliothèques Java
+([Jenkins](../infra/jenkins/README.md#limites)). La comparaison porte sur ce que
+les deux font : durée, résultat identique, lisibilité d'un échec.
 
 ## 9. Ce qu'on ne teste pas, ou qu'on teste moins, et pourquoi
 
@@ -350,7 +355,10 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   confirmer en équipe. Elle ajoute une étape au [flux de
   l'architecture](architecture-technique.md) (§3), deux messages dans `apis/`,
   et touche GF-36 (Catalog) et GF-37 (Order).
-- **APP-4** : choix du 17/12, à confirmer en équipe. Le paiement est autorisé
+- **APP-4** : le choix du 17/12 ci-dessous est remplacé par la décision D-23 du
+  [livret](livret-scrum.md#5-décisions-déquipe) (23/12) : le paiement est prélevé en
+  une fois, sans capture. La fiche d'APP-4 et celle d'APP-11 (§5) parlent encore de
+  capture et sont à revoir. Choix d'origine : le paiement est autorisé
   à la commande et capturé quand un livreur accepte la mission. Un timeout suit
   l'[architecture](architecture-technique.md) (§4 : « réessayer un nombre
   limité de fois, puis annuler »), après une relecture du statut et l'annulation

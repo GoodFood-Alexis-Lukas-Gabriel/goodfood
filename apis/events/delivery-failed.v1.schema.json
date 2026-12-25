@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/delivery-failed.v1.schema.json",
+  "title": "DeliveryFailed v1",
+  "description": "Événement publié par Delivery Service quand la mission ne peut pas être créée, après ses propres essais. Lu par la Saga, qui passe en MANUAL_INTERVENTION (le client est déjà débité : remboursement à la main).",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "DeliveryFailed"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "reason"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "Détail pour les logs, sans donnée sensible : ADDRESS_OUT_OF_AREA, DATABASE_UNAVAILABLE…"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
