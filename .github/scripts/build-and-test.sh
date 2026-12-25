@@ -26,7 +26,8 @@ case "$module_type" in
     dotnet build --no-restore -c Release
     dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx" --results-directory TestResults ;;
   node)
-    npm ci
+    # --ignore-scripts: never run a dependency's install script, only unpack it.
+    npm ci --ignore-scripts
     npm run lint --if-present
     npm test --if-present
     npm run build --if-present ;;
