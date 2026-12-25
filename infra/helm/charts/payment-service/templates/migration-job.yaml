@@ -1,0 +1,43 @@
+{{- if .Values.migration.enabled }}
+# Migrations, une fois par installation ou mise à jour, avant le déploiement des pods.
+# Le Secret de la base doit exister avant (créé par infra/data, installé avant).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "payment-service.fullname" . }}-migrate
+  labels:
+    {{- include "payment-service.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "0"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: {{ .Values.migration.backoffLimit }}
+  template:
+    metadata:
+      labels:
+        {{- include "payment-service.baseLabels" . | nindent 8 }}
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "payment-service.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: migrate
+          image: {{ include "payment-service.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["migrate", "--noinput"]
+          env:
+            {{- include "payment-service.databaseEnv" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "payment-service.securityContext" . | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

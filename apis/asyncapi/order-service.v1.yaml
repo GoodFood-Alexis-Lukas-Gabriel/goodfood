@@ -1,0 +1,202 @@
+asyncapi: 3.0.0
+info:
+  title: GoodFood Order Service, messages RabbitMQ
+  version: 1.0.0
+  description: |
+    Ce qu'Order Service publie et consomme (GF-39, puis GF-70 le 23/12/2026). Conventions
+    communes : apis/asyncapi/README.md.
+
+    Pas encore codé dans Order Service (décisions D-22, D-25 et D-26 du livret) : la publication
+    d'OrderCancelled et la file order-service.events. Les adresses d'OrderPlaced (D-22) le sont.
+
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: Broker du cluster Minikube. L'adresse réelle vient de la configuration (RabbitMq__Uri).
+
+channels:
+  orderPlaced:
+    address: order.placed
+    description: Exchange goodfood.events, routing key order.placed.
+    messages:
+      orderPlaced:
+        $ref: '#/components/messages/OrderPlaced'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: goodfood.events
+          type: topic
+          durable: true
+          autoDelete: false
+
+  orderCancelled:
+    address: order.cancelled
+    description: Exchange goodfood.events, routing key order.cancelled.
+    messages:
+      orderCancelled:
+        $ref: '#/components/messages/OrderCancelled'
+    bindings:
+      amqp:
+        is: routingKey
+        exchange:
+          name: goodfood.events
+          type: topic
+          durable: true
+          autoDelete: false
+
+  orderEvents:
+    address: order-service.events
+    description: |
+      File d'Order Service, liée à l'exchange goodfood.events par les routing keys
+      payment.authorized, delivery.created et delivery.picked-up : la commande suit le paiement et
+      la livraison (D-25). Mêmes retries et DLQ que order-service.commands. Un événement qui
+      ferait reculer le statut (reçu en retard) est ignoré et tracé.
+    messages:
+      paymentAuthorized:
+        $ref: '#/components/messages/PaymentAuthorized'
+      deliveryCreated:
+        $ref: '#/components/messages/DeliveryCreated'
+      deliveryPickedUp:
+        $ref: '#/components/messages/DeliveryPickedUp'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: order-service.events
+          durable: true
+          exclusive: false
+          autoDelete: false
+
+  orderCommands:
+    address: order-service.commands
+    description: |
+      File d'Order Service, liée à l'exchange goodfood.commands par les routing keys
+      order.cancel et order.complete. Erreur passagère : order-service.commands.retry (délai, puis
+      retour dans la file). Après 3 essais ou message non traitable : order-service.commands.dlq,
+      par l'exchange goodfood.dlx.
+    messages:
+      cancelOrder:
+        $ref: '#/components/messages/CancelOrder'
+      completeOrder:
+        $ref: '#/components/messages/CompleteOrder'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: order-service.commands
+          durable: true
+          exclusive: false
+          autoDelete: false
+
+operations:
+  publishOrderPlaced:
+    action: send
+    channel:
+      $ref: '#/channels/orderPlaced'
+    summary: Publié une fois la commande enregistrée (outbox).
+    messages:
+      - $ref: '#/channels/orderPlaced/messages/orderPlaced'
+
+  publishOrderCancelled:
+    action: send
+    channel:
+      $ref: '#/channels/orderCancelled'
+    summary: Publié quand la commande passe en CANCELLED (outbox), pour Notification Service (GF-100).
+    messages:
+      - $ref: '#/channels/orderCancelled/messages/orderCancelled'
+
+  receivePaymentAuthorized:
+    action: receive
+    channel:
+      $ref: '#/channels/orderEvents'
+    summary: Paiement autorisé, la commande passe en PAID.
+    messages:
+      - $ref: '#/channels/orderEvents/messages/paymentAuthorized'
+
+  receiveDeliveryCreated:
+    action: receive
+    channel:
+      $ref: '#/channels/orderEvents'
+    summary: Mission créée, la commande passe en DELIVERY_PENDING.
+    messages:
+      - $ref: '#/channels/orderEvents/messages/deliveryCreated'
+
+  receiveDeliveryPickedUp:
+    action: receive
+    channel:
+      $ref: '#/channels/orderEvents'
+    summary: Repas retiré par le livreur, la commande passe en IN_DELIVERY.
+    messages:
+      - $ref: '#/channels/orderEvents/messages/deliveryPickedUp'
+
+  receiveCancelOrder:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCommands'
+    summary: La Saga demande l'annulation (routing key order.cancel). Commande déjà livrée = DLQ.
+    messages:
+      - $ref: '#/channels/orderCommands/messages/cancelOrder'
+
+  receiveCompleteOrder:
+    action: receive
+    channel:
+      $ref: '#/channels/orderCommands'
+    summary: La Saga clôture la commande livrée (routing key order.complete). Commande annulée = DLQ.
+    messages:
+      - $ref: '#/channels/orderCommands/messages/completeOrder'
+
+components:
+  messages:
+    OrderPlaced:
+      name: OrderPlaced
+      title: Commande créée
+      payload:
+        $ref: '../events/order-placed.v1.schema.json'
+      examples:
+        - name: commande-lille
+          payload:
+            $ref: '../events/examples/order-placed.v1.json'
+    OrderCancelled:
+      name: OrderCancelled
+      title: Commande annulée
+      payload:
+        $ref: '../events/order-cancelled.v1.schema.json'
+      examples:
+        - name: paiement-refuse
+          payload:
+            $ref: '../events/examples/order-cancelled.v1.json'
+    PaymentAuthorized:
+      name: PaymentAuthorized
+      payload:
+        $ref: '../events/payment-authorized.v1.schema.json'
+    DeliveryCreated:
+      name: DeliveryCreated
+      payload:
+        $ref: '../events/delivery-created.v1.schema.json'
+    DeliveryPickedUp:
+      name: DeliveryPickedUp
+      payload:
+        $ref: '../events/delivery-picked-up.v1.schema.json'
+    CancelOrder:
+      name: CancelOrder
+      title: Annuler une commande
+      payload:
+        $ref: '../events/cancel-order.v1.schema.json'
+      examples:
+        - name: paiement-refuse
+          payload:
+            $ref: '../events/examples/cancel-order.v1.json'
+    CompleteOrder:
+      name: CompleteOrder
+      title: Clôturer une commande livrée
+      payload:
+        $ref: '../events/complete-order.v1.schema.json'
+      examples:
+        - name: livree
+          payload:
+            $ref: '../events/examples/complete-order.v1.json'

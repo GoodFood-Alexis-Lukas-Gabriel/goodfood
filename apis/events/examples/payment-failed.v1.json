@@ -1,0 +1,13 @@
+{
+  "eventId": "0194f3a2-6400-7000-8000-000000000005",
+  "eventType": "PaymentFailed",
+  "eventVersion": 1,
+  "correlationId": "c0a8012e-demo-parcours-1",
+  "orderId": "0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90",
+  "occurredAt": "2026-12-18T12:30:02Z",
+  "payload": {
+    "paymentId": "7d9c1f04-3b52-4e0a-9f6e-2a81c5d7e310",
+    "failure": "DECLINED",
+    "reason": "CARD_LIMIT_EXCEEDED"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "eventId": "0194f3a2-6c00-7000-8000-000000000010",
+  "eventType": "DeliveryFailed",
+  "eventVersion": 1,
+  "correlationId": "c0a8012e-demo-parcours-1",
+  "orderId": "0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90",
+  "occurredAt": "2026-12-18T12:30:09Z",
+  "payload": {
+    "reason": "ADDRESS_OUT_OF_AREA"
+  }
+}

@@ -1,0 +1,10 @@
+# Seuls global.json et src/ entrent dans l'image (voir Dockerfile).
+**/bin/
+**/obj/
+tests/
+TestResults/
+.config/
+*.md
+.env
+.env.*
+*.env

@@ -4,9 +4,18 @@
 # refuse de démarrer, avec une raison, avant d'avoir changé quoi que ce soit.
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : start-cluster.sh et
-# deploy-goodfood.sh, dans infra/minikube/, et le script à venir de GF-98.
+# deploy-goodfood.sh, dans infra/minikube/, et start-jenkins.sh, dans
+# infra/jenkins/.
 
 EXIT_PRECHECK_REFUSED=3 # un contrôle refuse le démarrage ; rien n'a été modifié
+
+# Marge laissée au système en plus de la mémoire demandée : celle que minikube
+# conseille de garder sur la mémoire totale (minikube v1.39.0,
+# cmd/minikube/cmd/start.go#validateRequestedMemorySize). require_free_memory
+# l'applique à la mémoire libre et refuse de démarrer en dessous (décision 4 de
+# GF-64, ligne « Cluster Minikube » de docs/consignes-et-decisions.md) : quand une
+# machine Linux manque de mémoire, le noyau tue des programmes, Docker compris.
+MEMORY_MARGIN_MIB=1024
 
 # Tous les refus passent par ici : un refus dit sa raison et ne change rien.
 # Ne pas l'appeler dans un `$(…)` : exit n'y quitterait que le sous-shell.
@@ -46,5 +55,63 @@ require_pinned_version() {
   if [ "$found_version" != "$expected_version" ]; then
     refuse_start "$tool $found_version trouvé, $expected_version attendu ($settings_file).
 Installer $expected_version : $download_page"
+  fi
+}
+
+# require_docker_answering <README qui dit comment l'installer>
+# Garde la mémoire totale de Docker, en octets, dans docker_memory_bytes :
+# require_free_memory la compare à la demande. La valeur sert dans un calcul,
+# donc une réponse vide ou qui n'est pas un nombre entier vaut aussi un refus.
+require_docker_answering() {
+  local readme_file="$1"
+  local docker_refusal="Docker ne répond pas pour ton utilisateur. Voir « Prérequis » dans $readme_file."
+  if ! docker_memory_bytes="$(docker info --format '{{.MemTotal}}')"; then
+    refuse_start "$docker_refusal"
+  fi
+  case "$docker_memory_bytes" in
+    "" | *[!0-9]*) refuse_start "$docker_refusal" ;;
+  esac
+}
+
+# require_free_memory <Mio demandés> [<autre sortie, ajoutée à la fin du refus>]
+# Refuse quand la mémoire libre, ou celle de Docker, ne couvre pas la demande plus
+# MEMORY_MARGIN_MIB. À appeler après require_docker_answering, qui remplit
+# docker_memory_bytes.
+require_free_memory() {
+  local requested_memory_mib="$1" other_way_out="${2:-}"
+  local required_memory_mib=$((requested_memory_mib + MEMORY_MARGIN_MIB))
+
+  # MemAvailable (en Kio) se lit sous Linux. macOS n'a pas de /proc/meminfo, et
+  # le runtime de Git Bash n'y écrit pas MemAvailable
+  # (msys2-runtime, winsup/cygwin/fhandler/proc.cc#format_proc_meminfo).
+  local available_memory_kib="" field value
+  if [ -r /proc/meminfo ]; then
+    while read -r field value _; do
+      if [ "$field" = "MemAvailable:" ]; then
+        available_memory_kib="$value"
+        break
+      fi
+    done </proc/meminfo
+  fi
+  if [ -z "$available_memory_kib" ]; then
+    echo "Mémoire libre non mesurée sur ce système."
+  else
+    local available_memory_mib=$((available_memory_kib / 1024))
+    if [ "$available_memory_mib" -lt "$required_memory_mib" ]; then
+      refuse_start "Mémoire libre : $available_memory_mib Mio, pour $required_memory_mib demandés ($requested_memory_mib, plus $MEMORY_MARGIN_MIB de marge pour le système).
+Libérer de la mémoire$other_way_out"
+    fi
+    echo "Mémoire libre : $available_memory_mib Mio, pour $required_memory_mib demandés avec la marge."
+  fi
+
+  # Docker Desktop fait tourner Docker dans une machine virtuelle qui n'a, par
+  # défaut, que la moitié de la mémoire du PC. Sous Windows avec WSL 2, cette
+  # limite ne se règle pas dans Docker Desktop, mais dans .wslconfig
+  # (docs.docker.com/desktop/settings-and-maintenance/settings, « Resources » ;
+  # learn.microsoft.com/windows/wsl/wsl-config, clé memory).
+  local docker_memory_mib=$((docker_memory_bytes / 1024 / 1024))
+  if [ "$docker_memory_mib" -lt "$required_memory_mib" ]; then
+    refuse_start "Docker n'a que $docker_memory_mib Mio en tout, pour $required_memory_mib demandés avec la marge.
+Donner plus de mémoire à Docker (réglages de Docker Desktop ; sous Windows avec WSL 2, clé memory de .wslconfig)$other_way_out"
   fi
 }

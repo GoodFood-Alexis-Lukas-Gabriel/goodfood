@@ -9,8 +9,8 @@
 # venir de GF-67, GF-68 et GF-78. Ne recopier aucune de ces valeurs ailleurs :
 # charger ce fichier.
 #
-# Seuls les CPU et la mémoire dépendent de la machine (le runner de la CD n'a
-# que 2 CPU). Une valeur déjà donnée dans l'environnement passe avant celle
+# Seuls les CPU et la mémoire dépendent de la machine (la CD n'en donne que
+# 2 CPU). Une valeur déjà donnée dans l'environnement passe avant celle
 # d'ici, sans modifier ce fichier :
 #   GOODFOOD_MINIKUBE_CPUS=2 GOODFOOD_MINIKUBE_MEMORY_MIB=4096
 # Les versions, le driver, le runtime, le CNI et les addons restent les mêmes

@@ -1,0 +1,85 @@
+# Valeurs par défaut du sous-chart Order Service.
+# Le chart parent (GF-65) pourra les surcharger sous la clé « order-service ».
+
+replicaCount: 1
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/order-service
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Ports du conteneur. Ils sont transmis au service par variables d'environnement :
+# changer une valeur ici suffit, sans toucher à l'image.
+ports:
+  # API, publiée par la gateway sous /orders/** et /customers/*/orders (GF-28).
+  http: 8080
+  # Gestion : /metrics, lu par Prometheus directement sur le pod, jamais par la gateway.
+  management: 8081
+
+service:
+  type: ClusterIP
+  port: 8080
+
+auth:
+  # URL du realm Keycloak qui émet les jetons (GF-30). À aligner avec le nom du service Keycloak.
+  authority: http://keycloak:8080/realms/goodfood
+  # Keycloak en HTTP à l'intérieur du cluster : la récupération des clés n'est pas en HTTPS.
+  requireHttpsMetadata: false
+
+database:
+  # Secret Kubernetes créé hors Git (GF-67), qui porte la chaîne de connexion PostgreSQL.
+  # Exemple : kubectl create secret generic order-db --from-literal=connection-string='Host=...;Password=...'
+  existingSecret: order-db
+  connectionStringKey: connection-string
+
+migration:
+  # Job lancé avant chaque installation et mise à jour : migrations, une seule fois
+  # pour tout le déploiement (et non par pod).
+  enabled: true
+  backoffLimit: 3
+
+catalog:
+  # Adresse de Catalog Service dans le cluster, sans la gateway (décision D-17).
+  baseUrl: http://catalog-service:8080/
+  # Au-delà, la création de commande répond 503 (limite DL-13).
+  timeoutSeconds: 5
+
+rabbitmq:
+  # false : le service démarre sans broker ; OrderPlaced attend dans l'outbox.
+  enabled: true
+  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
+  # Exemple : kubectl create secret generic order-rabbitmq --from-literal=uri='amqp://order-service:...@rabbitmq:5672/'
+  existingSecret: order-rabbitmq
+  uriKey: uri
+  # Délai avant un nouvel essai, et nombre d'essais avant la DLQ (apis/asyncapi/README.md).
+  retryDelayMilliseconds: 5000
+  maxRetries: 3
+
+metrics:
+  # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
+  prometheusAnnotations: true
+
+# Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /health/ready
+    periodSeconds: 5
+    failureThreshold: 3
+  startup:
+    path: /health/live
+    periodSeconds: 2
+    failureThreshold: 30
