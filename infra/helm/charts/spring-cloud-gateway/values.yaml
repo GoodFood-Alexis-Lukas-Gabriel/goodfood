@@ -1,0 +1,57 @@
+# Valeurs par défaut du sous-chart de la gateway.
+# Le chart parent (infra/helm) les remplace sous la clé « spring-cloud-gateway ».
+
+# publicUrl et webOrigin, les adresses communes à tous les charts, se donnent dans le chart parent.
+# Ce bloc reste vide, mais il doit être là : sans lui, quand elles manquent, Helm s'arrête sur
+# « nil pointer » au lieu de dire laquelle donner.
+global: {}
+
+replicaCount: 1
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/spring-cloud-gateway
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Ports du conteneur, transmis à la gateway par variables d'environnement.
+ports:
+  # API et pages de connexion, les seules que le Service publie.
+  http: 8080
+  # Gestion : /actuator/health et /actuator/prometheus, lus directement sur le pod.
+  management: 8081
+
+keycloak:
+  # Adresse de Keycloak dans le cluster : la gateway y lit les clés qui vérifient les jetons, et y
+  # prend les pages de connexion.
+  uri: http://keycloak:8080
+
+metrics:
+  # Annotations lues par Prometheus pour trouver les métriques sur le pod (GF-78).
+  prometheusAnnotations: true
+
+# Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
+# Mesuré hors du cluster : 207 Mio au repos (docs/recherches/gateway-and-keycloak.md, §8).
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+# Aucune ne dépend de Keycloak ni des services : l'un d'eux en panne ne doit pas couper toute l'API.
+probes:
+  liveness:
+    path: /livez
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    periodSeconds: 5
+    failureThreshold: 3
+  startup:
+    path: /livez
+    periodSeconds: 2
+    failureThreshold: 30

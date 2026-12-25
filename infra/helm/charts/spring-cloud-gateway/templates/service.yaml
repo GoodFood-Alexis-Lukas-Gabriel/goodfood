@@ -1,0 +1,18 @@
+# Expose seulement le port de l'API : le port de gestion (métriques, état de santé) reste joignable
+# sur le pod, mais rien ne le publie.
+apiVersion: v1
+kind: Service
+metadata:
+  # Sans le nom de la release, contrairement aux services : la commande qui ouvre GoodFood
+  # (infra/minikube/README.md) le nomme ainsi.
+  name: spring-cloud-gateway
+  labels:
+    {{- include "spring-cloud-gateway.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "spring-cloud-gateway.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

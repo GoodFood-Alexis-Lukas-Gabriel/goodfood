@@ -120,8 +120,8 @@ bash infra/minikube/deploy-goodfood.sh
 Le script installe les bases et RabbitMQ ([`infra/data/`](../data/README.md)), puis tous les services de
 la branche qui ont un chart dans `infra/helm/charts/`. Il attend qu'ils soient prêts, et que ceux qui se
 servent de RabbitMQ lisent leur file (une minute au plus). Il affiche enfin les images installées et d'où
-elles viennent. Le relancer met le cluster à jour : les données, les messages et les mots de passe
-restent.
+elles viennent, puis la commande qui [ouvre GoodFood](#ouvrir-goodfood). Le relancer met le cluster à
+jour : les données, les messages et les mots de passe restent.
 
 Au premier lancement, il tire aussi au hasard les trois Secrets de Keycloak, le serveur de connexion : le
 compte de sa console, le mot de passe des comptes de démonstration et la clé qui signe les jetons. Les
@@ -223,6 +223,31 @@ minikube kubectl -p <profil> -- --context <profil> -n <namespace> logs rabbitmq-
 « Successfully changed password for user » s'affiche à chaque démarrage de RabbitMQ : ce n'est pas une
 panne.
 
+## Ouvrir GoodFood
+
+GoodFood n'a qu'une porte d'entrée, la gateway : elle donne accès aux services et à la page de connexion.
+Le script affiche à la fin la commande qui l'ouvre sur ce PC. La lancer, et garder le terminal ouvert :
+
+```bash
+minikube kubectl -p <profil> -- --context <profil> -n <namespace> port-forward svc/spring-cloud-gateway 8080:8080
+```
+
+GoodFood répond alors sur `http://localhost:8080`, depuis ce PC seulement. Il n'y a pas de page d'accueil :
+sans jeton, la gateway répond `401`. Pour vérifier qu'elle est là :
+
+```bash
+curl -i http://localhost:8080/orders/1
+```
+
+- **Le port 8080 du PC doit être libre.** Un autre port ne marche pas : cette adresse est écrite dans
+  chaque jeton, et la gateway refuse un jeton qui en porte une autre.
+- **Plus rien ne répond ?** La commande s'arrête quand le pod de la gateway est recréé, par exemple après
+  une mise à jour. La relancer.
+- **Se connecter** : les comptes et leur mot de passe sont dans
+  [`infra/keycloak/`](../keycloak/README.md#les-comptes-de-démonstration).
+- **Depuis un téléphone Android** branché en USB (pas encore essayé) : lancer aussi
+  `adb reverse tcp:8080 tcp:8080`. Sur le téléphone, `http://localhost:8080` mène alors à ce PC.
+
 ## Se servir du cluster
 
 - **`kubectl` et Helm** visent ce cluster dès que le script a fini. Pour y revenir depuis un autre
@@ -232,16 +257,17 @@ panne.
 - **`kubectl` absent, trop ancien ou trop récent** : écrire `minikube kubectl -p <profil> --` à la
   place de `kubectl`. Il doit être à une version mineure près de celle du cluster
   ([règle de Kubernetes](https://kubernetes.io/releases/version-skew-policy/#kubectl)).
-- **Ouvrir un service depuis son PC** : l'adresse du cluster (`minikube ip`) ne répond pas avec Docker
-  Desktop ni avec Docker rootless. Passer par l'une de ces deux commandes, et garder le terminal ouvert :
+- **Ouvrir un seul service, sans la gateway**, par exemple pour chercher une panne : l'adresse du cluster
+  (`minikube ip`) ne répond pas avec Docker Desktop ni avec Docker rootless. Passer par l'une de ces deux
+  commandes, et garder le terminal ouvert :
 
   ```bash
-  minikube service <service> -n <namespace> --url -p <profil>
-  kubectl port-forward -n <namespace> svc/<service> 8080:80
+  minikube service <release>-<service> -n <namespace> --url -p <profil>
+  kubectl port-forward -n <namespace> svc/<release>-<service> 8180:8080
   ```
 
-  La première affiche l'adresse à ouvrir. La seconde ouvre `http://localhost:8080`, si le service
-  écoute sur le port 80.
+  La première affiche l'adresse à ouvrir. La seconde ouvre `http://localhost:8180`, et laisse le port 8080
+  du PC à la gateway.
 - **Voir les files et les messages** : [la console de RabbitMQ](../data/README.md#ouvrir-la-console-de-rabbitmq).
 - **Arrêter** le cluster, en gardant ses données : `minikube stop -p <profil>`.
 - **Effacer** le cluster et ses données : `minikube delete -p <profil>`.

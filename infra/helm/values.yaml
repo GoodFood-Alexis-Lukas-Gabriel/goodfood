@@ -1,10 +1,10 @@
 # Valeurs qui remplacent celles des charts de charts/, rangées sous le nom de chaque service.
 # Helm accepte celles d'un service qui n'est pas encore là.
 
-# Helm donne « global » à tous les charts : ces deux adresses ne s'écrivent qu'ici.
+# Helm donne « global » à tous les charts : ces deux adresses ne se règlent qu'ici.
 global:
   # Celle que le navigateur et le téléphone ouvrent, connexion comprise. Keycloak l'écrit dans
-  # chaque jeton.
+  # chaque jeton. Toujours avec le port, et sans « / » à la fin.
   publicUrl: http://localhost:8080
   # Celle de l'appli web pendant le développement : Keycloak y renvoie après la connexion.
   webOrigin: http://localhost:5173

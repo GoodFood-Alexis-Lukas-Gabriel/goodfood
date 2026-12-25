@@ -10,6 +10,9 @@ Charts Helm (umbrella + sous-charts par service).
 |---|---|---|
 | [`charts/catalog-service`](charts/catalog-service) | Catalog Service (ASP.NET Core) | GF-36 |
 | [`charts/order-service`](charts/order-service) | Order Service (ASP.NET Core) | GF-40 |
+| [`charts/payment-service`](charts/payment-service) | Payment Service (Django) | GF-49 |
+| [`charts/keycloak`](charts/keycloak) | Keycloak, le serveur de connexion ([infra/keycloak](../keycloak/README.md)) | GF-30 |
+| [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
 `infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
@@ -54,4 +57,21 @@ par défaut). L'umbrella la remplace par `http://goodfood-catalog-service:8080/`
 ```bash
 helm lint --strict charts/order-service
 helm template order charts/order-service
+```
+
+### spring-cloud-gateway
+
+Même structure qu'`order-service`, sans base, sans RabbitMQ et sans `Job` de migration. La gateway ne lit
+aucun Secret. Ce qui change :
+
+- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant : la
+  [commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) le nomme ainsi ;
+- l'adresse publique et celle du site web viennent de `global`, dans [`values.yaml`](values.yaml). Sans
+  elles, le rendu s'arrête avec un message qui dit laquelle donner ;
+- les adresses des cinq services se déduisent du nom de la release. Un service pas encore installé ne
+  gêne pas : la gateway répond `503` à sa place.
+
+```bash
+helm lint --strict charts/spring-cloud-gateway
+helm template goodfood .    # avec tous les autres : seul, il n'a pas les deux adresses
 ```

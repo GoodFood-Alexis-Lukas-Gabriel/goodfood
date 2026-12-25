@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Installe GoodFood dans le cluster Minikube avec Helm, en deux releases l'une
 # après l'autre : les bases et RabbitMQ (infra/data), puis tous les services de la
-# branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ.
-# Les postes de l'équipe et la CD lancent ce même script.
+# branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ, puis
+# affiche les images installées et, si la gateway est là, la commande qui ouvre
+# GoodFood. Les postes de l'équipe et la CD lancent ce même script.
 #
 #   bash infra/minikube/deploy-goodfood.sh [--build <service>]... [options de Helm]
 #
@@ -41,6 +42,7 @@ source infra/startup-checks.sh
 
 IMAGE_PULL_SECRET=ghcr-pull
 RABBITMQ_POD=rabbitmq-0
+GATEWAY_SERVICE=spring-cloud-gateway
 # De quoi réessayer plusieurs fois : les services le font toutes les 5 secondes.
 QUEUE_READER_TIMEOUT_SECONDS=60
 
@@ -486,6 +488,26 @@ print_installed_images() {
   fi
 }
 
+# L'adresse publique ne s'ouvre qu'avec une commande qui reste lancée : le script la
+# montre au lieu de la lancer. Elle nomme le contexte et le namespace, pour marcher
+# quel que soit le cluster courant de kubectl.
+print_public_address_command() {
+  local gateway_port public_url local_port
+  gateway_port="$(cluster_kubectl get service "$GATEWAY_SERVICE" --ignore-not-found \
+    --output=jsonpath='{.spec.ports[0].port}')"
+  if [ -z "$gateway_port" ]; then
+    return # pas de gateway dans cette branche : rien à ouvrir
+  fi
+  public_url="$(cluster_helm get values "$GOODFOOD_RELEASE" --all --output=json |
+    jq -r '.global.publicUrl' | tr -d '\r')"
+  # Keycloak écrit cette adresse dans chaque jeton : le PC doit ouvrir le même port.
+  local_port="${public_url##*:}"
+
+  printf '\n%s\n\n' "Pour ouvrir GoodFood sur $public_url, lancer cette commande et garder le terminal ouvert :"
+  echo "  minikube kubectl -p $GOODFOOD_MINIKUBE_PROFILE -- --context $GOODFOOD_MINIKUBE_PROFILE -n $GOODFOOD_NAMESPACE port-forward svc/$GATEWAY_SERVICE $local_port:$gateway_port"
+  printf '\n%s\n' "Le port $local_port de ce PC doit être libre. La suite : « Ouvrir GoodFood » dans $readme_file."
+}
+
 services_to_build=""
 while [ "${1:-}" = "--build" ]; do
   if [ $# -lt 2 ]; then
@@ -538,3 +560,4 @@ give_pull_secret_to_pods
 install_services "$@"
 wait_for_queue_readers
 print_installed_images
+print_public_address_command
