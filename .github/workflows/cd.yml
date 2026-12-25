@@ -136,7 +136,7 @@ jobs:
           GOODFOOD_MINIKUBE_CPUS: '2'
           GOODFOOD_MINIKUBE_MEMORY_MIB: '3072'
 
-      - uses: azure/setup-helm@v4.3.1
+      - uses: azure/setup-helm@v5.1.0
         with:
           version: ${{ steps.cluster-settings.outputs.helm-version }}
 
