@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installe GoodFood dans le cluster Minikube avec Helm, en deux releases l'une
-# après l'autre : les bases et RabbitMQ (infra/data), puis tous les services de la
-# branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ, puis
+# après l'autre : les bases, RabbitMQ et Redis (infra/data), puis tous les services de
+# la branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ, puis
 # affiche les images installées et, si la gateway est là, la commande qui ouvre
 # GoodFood. Les postes de l'équipe et la CD lancent ce même script.
 #
@@ -540,7 +540,7 @@ print_installed_images() {
       | .spec.template.spec.containers[].image' | tr -d '\r')"
   echo
   if [ -z "$images" ]; then
-    echo "Installé dans le cluster $GOODFOOD_MINIKUBE_PROFILE : les bases et RabbitMQ, mais aucun service."
+    echo "Installé dans le cluster $GOODFOOD_MINIKUBE_PROFILE : les bases, RabbitMQ et Redis, mais aucun service."
     return
   fi
 

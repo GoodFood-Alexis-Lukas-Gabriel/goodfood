@@ -1,4 +1,4 @@
-# Valeurs par défaut du chart des bases et de RabbitMQ.
+# Valeurs par défaut du chart des bases, de RabbitMQ et de Redis.
 
 # Une instance PostgreSQL par ligne :
 #   <nom du Secret et du Service>: <nom de la base et du compte>
@@ -20,6 +20,25 @@ postgresql:
     limits:
       cpu: 500m
       memory: 256Mi
+
+# Le cache de Catalog. Sans disque : redémarré, il est vide.
+redis:
+  # Nom du Secret et du Service, que lit le chart de Catalog (redis.existingSecret).
+  name: catalog-redis
+  account: catalog
+  image: redis:8.12.2-alpine
+  # Sous la limite de mémoire du pod : au-delà, Kubernetes l'arrêterait.
+  maxMemory: 80mb
+  # Réglages du client .NET ; délais en millisecondes. Ceux par défaut dépassent les 5 s qu'Order laisse à
+  # Catalog. Catalog les lit à son démarrage : après un changement, recréer ses pods.
+  clientOptions: abortConnect=false,connectRetry=1,connectTimeout=500,syncTimeout=250,tiebreaker=,configChannel=
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
 
 rabbitmq:
   # La version essayée. « -management » : l'image qui contient la console.

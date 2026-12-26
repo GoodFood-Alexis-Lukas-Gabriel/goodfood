@@ -117,8 +117,8 @@ Une fois le cluster démarré :
 bash infra/minikube/deploy-goodfood.sh
 ```
 
-Le script installe les bases et RabbitMQ ([`infra/data/`](../data/README.md)), puis tous les services de
-la branche qui ont un chart dans `infra/helm/charts/`. Il attend qu'ils soient prêts, et que ceux qui se
+Le script installe les bases, RabbitMQ et Redis ([`infra/data/`](../data/README.md)), puis tous les services
+de la branche qui ont un chart dans `infra/helm/charts/`. Il attend qu'ils soient prêts, et que ceux qui se
 servent de RabbitMQ lisent leur file (une minute au plus). Il affiche enfin les images installées et d'où
 elles viennent, puis la commande qui [ouvre GoodFood](#ouvrir-goodfood). Le relancer met le cluster à
 jour : les données, les messages et les mots de passe restent.
@@ -386,7 +386,7 @@ kubectl get pods -n <namespace> --watch
 
 ## Les Secrets du cluster
 
-Aucun n'est dans Git : `deploy-goodfood.sh` ou le chart des bases les crée dans le cluster, et ils y restent d'un
+Aucun n'est dans Git : `deploy-goodfood.sh` ou le chart `infra/data` les crée dans le cluster, et ils y restent d'un
 lancement à l'autre.
 
 | Secret | Créé par | Lu par | Le changer |
@@ -397,6 +397,7 @@ lancement à l'autre.
 | `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
 | `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
 | `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
+| `catalog-redis` | Le chart `infra/data`, au hasard | Redis et Catalog | [Changer le mot de passe de Redis](#changer-le-mot-de-passe-de-redis) |
 | `notification-mailjet`, facultatif | Le script, avec les quatre valeurs données | Notification Service, avec `mailjet` | [Envoyer de vrais e-mails](#envoyer-de-vrais-e-mails) |
 | `payment-stripe`, facultatif | Le script, avec les deux valeurs données | Payment, avec `stripe` | [Payer avec Stripe](#payer-avec-stripe) |
 
@@ -447,6 +448,26 @@ Avec la base de Catalog pour exemple, et les mêmes options que d'habitude à ch
 3. Coller les lignes de [Avant de lancer les commandes suivantes](../data/README.md#avant-de-lancer-les-commandes-suivantes),
    puis suivre [Redonner à une base le mot de passe de son Secret](../data/README.md#redonner-à-une-base-le-mot-de-passe-de-son-secret).
    Les données restent.
+
+### Changer le mot de passe de Redis
+
+1. Effacer son Secret :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret catalog-redis
+   ```
+
+2. Relancer le script, avec les mêmes options que d'habitude : `bash infra/minikube/deploy-goodfood.sh`. Il finit bien,
+   et Redis redémarre avec le nouveau mot de passe. Catalog garde l'ancien et répond sans cache. Le script ne le signale
+   pas ; une fois le cache écrit (GF-106), le journal de Catalog le dira : « Cache backend read failure ».
+3. Recréer les pods de Catalog :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-catalog-service
+   ```
+
+Pour changer un délai (`redis.clientOptions`, dans [`infra/data/values.yaml`](../data/values.yaml)), les étapes 2 et 3
+suffisent.
 
 ### Si un secret a fuité
 

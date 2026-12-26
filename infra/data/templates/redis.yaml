@@ -1,0 +1,120 @@
+{{- define "goodfood-data.redis.selectorLabels" -}}
+app.kubernetes.io/name: redis
+app.kubernetes.io/instance: {{ .Values.redis.name }}
+{{- end }}
+
+{{- /* Le fichier que Redis lit à son démarrage. */}}
+{{- define "goodfood-data.redis.config" -}}
+# Un cache : rien sur un disque, et un redémarrage le vide.
+save ""
+# Plein, il efface ce qui n'a pas servi depuis le plus longtemps.
+maxmemory {{ .maxMemory }}
+maxmemory-policy allkeys-lru
+# Le compte « default » n'a pas de mot de passe : sans cette ligne, tout pod entrerait.
+user default off
+# Lire, écrire, effacer, se connecter ; rien administrer, aucun script. « info » : le client .NET et la mesure du cache.
+user {{ .account }} on #{{ .password | sha256sum }} ~* resetchannels -@all +@read +@write -@scripting +@connection -@dangerous +info
+{{- end }}
+
+{{- $name := .Values.redis.name }}
+{{- $account := .Values.redis.account }}
+{{- /* Tiré à la première installation, puis relu dans le Secret, comme ceux des bases. */}}
+{{- $password := randAlphaNum 32 }}
+{{- with lookup "v1" "Secret" .Release.Namespace $name }}
+{{- $password = .data.password | b64dec }}
+{{- end }}
+{{- $config := include "goodfood-data.redis.config" (dict "account" $account "password" $password "maxMemory" .Values.redis.maxMemory) }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  annotations:
+    # Gardé par « helm uninstall » : un Catalog qui tourne encore se connecte avec.
+    helm.sh/resource-policy: keep
+# data plutôt que stringData : même raison que rabbitmq-definitions (rabbitmq.yaml).
+data:
+  username: {{ $account | b64enc }}
+  password: {{ $password | b64enc }}
+  connection-string: {{ printf "%s:6379,user=%s,password=%s,%s" $name $account $password .Values.redis.clientOptions | b64enc }}
+  redis.conf: {{ $config | b64enc }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+spec:
+  selector:
+    {{- include "goodfood-data.redis.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+# Un Deployment, pas un StatefulSet comme les bases : il n'y a pas de disque à garder.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "goodfood-data.redis.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "goodfood-data.redis.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/part-of: goodfood
+      annotations:
+        # Redis ne lit ce fichier qu'à son démarrage : un mot de passe changé recrée le pod.
+        checksum/config: {{ $config | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # 999 et 1000 : le compte et le groupe redis de l'image.
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          imagePullPolicy: IfNotPresent
+          # Sans le script de l'image, qui charge des modules inutiles ici.
+          command: ["redis-server", "/etc/redis/redis.conf"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          readinessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: redis
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          volumeMounts:
+            - name: config
+              mountPath: /etc/redis
+              readOnly: true
+      volumes:
+        - name: config
+          secret:
+            secretName: {{ $name }}
+            # Ce fichier seulement : il ne contient que l'empreinte du mot de passe.
+            items:
+              - key: redis.conf
+                path: redis.conf
+            defaultMode: 0440

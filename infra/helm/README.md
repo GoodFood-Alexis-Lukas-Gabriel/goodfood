@@ -16,7 +16,7 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
-`infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
+`infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ, Redis et les Secrets
 (`infra/data`) : voir [infra/minikube/README.md](../minikube/README.md).
 
 ### catalog-service
@@ -26,6 +26,11 @@ Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé a
 Son nom et sa clé sont dans `database.existingSecret` et `database.connectionStringKey`
 (par défaut `catalog-db` et `connection-string`). Sans valeur, le rendu échoue avec un message
 explicite.
+
+Facultatif : le Secret `catalog-redis` (`redis.existingSecret`), avec l'adresse du cache, créé avec Redis par
+[`infra/data`](../data/README.md#redis-le-cache-de-catalog). S'il n'existe pas, Catalog démarre et marche sans
+cache. Pour couper le cache, donner le nom d'un Secret qui n'existe pas : ajouter
+`--set catalog-service.redis.existingSecret=aucun` à la commande du [déploiement](../minikube/README.md#déployer).
 
 Le chart déploie :
 
@@ -97,8 +102,8 @@ RabbitMQ. Ce qui change par rapport aux autres :
 
 Deux Secrets, créés hors Git :
 
-- `notification-rabbitmq` (`rabbitmq.existingSecret`), l'adresse de RabbitMQ. Le chart des bases le crée, avec le
-  compte du service ;
+- `notification-rabbitmq` (`rabbitmq.existingSecret`), l'adresse de RabbitMQ. Le chart
+  [`infra/data`](../data/README.md) le crée, avec le compte du service ;
 - `notification-mailjet` (`email.existingSecret`), lu seulement quand `email.provider` vaut `mailjet`. Par défaut,
   `mock` : aucun e-mail ne part. Comment le créer :
   [Envoyer de vrais e-mails](../minikube/README.md#envoyer-de-vrais-e-mails).

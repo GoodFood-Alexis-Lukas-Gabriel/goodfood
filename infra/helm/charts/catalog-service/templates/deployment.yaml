@@ -43,6 +43,13 @@ spec:
             - name: Auth__RequireHttpsMetadata
               value: {{ .Values.auth.requireHttpsMetadata | quote }}
             {{- include "catalog-service.databaseEnv" . | nindent 12 }}
+            - name: ConnectionStrings__Redis
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "redis.existingSecret est obligatoire (Secret créé par infra/data)" .Values.redis.existingSecret }}
+                  key: {{ .Values.redis.connectionStringKey }}
+                  # Sans ce Secret, Catalog démarre et marche sans cache.
+                  optional: true
           lifecycle:
             preStop:
               sleep:

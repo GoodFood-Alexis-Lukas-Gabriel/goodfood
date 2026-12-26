@@ -51,7 +51,7 @@ shutdownDelaySeconds: 5
 resources:
   requests:
     # La 2e copie part à 400m, soit 40 % de la limite et non 80 : demander 1000m porterait le total
-    # à 5 350m, pour 4 CPU.
+    # à 5 375m, pour 4 CPU.
     cpu: 500m
     memory: 256Mi
   limits:
