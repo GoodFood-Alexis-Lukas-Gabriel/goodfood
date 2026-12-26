@@ -1,0 +1,64 @@
+# Valeurs par défaut du sous-chart Notification Service.
+# Le chart parent (infra/helm) les remplace sous la clé « notification-service ».
+# Pas de « replicaCount » : le service n'a qu'un pod (templates/deployment.yaml dit pourquoi).
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/notification-service
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Port du conteneur, transmis au service par une variable d'environnement : /actuator/health et
+# /actuator/prometheus, lus directement sur le pod. Personne d'autre n'appelle ce service.
+port: 8081
+
+email:
+  # mock : rien ne part, une ligne dans le journal. mailjet : de vrais e-mails, tous à l'adresse de démonstration
+  # (« Envoyer de vrais e-mails » dans infra/minikube/README.md).
+  provider: mock
+  # Les deux clés de Mailjet et les deux adresses. Lu seulement avec mailjet ; créé par
+  # infra/minikube/deploy-goodfood.sh quand on lui donne ces valeurs.
+  existingSecret: notification-mailjet
+
+rabbitmq:
+  # L'adresse amqp:// avec son mot de passe. Créé avec le compte du service (rabbitmq.accounts, infra/data/values.yaml).
+  existingSecret: notification-rabbitmq
+  uriKey: uri
+  # Attente avant un nouvel essai, et nombre de nouveaux essais avant la DLQ (apis/asyncapi/README.md).
+  # Changer l'attente demande aussi de supprimer la file .retry (« Changer l'attente avant un nouvel essai », README du
+  # service).
+  retryDelay: 5s
+  maxRetries: 3
+
+metrics:
+  # Annotations lues par Prometheus pour trouver les métriques sur le pod (GF-78).
+  prometheusAnnotations: true
+
+java:
+  # Part de la mémoire du conteneur que Java prend pour ses objets. Le reste va à son code, à ses threads et au réseau.
+  maxRamPercentage: 35
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi
+
+probes:
+  # En échec quand l'écoute de la file s'est arrêtée pour de bon : Kubernetes relance le pod.
+  liveness:
+    path: /actuator/health/liveness
+    periodSeconds: 10
+    failureThreshold: 3
+  # « Prêt » veut dire connecté à RabbitMQ. Mailjet en panne n'y change rien.
+  readiness:
+    path: /actuator/health/readiness
+    periodSeconds: 5
+    failureThreshold: 3
+  startup:
+    path: /actuator/health/liveness
+    periodSeconds: 2
+    failureThreshold: 30

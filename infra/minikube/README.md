@@ -179,6 +179,50 @@ sa base restent. Les tables et les files, elles, ne reviennent pas en arrière :
   script s'arrête sur elle, « Toujours aucun lecteur … ». [Plus bas](#rabbitmq-refuse-un-service), quoi
   faire dans les deux cas.
 
+### Envoyer de vrais e-mails
+
+Par défaut, Notification Service n'envoie rien : elle écrit une ligne dans son journal. Pour de vrais e-mails, il
+faut un compte Mailjet, avec une adresse qui envoie validée chez lui
+([recherche](../../docs/recherches/mailjet-emails.md#offre-gratuite)). La première fois, taper ses clés et les deux
+adresses, puis déployer. Sous macOS, taper d'abord `bash`, puis coller les lignes une par une : son terminal ne lit pas
+`read -p` de la même façon.
+
+```bash
+# read -s : ce qui est tapé ne s'affiche pas. Les clés ne vont ni dans Git ni dans l'historique du terminal.
+read -rsp 'Clé API : ' MAILJET_API_KEY; echo
+read -rsp 'Clé secrète : ' MAILJET_API_SECRET; echo
+read -rp 'Adresse qui envoie : ' MAILJET_SENDER
+read -rp 'Adresse de démonstration : ' MAILJET_DEMO_RECIPIENT
+export MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
+bash infra/minikube/deploy-goodfood.sh --set notification-service.email.provider=mailjet
+```
+
+Chaque commande passée envoie alors un e-mail, toujours à l'adresse de démonstration (décision D-47 du
+[livret](../../docs/livret-scrum.md)).
+
+- **Les fois suivantes**, la dernière ligne suffit : le cluster garde les quatre valeurs dans son Secret
+  `notification-mailjet`.
+- **Revenir au simulateur** : relancer le script sans l'option. Donc, pour garder les vrais e-mails, la redonner à
+  chaque lancement, même pour essayer un autre service.
+- **Changer une clé ou une adresse** : effacer ce Secret, refaire les commandes du dessus, puis relancer le pod, qui
+  ne lit ses réglages qu'à son démarrage :
+
+  ```bash
+  minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret notification-mailjet
+  # ici, les commandes du dessus
+  minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-notification-service
+  ```
+
+### Éteindre Notification
+
+```bash
+bash infra/minikube/deploy-goodfood.sh --set notification-service.enabled=false
+```
+
+C'est un bonus : les commandes passent sans elle. Sa file reste dans RabbitMQ, et garde leurs messages. Relancer le
+script sans l'option la rallume : elle traite alors ceux qui attendaient. Pour qu'ils partent en vrais e-mails, redonner
+`--set notification-service.email.provider=mailjet` : sinon, le simulateur les traite et rien ne part.
+
 ### Si le déploiement échoue
 
 Un refus finit par « Rien n'a été modifié. » et dit quoi faire. Après un échec, le script affiche les
@@ -190,7 +234,7 @@ panne comme pour un téléchargement trop long.
 |---|---|---|
 | Un pod `…-migrate-…` en `Error` | Une migration a raté : aucun service n'a été mis à jour. | Lire son journal. |
 | Un autre pod en `CrashLoopBackOff` ou en `Error`, ou `Running` mais `0/1` | Ce service ne démarre pas ; les autres tournent. | Lire son journal. Relancer n'y change rien. |
-| Un pod en `CreateContainerConfigError`, avec « secret "…" not found » | Le service lit un Secret que rien ne crée : une étape de son ajout manque. | Ajouter sa base, son compte RabbitMQ ou son autre Secret ([étapes 2 à 4](../../docs/ci-cd.md#ajouter-un-service-au-cluster)), puis relancer. |
+| Un pod en `CreateContainerConfigError`, avec « secret "…" not found » | Le service lit un Secret que rien ne crée : une étape de son ajout manque. Pour `notification-mailjet`, ce sont les valeurs de Mailjet. | [Donner ces valeurs](#envoyer-de-vrais-e-mails). Pour un autre, ajouter sa base, son compte RabbitMQ ou son autre Secret ([étapes 2 à 4](../../docs/ci-cd.md#ajouter-un-service-au-cluster)), puis relancer. |
 | `ErrImagePull` ou `ImagePullBackOff`, avec « 403 Forbidden », « unauthorized » ou « denied » | Le jeton est faux ou expiré, ou l'organisation refuse les jetons classiques. Le script ne le redemande pas tout seul. | [Changer le jeton](#le-jeton-github-au-premier-lancement). |
 | `ErrImagePull` ou `ImagePullBackOff`, avec « not found » | La CD n'a pas publié d'image pour ce commit. | Attendre la fin de la CD. Si elle a échoué, prendre un commit de `dev` dont la CD est verte : `GOODFOOD_IMAGE_TAG=sha-<commit> bash infra/minikube/deploy-goodfood.sh`. |
 | Un pod encore en `ContainerCreating`, sans erreur d'image | Le téléchargement est trop long. | Relancer. |
@@ -203,7 +247,9 @@ panne comme pour un téléchargement trop long.
 
 #### RabbitMQ refuse un service
 
-Un service se dit prêt dès que sa base répond, même quand RabbitMQ le refuse. La raison est dans le
+Order et Payment se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
+elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
+aussi avoir l'air saine. La raison est dans le
 journal de RabbitMQ, plus claire que dans celui du service. Le script la montre quand une file reste sans
 lecteur. Pour la chercher à un autre moment, par exemple quand un service ne publie rien :
 

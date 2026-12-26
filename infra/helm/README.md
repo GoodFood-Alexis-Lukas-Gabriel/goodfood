@@ -13,6 +13,7 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/payment-service`](charts/payment-service) | Payment Service (Django) | GF-49 |
 | [`charts/keycloak`](charts/keycloak) | Keycloak, le serveur de connexion ([infra/keycloak](../keycloak/README.md)) | GF-30 |
 | [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
+| [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
 `infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
@@ -74,4 +75,28 @@ aucun Secret. Ce qui change :
 ```bash
 helm lint --strict charts/spring-cloud-gateway
 helm template goodfood .    # avec tous les autres : seul, il n'a pas les deux adresses
+```
+
+### notification-service
+
+Un seul `Deployment`, sans `Service`, base ni `Job` : personne n'appelle ce service, il lit ses messages dans
+RabbitMQ. Ce qui change par rapport aux autres :
+
+- **un seul pod**, écrit dans le template, l'ancien arrêté avant le nouveau : il retient en mémoire les
+  messages déjà traités (décision D-45 du [livret](../../docs/livret-scrum.md)) ;
+- un seul port, 8081, pour les sondes et les métriques ;
+- **on peut l'éteindre** : il est déclaré dans [`Chart.yaml`](Chart.yaml), avec `notification-service.enabled`
+  ([comment](../minikube/README.md#éteindre-notification)).
+
+Deux Secrets, créés hors Git :
+
+- `notification-rabbitmq` (`rabbitmq.existingSecret`), l'adresse de RabbitMQ. Le chart des bases le crée, avec le
+  compte du service ;
+- `notification-mailjet` (`email.existingSecret`), lu seulement quand `email.provider` vaut `mailjet`. Par défaut,
+  `mock` : aucun e-mail ne part. Comment le créer :
+  [Envoyer de vrais e-mails](../minikube/README.md#envoyer-de-vrais-e-mails).
+
+```bash
+helm lint --strict charts/notification-service
+helm template notification charts/notification-service
 ```

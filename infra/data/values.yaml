@@ -60,3 +60,9 @@ rabbitmq:
       configure: '^(goodfood\.(events|commands|dlx)|payment-service\.commands(\.retry|\.dlq)?)$'
       write: '^(amq\.default|goodfood\.(events|dlx)|payment-service\.commands(\.dlq)?)$'
       read: '^(goodfood\.(commands|dlx)|payment-service\.commands(\.retry)?)$'
+    # Il écoute les événements des autres et n'en publie aucun : pas de droit d'écrire dans goodfood.events.
+    notification-service:
+      secret: notification-rabbitmq
+      configure: '^(goodfood\.(events|dlx)|notification-service\.events(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.dlx|notification-service\.events(\.dlq)?)$'
+      read: '^(goodfood\.(events|dlx)|notification-service\.events(\.retry)?)$'

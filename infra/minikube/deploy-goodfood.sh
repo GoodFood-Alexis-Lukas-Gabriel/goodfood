@@ -24,6 +24,11 @@
 #   GHCR_USER, GHCR_TOKEN  compte GitHub et jeton pour télécharger ces images ;
 #                          sinon, le script les demande au clavier. Lus seulement
 #                          quand le cluster ne les a pas déjà
+#   MAILJET_API_KEY, MAILJET_API_SECRET, MAILJET_SENDER, MAILJET_DEMO_RECIPIENT
+#                          pour que Notification Service envoie de vrais e-mails,
+#                          avec --set notification-service.email.provider=mailjet :
+#                          les quatre, ou aucune. Lues seulement quand le cluster ne
+#                          les a pas déjà
 #
 # Les contrôles de départ passent tous avant le premier changement. Un refus sort
 # avec le code EXIT_PRECHECK_REFUSED, défini dans infra/startup-checks.sh ; une
@@ -41,6 +46,7 @@ source "$settings_file"
 source infra/startup-checks.sh
 
 IMAGE_PULL_SECRET=ghcr-pull
+MAILJET_SECRET=notification-mailjet
 RABBITMQ_POD=rabbitmq-0
 GATEWAY_SERVICE=spring-cloud-gateway
 # De quoi réessayer plusieurs fois : les services le font toutes les 5 secondes.
@@ -239,6 +245,37 @@ require_ghcr_credentials() {
   fi
 }
 
+# require_mailjet_settings [options de Helm]
+# Refuse une partie seulement des quatre valeurs de Mailjet, et de vrais e-mails
+# demandés sans elles : Helm attendrait cinq minutes un pod à qui son Secret manque.
+# Ne voit que la forme du README, --set : ni un fichier de valeurs (-f), ni --set-json.
+require_mailjet_settings() {
+  local variable given_variables="" missing_variables=""
+  for variable in MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT; do
+    if [ -n "${!variable:-}" ]; then
+      given_variables="$given_variables $variable"
+    else
+      missing_variables="$missing_variables $variable"
+    fi
+  done
+
+  if secret_exists "$MAILJET_SECRET"; then
+    if [ -n "$given_variables" ]; then
+      echo "Pas lu :$given_variables. Le cluster a déjà les valeurs de Mailjet. Pour en changer : « Envoyer de vrais e-mails » dans $readme_file."
+    fi
+    return
+  fi
+
+  local real_emails_requested=no
+  case "$*" in
+    *notification-service.email.provider=mailjet*) real_emails_requested=yes ;;
+  esac
+  if [ -n "$missing_variables" ] && { [ -n "$given_variables" ] || [ "$real_emails_requested" = yes ]; }; then
+    refuse_start "Pour envoyer de vrais e-mails, il manque dans l'environnement :$missing_variables.
+Donner les quatre valeurs, ou aucune pour garder le simulateur : « Envoyer de vrais e-mails » dans $readme_file."
+  fi
+}
+
 # Construit l'image de chaque service de --build et la charge dans le cluster.
 # Elle y passe par un fichier au nom fixe : par son nom, minikube garderait sur le
 # poste une copie de chaque construction (~/.minikube/cache/images). `image load`
@@ -298,6 +335,18 @@ create_keycloak_secrets_if_missing() {
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 |
     jq -Rn '[inputs | rtrimstr("\r") | select(startswith("-----") | not)] | join("") | select(. != "") | {"private-key": .}' |
     create_secret keycloak-signing-key
+}
+
+# Sans ces valeurs, pas de Secret : Notification Service garde son simulateur.
+# require_mailjet_settings a vérifié qu'elles sont là toutes les quatre, ou aucune.
+create_mailjet_secret_if_given() {
+  if [ -n "${MAILJET_API_KEY:-}" ] && ! secret_exists "$MAILJET_SECRET"; then
+    jq -n '{"api-key": env.MAILJET_API_KEY, "api-secret": env.MAILJET_API_SECRET,
+            sender: env.MAILJET_SENDER, "demo-recipient": env.MAILJET_DEMO_RECIPIENT}' |
+      create_secret "$MAILJET_SECRET"
+    echo "Notification Service ne s'en sert qu'avec --set notification-service.email.provider=mailjet."
+  fi
+  unset MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
 }
 
 # Pods qui ne sont ni prêts ni finis. Un Job raté laisse un pod par essai : seul le
@@ -416,8 +465,8 @@ print_missing_queue_readers() {
   echo "Que faire : « Si le déploiement échoue » dans $readme_file."
 }
 
-# Un service se dit prêt dès que sa base répond : `helm --wait` ne voit pas celui
-# que RabbitMQ refuse. Un lecteur sur sa file, si.
+# Order et Payment se disent prêts dès que leur base répond : `helm --wait` ne voit
+# pas que RabbitMQ les refuse. Un lecteur sur leur file, si.
 # Deux limites, qui ne touchent aucun service aujourd'hui : celui qui ne ferait que
 # publier n'a pas de file, et serait attendu pour rien ; celui qui a deux files passe
 # dès que l'une est lue, même si RabbitMQ a refusé de créer l'autre.
@@ -549,12 +598,14 @@ require_cluster_answering
 choose_images
 require_published_images
 require_environment_values
+require_mailjet_settings "$@"
 require_ghcr_credentials
 
 build_and_load_images
 create_namespace_if_missing
 create_image_pull_secret_if_missing
 create_keycloak_secrets_if_missing
+create_mailjet_secret_if_given
 install_release "$GOODFOOD_DATA_RELEASE" infra/data
 give_pull_secret_to_pods
 install_services "$@"

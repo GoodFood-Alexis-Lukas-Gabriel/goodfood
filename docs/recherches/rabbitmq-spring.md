@@ -110,8 +110,8 @@ disponibilité inclut la connexion à RabbitMQ (groupe `readiness` =
 | Mot de passe refusé | pas relevé | non | l'application sort avec le code 1 après 7 s (essayé le 23/12) |
 | Droit d'écrire dans `goodfood.dlx` absent, sans nos files | 503 | non | aucune file ; le démarrage échoue après 34 s, puis l'application sort avec le code 1 après 94 s : avec `correlated`, Spring garde ses fils de confirmation 60 s (essayé le 23/12) |
 | Échange déclaré autrement, RabbitMQ déjà là, sans nos files | 503 | non | l'application sort avec le code 1, en 30 à 45 s (mesuré avant `correlated` ; sans doute une minute de plus depuis, comme à la ligne d'avant) |
-| Même refus, mais nos files existent déjà | pas relevé | pas relevé | l'application démarre en 18 s et reste debout ; des lignes `PRECONDITION_FAILED` nomment l'échange (essayé le 23/12 avec `goodfood.dlx` en `fanout`, arrêtée à la main au bout de 70 s) |
-| Même refus, mais RabbitMQ arrive **après** l'application | 200 | **oui** | l'écoute s'arrête pour de bon, aucune file : chaque message est perdu, même une fois le conflit corrigé |
+| Même refus, mais nos files existent déjà | 200 | oui | l'application démarre en 18 à 23 s et lit sa file ; des lignes `PRECONDITION_FAILED` nomment l'échange. Pareil si RabbitMQ arrive après elle (essayé le 25/12 dans le cluster, `goodfood.dlx` en `fanout`) |
+| Même refus, sans nos files, et RabbitMQ arrive **après** l'application | 200 | **oui** | l'écoute s'arrête pour de bon, aucune file : chaque message est perdu, même une fois le conflit corrigé |
 
 La dernière ligne est le piège : la santé RabbitMQ de Boot ne regarde que la
 connexion. Une petite classe suffit pour le voir, `ListenerHealthIndicator`.
@@ -276,11 +276,12 @@ logging.structured.format.console: ecs              # JSON ; le contenu du MDC y
   dernière erreur (`ConnectionFactory.java`, l.1395-1416). Un mot de passe refusé
   s'affiche alors `Connection refused`, et l'application attend sans fin. Avec une
   seule adresse, elle s'arrête en disant `ACCESS_REFUSED` (essayé le 23/12).
-- Aucun chart RabbitMQ n'existe encore dans le dépôt (GF-65).
+- Le chart des bases (GF-65) crée le compte et ce Secret, depuis l'entrée
+  `notification-service` d'`infra/data/values.yaml`.
 
 **Droits du compte RabbitMQ**, trouvés en les retirant un par un. Avec ces trois
-expressions, le premier démarrage et les suivants passaient sans refus (essayé
-avec l'ancien nom de la file, remplacé ici par le nouveau) :
+expressions, le premier démarrage et les suivants passent sans refus (essayé avec
+l'ancien nom de la file, puis dans le cluster avec le nouveau) :
 
 ```
 configure ^(goodfood\.(events|dlx)|notification-service\.events(\.retry|\.dlq)?)$
@@ -300,7 +301,26 @@ read      ^(goodfood\.(events|dlx)|notification-service\.events(\.retry)?)$
 repos, 193 Mio au plus après deux rafales de 200 messages, 136 Mio de tas, aucun
 arrêt forcé ; prêt 8 s après le lancement. Demander 256 Mio et limiter à 384
 laisse de la marge. Le prototype ne gardait pas les `eventId` et personne ne
-lisait ses métriques.
+lisait ses métriques. Le vrai service, dans le cluster avec les mêmes limites :
+180 à 235 Mio au plus après quelques messages, environ 150 Mio au repos, prêt en
+8 à 9 s.
+
+### Essais dans le cluster (25/12/2026)
+
+Sur un cluster Minikube jetable, avec le script de l'équipe et tous les services
+construits depuis la branche :
+
+- **Une vraie commande** passée par la gateway arrive à Notification : e-mail
+  simulé, et dans son journal le `correlationId` donné à la gateway.
+- **Un compte RabbitMQ de plus** fait redémarrer RabbitMQ : le message en attente
+  dans la DLQ y est toujours.
+- **Mailjet injoignable** (une règle réseau bloque la sortie) : 3 nouveaux essais,
+  puis la DLQ. Le pod reste prêt et ne redémarre pas.
+- **Éteinte** par `notification-service.enabled=false` : les autres pods ne
+  bougent pas, une commande passe, son message attend. Rallumée, elle le traite.
+- **Écoute arrêtée pour de bon** (dernière ligne du tableau des démarrages) :
+  Kubernetes relance le conteneur 58 s après la commande qui rallume RabbitMQ
+  (un seul passage). Le conflit corrigé, il lit de nouveau sa file.
 
 ### Tests
 
@@ -313,7 +333,7 @@ lisait ses métriques.
 - Raccourcir le délai de reprise par propriété (200 ms à l'essai).
 - Date écrite par .NET : `2026-12-22T19:30:15.1234567+00:00` passe le schéma et se
   lit en `Instant` (essayé avec Jackson 3). C'est la forme attendue d'après le
-  code d'Order ; aucun message d'Order n'a encore été lu.
+  code d'Order ; un vrai message d'Order a été lu dans le cluster le 25/12.
 - CI : `detect-modules.sh` reconnaît un `pom.xml`, puis `ci.yml` lance
   `mvn -B verify` en JDK 21. Les runners `ubuntu-latest` ont Docker : les 125
   tests d'Order, qui lancent aussi des conteneurs, y passent
@@ -332,7 +352,7 @@ lisait ses métriques.
   `rabbitmq:4.4-management` ; topologie, reprises, DLQ, sondes, métriques,
   validation de schéma, puis démarrages, refus, droits, adresse, arrêt et mémoire.
 - Service lancé sur un poste et ses tests, le 23/12/2026 (GF-61), avec la même
-  image (RabbitMQ 4.4.2).
+  image (RabbitMQ 4.4.2), puis dans un cluster Minikube jetable le 25/12 (GF-63).
 - Code d'`amqp-client` 5.37.1, archive des sources sur Maven Central.
 - Maven Central (`maven-metadata.xml`, BOM `spring-boot-dependencies` 4.2.1,
   POM des starters 4.0.11, 4.1.4, 4.2.1) et
@@ -354,8 +374,7 @@ lisait ses métriques.
 
 ## Limites
 
-- Non essayé : image Docker finale, chart, démarrage dans Minikube, redémarrage
-  du pod par Kubernetes, message réellement publié par Order.
+- Non essayé : un vrai envoi par Mailjet depuis le cluster.
 - Quorum queues non évaluées (Order utilise des files classiques).
 
 ## Pourra resservir pour
