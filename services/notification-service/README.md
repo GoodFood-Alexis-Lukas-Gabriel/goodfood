@@ -6,7 +6,8 @@ messages l'attendent dans sa file. Stack : **Java 21, Spring Boot 4.2, Spring AM
 D-48 du [livret Scrum](../../docs/livret-scrum.md)).
 
 > **État** : l'e-mail « commande reçue » (GF-62). Par défaut, rien ne part : un simulateur écrit une ligne dans le journal à
-> la place de Mailjet. L'image et le chart arrivent avec GF-63, les e-mails « annulée » et « livrée » avec GF-100.
+> la place de Mailjet. Le service tourne dans le cluster avec les autres (GF-63). Les e-mails « annulée » et « livrée »
+> arrivent avec GF-100.
 
 ## Organisation
 
@@ -14,6 +15,7 @@ D-48 du [livret Scrum](../../docs/livret-scrum.md)).
 notification-service/
 ├── pom.xml                                   dépendances et outils (détecté par la CI)
 ├── env.example                               modèle de configuration locale
+├── Dockerfile                                image, construite par la CD
 ├── src/main/resources/
 │   ├── application.yaml                      RabbitMQ, port, état de santé, journal
 │   ├── templates/order-received.html         l'e-mail « commande reçue »
@@ -94,6 +96,19 @@ mvn test -Dtest=OrderEventContractTest
 # Seulement l'e-mail, sans Docker : l'aperçu est dans target/email-preview/order-received.html, à ouvrir dans un navigateur
 mvn test -Dtest=OrderReceivedEmailTest
 ```
+
+### Lancer le service dans le cluster
+
+Avec tous les autres services, depuis la racine du dépôt :
+
+```bash
+bash infra/minikube/deploy-goodfood.sh --build notification-service
+```
+
+Le guide de [`infra/minikube`](../../infra/minikube/README.md) dit comment préparer le cluster,
+[envoyer de vrais e-mails](../../infra/minikube/README.md#envoyer-de-vrais-e-mails) et
+[éteindre ce service](../../infra/minikube/README.md#éteindre-notification). Ses réglages sont dans
+[son chart](../../infra/helm/charts/notification-service/values.yaml).
 
 ### Lancer le service seul et lui envoyer un message
 
@@ -266,6 +281,13 @@ sed 's/"eventId": "..../"eventId": "0000/; s/"eventVersion": 1/"eventVersion": 2
    rm /tmp/dlq.json /tmp/message.json
    ```
 
+**Dans le cluster**, les étapes 1, 3 et 4 se font dans la
+[console de RabbitMQ](../../infra/data/README.md#ouvrir-la-console-de-rabbitmq), onglet *Queues and Streams* :
+
+- étape 1 : ouvrir la DLQ, `notification-service.events.dlq`, puis *Get messages* ;
+- étape 3 : ouvrir `notification-service.events`, puis *Publish message*, avec le contenu du message dans *Payload* ;
+- étape 4 : dans la DLQ, *Get messages* encore, avec *Ack Mode* sur *Automatic ack*.
+
 Seul le contenu repart, sans ses en-têtes : avec `x-retry-count`, le message n'aurait plus droit qu'à un seul essai. Il va
 dans notre file, et non dans `goodfood.events`, que d'autres services écoutent aussi.
 
@@ -289,6 +311,22 @@ RabbitMQ ne change pas les réglages d'une file qui existe déjà. Changer `NOTI
 3. Relancer le service avec la nouvelle valeur : il recrée la file.
 
 Sans la deuxième étape, le service marche mais garde l'ancien délai. Seules des lignes `PRECONDITION_FAILED` le montrent.
+
+**Dans le cluster**, les mêmes étapes, depuis la racine du dépôt (`<profil>` et `<namespace>` : dans
+[`cluster-settings.sh`](../../infra/minikube/cluster-settings.sh)) :
+
+```bash
+bash infra/minikube/deploy-goodfood.sh --set notification-service.enabled=false
+minikube kubectl -p <profil> -- --context <profil> -n <namespace> exec rabbitmq-0 -- \
+  rabbitmqctl delete_queue notification-service.events.retry --if-empty
+bash infra/minikube/deploy-goodfood.sh --set notification-service.rabbitmq.retryDelay=10s
+```
+
+Avec de vrais e-mails, ajouter à la dernière commande `--set notification-service.email.provider=mailjet` : sinon, le
+simulateur traite les commandes passées entre-temps, et leurs e-mails ne partent pas.
+
+Changer aussi la valeur dans [son chart](../../infra/helm/charts/notification-service/values.yaml), sinon le lancement
+suivant redemande l'ancienne attente, que RabbitMQ refuse. Revenir en arrière demande les mêmes étapes.
 
 ## Savoir si le service va bien
 

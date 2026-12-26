@@ -34,3 +34,8 @@ spring-cloud-gateway:
   resources:
     requests:
       cpu: 25m
+
+notification-service:
+  resources:
+    requests:
+      cpu: 25m
