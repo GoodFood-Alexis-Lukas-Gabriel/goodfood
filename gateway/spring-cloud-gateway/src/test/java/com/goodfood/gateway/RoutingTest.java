@@ -34,7 +34,7 @@ class RoutingTest extends GatewayTest {
         "/orders/1,                 ORDER,    /orders/1",
         "/customers/1/orders,       ORDER,    /customers/1/orders",
         "/payments/webhooks/stripe, PAYMENT,  /webhooks/stripe",
-        "/delivery/deliveries/mine, DELIVERY, /deliveries/mine",
+        "/delivery/deliveries/1,    DELIVERY, /deliveries/1",
         "/saga/1,                   SAGA,     /1",
         "/realms/goodfood/account,  KEYCLOAK, /realms/goodfood/account",
         "/resources/login/img.png,  KEYCLOAK, /resources/login/img.png",

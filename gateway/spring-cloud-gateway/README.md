@@ -6,8 +6,8 @@ puis transmet la requête au bon service. Stack : **Java 21, Spring Boot 4.2, Sp
 
 > **État** : les routes, le jeton exigé, le CORS, l'identifiant de corrélation et les erreurs (GF-28) ; les pages de
 > connexion de Keycloak, le contrôle du destinataire du jeton, l'image et le
-> [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29). La gateway ne regarde pas encore le rôle de la
-> personne (GF-31).
+> [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29) ; le rôle exigé pour les missions du livreur et le
+> passage des webhooks Stripe (GF-31, GF-90).
 
 ## Organisation
 
@@ -51,9 +51,10 @@ Pour lire ce code sans connaître Spring :
 Le préfixe reste quand il nomme la ressource (`orders`), il part quand il nomme le service (`catalog`). Pour ajouter une
 route : `application.yaml`, puis une ligne dans `RoutingTest`.
 
-Tous ces chemins demandent un jeton, sauf ceux de Keycloak : c'est là qu'on l'obtient. La gateway relaie ses pages et n'y
-ajoute que l'identifiant de corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration (`/admin`),
-ni le realm qui la protège (`/realms/master`).
+Tous ces chemins demandent un jeton, sauf deux : les webhooks Stripe (`POST /payments/webhooks/stripe`), car Stripe n'en a
+pas et Payment vérifie leur signature ; et les pages de Keycloak, car c'est là qu'on l'obtient. La gateway relaie ces pages
+et n'y ajoute que l'identifiant de corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration
+(`/admin`), ni le realm qui la protège (`/realms/master`).
 
 Une appli web ne peut pas lire le profil de la personne sur l'adresse `userinfo` de Keycloak : avant cet appel, le
 navigateur demande la permission par une requête `OPTIONS`, et la gateway y répond à la place de Keycloak, sans la donner.
@@ -67,6 +68,10 @@ Le nom et l'e-mail sont déjà dans le jeton d'identité (`id_token`), reçu à 
 - **Le jeton** : un texte signé par Keycloak, qui dit qui est la personne. La gateway vérifie sa signature, l'adresse qui
   l'a émis, son expiration et son destinataire : Keycloak y écrit la liste des services auxquels il est destiné (`aud`), et
   `spring-cloud-gateway` doit en être. Le service le revérifie, puis contrôle le rôle et le propriétaire.
+- **Le rôle, pour les missions du livreur seulement** : `GET /delivery/deliveries/available`, `GET /delivery/deliveries/mine`
+  et tout `POST` sous `/delivery/deliveries/` demandent `COURIER`. Un client peut donc suivre sa livraison, pas en accepter
+  une. Delivery revérifie ce rôle. Pour toutes les autres routes, seul le service connaît la règle (décision D-43 du
+  [livret](../../docs/livret-scrum.md)).
 - **Le site web qui appelle (CORS)** : dans un navigateur, seul le site `WEB_ORIGIN` a le droit d'appeler l'API.
   `curl` et l'appli mobile ne sont pas concernés. Pour ses pages, Keycloak applique ses propres règles.
 - **L'identifiant de corrélation** (`X-Correlation-Id`) : gardé s'il est reçu, créé sinon. Il est dans la réponse, chez le
@@ -83,6 +88,7 @@ autre `title`, vient du service : la gateway la transmet telle quelle.
 | `400` | aucun, réponse vide | Adresse refusée par sécurité (`//`, `..` ou `;`), ou mal formée (barre verticale ou `%` non encodé) | Corriger l'adresse |
 | `401` | Authentification requise | Pas de jeton | Ajouter l'en-tête `Authorization: Bearer <jeton>` |
 | `401` | Jeton refusé | Jeton expiré, abîmé, émis par une autre adresse que `PUBLIC_URL`, ou pas destiné à la gateway (`aud`) | En demander un neuf, puis vérifier `PUBLIC_URL`, puis les audiences du [realm](../../infra/keycloak/README.md) |
+| `403` | Accès refusé | Mission du livreur demandée sans le rôle `COURIER` | Se connecter avec un compte de livreur |
 | `403` | aucun, réponse vide | Un navigateur appelle depuis un autre site que `WEB_ORIGIN` | Vérifier `WEB_ORIGIN` |
 | `404` | Route inconnue | Aucune route pour ce chemin | Relire le tableau des routes |
 | `405`, `406` | Requête refusée | `/livez` ou `/readyz` appelé avec `POST`, `PUT`, `PATCH` ou `DELETE`, ou avec un en-tête `Accept` qui exclut le JSON | Corriger la méthode ou `Accept` |

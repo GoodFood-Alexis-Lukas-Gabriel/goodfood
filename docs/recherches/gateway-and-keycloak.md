@@ -583,7 +583,9 @@ Chaîne de sécurité de l'API (celle des pages de Keycloak est à part, §3) :
   jeton répond `403` au lieu de `401` (essayé) ;
 - `permitAll` sur `/actuator/health/**`, `/actuator/prometheus` et la **route des
   webhooks Stripe** (AUTH-1 : seule sa signature la protège) ;
-- `hasRole("COURIER")` sur `/delivery/missions/**`, `authenticated()` ailleurs ;
+- `hasRole("COURIER")` sur les missions du livreur (`/delivery/deliveries/available`,
+  `/mine` et tous les `POST` : les chemins que Delivery a retenus),
+  `authenticated()` ailleurs ;
 - en-têtes CORS autorisés : `Authorization`, `Content-Type`, `X-Correlation-Id`,
   et ceux que les contrats ajoutent (`Idempotency-Key` pour Order).
 
@@ -608,9 +610,9 @@ comportements de Boot (essayé avec de faux services) :
   sort alors sous `org.springframework.web.HttpLogging`.
 
 **Contrôle d'accès dans les services (GF-31).** Order refuse déjà en `403` la
-commande d'un autre client, et Catalog le rôle `COURIER` (D-13). Il reste le
-`COURIER` sur `/delivery/missions/**`, à faire dans Delivery **et** dans la
-gateway.
+commande d'un autre client, et Catalog le rôle `COURIER` (D-13). Le `COURIER` sur
+les missions du livreur est vérifié dans Delivery (branche de Lukas) **et** dans
+la gateway (fait le 26/12/2026, D-43).
 
 **WebSocket.** Un navigateur ne peut pas poser `Authorization` sur un
 WebSocket : la gateway le refuserait en `401`. Et l'origine du web doit être
