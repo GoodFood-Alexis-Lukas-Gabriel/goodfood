@@ -137,7 +137,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI sur tout l'historique (la vraie barrière). En cas de fuite : le secret est changé (GF-67) | Avant le commit, PR |
+| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI (la vraie barrière) : les nouveaux commits à chaque PR et à chaque push, tout l'historique le lundi et à la main. En cas de fuite : [le secret est changé](../infra/minikube/README.md#si-un-secret-a-fuité) | Avant le commit, PR |
 | DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de chaque image après sa construction, mises à jour de Dependabot | PR, après déploiement, chaque semaine |
 | DEV-3 | Une action de CI tierce modifiée par son auteur | 1×3 | Chaque action, et celles qu'elle appelle, est figée sur un commit par le fichier de verrouillage, que GitHub applique au lancement. Vérifié avant le commit (hook, pour le confort, contournable) et à chaque PR, en ligne, par `verify-actions-lockfile.yml` (la vraie barrière) | Avant le commit, PR |
 | DEV-4 | Réglages du dépôt affaiblis sur la recette : branche `dev` non protégée, `ci-gate` non obligatoire sur `dev` | 1×1 | Contrôle des réglages par l'API GitHub ; un écart ouvre une alerte | Chaque semaine |

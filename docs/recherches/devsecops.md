@@ -26,7 +26,7 @@ Le cours est un atelier « Shift Left » : chercher les failles le plus tôt pos
 La fin du cours ouvre sur « Et ensuite » : signature des images, contrôleur d'admission, sécurité à l'exécution, scan récurrent de l'infrastructure, centralisation des vulnérabilités.
 
 ### Déjà prévu par le POC
-- Secrets : Gitleaks sur tout l'historique (`security.yml`), Trivy avec scanner de secrets.
+- Secrets : Gitleaks (`security.yml`), sur les nouveaux commits à chaque PR et à chaque push, sur tout l'historique le lundi et à la main ; Trivy avec scanner de secrets.
 - SCA et configuration : Trivy fs (CRITICAL/HIGH bloquants), `dependency-review` sur PR.
 - Images : scan Trivy après build dans `cd.yml` (d'après `docs/ci-cd.md`).
 - Qualité statique : SonarQube/SonarCloud avec Quality Gate bloquant (`sonar.yml`, inactif sans `SONAR_TOKEN`).

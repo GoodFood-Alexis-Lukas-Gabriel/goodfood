@@ -7,7 +7,7 @@ name: Security
 #   - scanner les images Docker     -> Trivy image (see cd.yml)
 #   - scanner les secrets           -> Gitleaks + Trivy secret scanner
 #   - limiter les permissions CI    -> permissions: least privilege below
-#   - aucun secret dans Git         -> Gitleaks runs on full history
+#   - aucun secret dans Git         -> Gitleaks: new commits on each PR and push, full history every Monday
 
 on:
   push:
