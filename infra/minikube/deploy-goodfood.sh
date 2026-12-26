@@ -29,6 +29,11 @@
 #                          avec --set notification-service.email.provider=mailjet :
 #                          les quatre, ou aucune. Lues seulement quand le cluster ne
 #                          les a pas déjà
+#   STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET
+#                          pour que Payment passe par Stripe en mode test, avec
+#                          --set payment-service.payment.provider=stripe : les deux,
+#                          ou aucune. Contrôlées à chaque lancement, gardées
+#                          seulement quand le cluster ne les a pas déjà
 #
 # Les contrôles de départ passent tous avant le premier changement. Un refus sort
 # avec le code EXIT_PRECHECK_REFUSED, défini dans infra/startup-checks.sh ; une
@@ -47,6 +52,7 @@ source infra/startup-checks.sh
 
 IMAGE_PULL_SECRET=ghcr-pull
 MAILJET_SECRET=notification-mailjet
+STRIPE_SECRET=payment-stripe
 RABBITMQ_POD=rabbitmq-0
 GATEWAY_SERVICE=spring-cloud-gateway
 # De quoi réessayer plusieurs fois : les services le font toutes les 5 secondes.
@@ -245,13 +251,33 @@ require_ghcr_credentials() {
   fi
 }
 
-# require_mailjet_settings [options de Helm]
-# Refuse une partie seulement des quatre valeurs de Mailjet, et de vrais e-mails
-# demandés sans elles : Helm attendrait cinq minutes un pod à qui son Secret manque.
+# Payment refuse aussi une clé réelle, mais seulement à son démarrage : elle serait
+# déjà dans le cluster. Aucun refus n'affiche la valeur reçue.
+require_stripe_test_values() {
+  local not_a_test_key="STRIPE_API_KEY n'est pas une clé secrète de test (sk_test_… ou rk_test_…)."
+  case "${STRIPE_API_KEY:-}" in
+    "" | sk_test_* | rk_test_*) ;;
+    sk_live_* | rk_live_*)
+      refuse_start "$not_a_test_key
+Une clé réelle ne se met jamais dans ce projet."
+      ;;
+    *) refuse_start "$not_a_test_key" ;;
+  esac
+  case "${STRIPE_WEBHOOK_SECRET:-}" in
+    "" | whsec_*) ;;
+    *) refuse_start "STRIPE_WEBHOOK_SECRET n'est pas un secret de webhook Stripe (whsec_…)." ;;
+  esac
+}
+
+# require_provider_values <Secret> <option de Helm> <section du README> <variables> [options reçues]
+# Refuse une partie seulement des valeurs d'un prestataire, et ce prestataire demandé
+# sans elles : Helm attendrait cinq minutes un pod à qui son Secret manque.
 # Ne voit que la forme du README, --set : ni un fichier de valeurs (-f), ni --set-json.
-require_mailjet_settings() {
+require_provider_values() {
+  local secret="$1" provider_option="$2" readme_section="$3" variables="$4"
+  shift 4
   local variable given_variables="" missing_variables=""
-  for variable in MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT; do
+  for variable in $variables; do
     if [ -n "${!variable:-}" ]; then
       given_variables="$given_variables $variable"
     else
@@ -259,20 +285,20 @@ require_mailjet_settings() {
     fi
   done
 
-  if secret_exists "$MAILJET_SECRET"; then
+  if secret_exists "$secret"; then
     if [ -n "$given_variables" ]; then
-      echo "Pas lu :$given_variables. Le cluster a déjà les valeurs de Mailjet. Pour en changer : « Envoyer de vrais e-mails » dans $readme_file."
+      echo "Pas lu :$given_variables. Le cluster a déjà ces valeurs. Pour en changer : « $readme_section » dans $readme_file."
     fi
     return
   fi
 
-  local real_emails_requested=no
+  local provider_requested=no
   case "$*" in
-    *notification-service.email.provider=mailjet*) real_emails_requested=yes ;;
+    *"$provider_option"*) provider_requested=yes ;;
   esac
-  if [ -n "$missing_variables" ] && { [ -n "$given_variables" ] || [ "$real_emails_requested" = yes ]; }; then
-    refuse_start "Pour envoyer de vrais e-mails, il manque dans l'environnement :$missing_variables.
-Donner les quatre valeurs, ou aucune pour garder le simulateur : « Envoyer de vrais e-mails » dans $readme_file."
+  if [ -n "$missing_variables" ] && { [ -n "$given_variables" ] || [ "$provider_requested" = yes ]; }; then
+    refuse_start "« $readme_section » : il manque dans l'environnement :$missing_variables.
+Donner toutes les valeurs, ou aucune pour garder le simulateur : voir cette section dans $readme_file."
   fi
 }
 
@@ -338,7 +364,7 @@ create_keycloak_secrets_if_missing() {
 }
 
 # Sans ces valeurs, pas de Secret : Notification Service garde son simulateur.
-# require_mailjet_settings a vérifié qu'elles sont là toutes les quatre, ou aucune.
+# require_provider_values a vérifié qu'elles sont là toutes les quatre, ou aucune.
 create_mailjet_secret_if_given() {
   if [ -n "${MAILJET_API_KEY:-}" ] && ! secret_exists "$MAILJET_SECRET"; then
     jq -n '{"api-key": env.MAILJET_API_KEY, "api-secret": env.MAILJET_API_SECRET,
@@ -347,6 +373,17 @@ create_mailjet_secret_if_given() {
     echo "Notification Service ne s'en sert qu'avec --set notification-service.email.provider=mailjet."
   fi
   unset MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
+}
+
+# Sans ces valeurs, pas de Secret : Payment garde son Mock. require_provider_values a
+# vérifié qu'elles sont là toutes les deux, ou aucune.
+create_stripe_secret_if_given() {
+  if [ -n "${STRIPE_API_KEY:-}" ] && ! secret_exists "$STRIPE_SECRET"; then
+    jq -n '{"api-key": env.STRIPE_API_KEY, "webhook-secret": env.STRIPE_WEBHOOK_SECRET}' |
+      create_secret "$STRIPE_SECRET"
+    echo "Payment ne s'en sert qu'avec --set payment-service.payment.provider=stripe."
+  fi
+  unset STRIPE_API_KEY STRIPE_WEBHOOK_SECRET
 }
 
 # Pods qui ne sont ni prêts ni finis. Un Job raté laisse un pod par essai : seul le
@@ -598,7 +635,11 @@ require_cluster_answering
 choose_images
 require_published_images
 require_environment_values
-require_mailjet_settings "$@"
+require_stripe_test_values
+require_provider_values "$MAILJET_SECRET" notification-service.email.provider=mailjet "Envoyer de vrais e-mails" \
+  "MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT" "$@"
+require_provider_values "$STRIPE_SECRET" payment-service.payment.provider=stripe "Payer avec Stripe" \
+  "STRIPE_API_KEY STRIPE_WEBHOOK_SECRET" "$@"
 require_ghcr_credentials
 
 build_and_load_images
@@ -606,6 +647,7 @@ create_namespace_if_missing
 create_image_pull_secret_if_missing
 create_keycloak_secrets_if_missing
 create_mailjet_secret_if_given
+create_stripe_secret_if_given
 install_release "$GOODFOOD_DATA_RELEASE" infra/data
 give_pull_secret_to_pods
 install_services "$@"

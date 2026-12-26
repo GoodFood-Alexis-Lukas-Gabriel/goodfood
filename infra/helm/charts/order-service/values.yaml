@@ -29,8 +29,7 @@ auth:
   requireHttpsMetadata: false
 
 database:
-  # Secret Kubernetes créé hors Git (GF-67), qui porte la chaîne de connexion PostgreSQL.
-  # Exemple : kubectl create secret generic order-db --from-literal=connection-string='Host=...;Password=...'
+  # Secret de la chaîne de connexion PostgreSQL, créé avec la base par infra/data.
   existingSecret: order-db
   connectionStringKey: connection-string
 
@@ -49,8 +48,7 @@ catalog:
 rabbitmq:
   # false : le service démarre sans broker ; OrderPlaced attend dans l'outbox.
   enabled: true
-  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
-  # Exemple : kubectl create secret generic order-rabbitmq --from-literal=uri='amqp://order-service:...@rabbitmq:5672/'
+  # Secret de l'adresse amqp:// avec son mot de passe, créé avec le compte par infra/data.
   existingSecret: order-rabbitmq
   uriKey: uri
   # Délai avant un nouvel essai, et nombre d'essais avant la DLQ (apis/asyncapi/README.md).

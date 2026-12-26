@@ -35,7 +35,7 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 - name: ConnectionStrings__Catalog
   valueFrom:
     secretKeyRef:
-      name: {{ required "database.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.database.existingSecret }}
+      name: {{ required "database.existingSecret est obligatoire (Secret créé par infra/data)" .Values.database.existingSecret }}
       key: {{ .Values.database.connectionStringKey }}
 {{- end -}}
 

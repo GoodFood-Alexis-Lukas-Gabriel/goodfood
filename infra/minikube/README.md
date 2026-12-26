@@ -213,6 +213,44 @@ Chaque commande passée envoie alors un e-mail, toujours à l'adresse de démons
   minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-notification-service
   ```
 
+### Payer avec Stripe
+
+Par défaut, Payment répond avec un Mock, sans appeler Stripe. Pour passer par Stripe, en mode test seulement, il faut
+la clé secrète de test de son propre sandbox et la [Stripe CLI](https://docs.stripe.com/stripe-cli). La première fois,
+taper la clé, puis déployer. Sous macOS, taper d'abord `bash`, puis coller les lignes une par une, comme pour Mailjet.
+
+```bash
+# read -s : ce qui est tapé ne s'affiche pas. La clé ne va ni dans Git ni dans l'historique du terminal.
+read -rsp 'Clé secrète de test : ' STRIPE_API_KEY; echo
+export STRIPE_API_KEY
+STRIPE_WEBHOOK_SECRET="$(stripe listen --print-secret)"; export STRIPE_WEBHOOK_SECRET
+bash infra/minikube/deploy-goodfood.sh --set payment-service.payment.provider=stripe
+```
+
+- **Recevoir les webhooks** : une fois [GoodFood ouvert](#ouvrir-goodfood) dans un autre terminal, lancer dans celui-ci
+  la commande `stripe listen` du [README de Payment](../../services/payment-service/README.md#webhooks-stripe), avec
+  `--forward-to http://localhost:8080/payments/webhooks/stripe`. Elle affiche le secret `whsec_…` : pas de capture
+  d'écran, le dépôt est public. Sans elle, les paiements passent quand même : le webhook ne débloque qu'un paiement
+  resté en attente.
+- **Les fois suivantes** : pour payer, la dernière ligne suffit, car le cluster garde les deux valeurs dans son Secret
+  `payment-stripe`. Pour les webhooks, un terminal neuf n'a plus la clé : refaire `read` et
+  `export STRIPE_API_KEY`, puis `stripe listen`. Son secret reste le même d'un lancement à l'autre
+  ([doc de Stripe](https://docs.stripe.com/cli/listen)).
+- **Revenir au Mock** : relancer le script sans l'option. Donc, pour garder Stripe, la redonner à chaque lancement, même
+  pour essayer un autre service.
+- **Changer une valeur, ou de sandbox** : effacer ce Secret, refaire toutes les commandes du dessus, puis relancer le
+  pod. Sans ce dernier geste, Payment garde les anciennes valeurs. Un autre sandbox a aussi un autre secret de webhook :
+  avec l'ancien, Payment répond `400`.
+
+  ```bash
+  minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret payment-stripe
+  # ici, les commandes du dessus
+  minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-payment-service
+  ```
+
+- **Refus alors qu'on ne veut pas de Stripe** : `STRIPE_API_KEY` est restée dans le terminal, par exemple après les tests
+  de Payment. La retirer : `unset STRIPE_API_KEY STRIPE_WEBHOOK_SECRET`.
+
 ### Éteindre Notification
 
 ```bash
@@ -234,7 +272,7 @@ panne comme pour un téléchargement trop long.
 |---|---|---|
 | Un pod `…-migrate-…` en `Error` | Une migration a raté : aucun service n'a été mis à jour. | Lire son journal. |
 | Un autre pod en `CrashLoopBackOff` ou en `Error`, ou `Running` mais `0/1` | Ce service ne démarre pas ; les autres tournent. | Lire son journal. Relancer n'y change rien. |
-| Un pod en `CreateContainerConfigError`, avec « secret "…" not found » | Le service lit un Secret que rien ne crée : une étape de son ajout manque. Pour `notification-mailjet`, ce sont les valeurs de Mailjet. | [Donner ces valeurs](#envoyer-de-vrais-e-mails). Pour un autre, ajouter sa base, son compte RabbitMQ ou son autre Secret ([étapes 2 à 4](../../docs/ci-cd.md#ajouter-un-service-au-cluster)), puis relancer. |
+| Un pod en `CreateContainerConfigError`, avec « secret "…" not found » | Le service lit un Secret que rien ne crée : une étape de son ajout manque. Pour `notification-mailjet`, ce sont les valeurs de Mailjet ; pour `payment-stripe`, celles de Stripe. | Donner ces valeurs : [Mailjet](#envoyer-de-vrais-e-mails) ou [Stripe](#payer-avec-stripe). Pour un autre, ajouter sa base, son compte RabbitMQ ou son autre Secret ([étapes 2 à 4](../../docs/ci-cd.md#ajouter-un-service-au-cluster)), puis relancer. |
 | `ErrImagePull` ou `ImagePullBackOff`, avec « 403 Forbidden », « unauthorized » ou « denied » | Le jeton est faux ou expiré, ou l'organisation refuse les jetons classiques. Le script ne le redemande pas tout seul. | [Changer le jeton](#le-jeton-github-au-premier-lancement). |
 | `ErrImagePull` ou `ImagePullBackOff`, avec « not found » | La CD n'a pas publié d'image pour ce commit. | Attendre la fin de la CD. Si elle a échoué, prendre un commit de `dev` dont la CD est verte : `GOODFOOD_IMAGE_TAG=sha-<commit> bash infra/minikube/deploy-goodfood.sh`. |
 | Un pod encore en `ContainerCreating`, sans erreur d'image | Le téléchargement est trop long. | Relancer. |
@@ -317,6 +355,88 @@ curl -i http://localhost:8080/orders/1
 - **Voir les files et les messages** : [la console de RabbitMQ](../data/README.md#ouvrir-la-console-de-rabbitmq).
 - **Arrêter** le cluster, en gardant ses données : `minikube stop -p <profil>`.
 - **Effacer** le cluster et ses données : `minikube delete -p <profil>`.
+
+## Les Secrets du cluster
+
+Aucun n'est dans Git : `deploy-goodfood.sh` ou le chart des bases les crée dans le cluster, et ils y restent d'un
+lancement à l'autre.
+
+| Secret | Créé par | Lu par | Le changer |
+|---|---|---|---|
+| `ghcr-pull` | Le script, avec le jeton tapé | Tous les pods | [Le jeton GitHub](#le-jeton-github-au-premier-lancement) |
+| `keycloak-admin`, `keycloak-demo-users`, `keycloak-signing-key` | Le script, au hasard | Keycloak | [La clé et les mots de passe de Keycloak](../keycloak/README.md#la-clé-qui-signe-les-jetons) |
+| `catalog-db`, `order-db`, `payment-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
+| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
+| `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
+| `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
+| `notification-mailjet`, facultatif | Le script, avec les quatre valeurs données | Notification Service, avec `mailjet` | [Envoyer de vrais e-mails](#envoyer-de-vrais-e-mails) |
+| `payment-stripe`, facultatif | Le script, avec les deux valeurs données | Payment, avec `stripe` | [Payer avec Stripe](#payer-avec-stripe) |
+
+Un Secret n'est pas chiffré dans le cluster : qui peut y lancer `kubectl` peut le lire
+([doc de Kubernetes](https://kubernetes.io/docs/concepts/configuration/secret/)).
+
+### Changer un compte RabbitMQ
+
+Pour Order et Payment, quatre étapes. Avec Order pour exemple, et les mêmes options que d'habitude à chaque lancement
+du script :
+
+1. Effacer le Secret du compte :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret order-rabbitmq
+   ```
+
+2. Relancer le script : `bash infra/minikube/deploy-goodfood.sh`. **Il s'arrête en erreur, c'est attendu** : RabbitMQ a
+   redémarré avec le nouveau mot de passe, et le pod du service garde l'ancien. Le script affiche « Toujours aucun
+   lecteur … » après 60 secondes. S'il finit bien, le pod a déjà été recréé avec le nouveau mot de passe : c'est
+   terminé.
+3. Recréer les pods du service :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-order-service
+   ```
+
+4. Relancer le script : cette fois, il finit bien.
+
+Pour les deux autres comptes, les étapes 1 et 2 suffisent, sans erreur :
+
+- `rabbitmq-admin` : aucun service ne s'en sert ;
+- `notification-rabbitmq` : quand RabbitMQ refuse Notification, Kubernetes relance son conteneur, qui lit alors le
+  nouveau mot de passe.
+
+### Changer le mot de passe d'une base
+
+Avec la base de Catalog pour exemple, et les mêmes options que d'habitude à chaque lancement du script :
+
+1. Effacer son Secret :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret catalog-db
+   ```
+
+2. Relancer le script : `bash infra/minikube/deploy-goodfood.sh`. Il s'arrête en erreur, c'est attendu : la base garde
+   l'ancien mot de passe et refuse la migration.
+3. Coller les lignes de [Avant de lancer les commandes suivantes](../data/README.md#avant-de-lancer-les-commandes-suivantes),
+   puis suivre [Redonner à une base le mot de passe de son Secret](../data/README.md#redonner-à-une-base-le-mot-de-passe-de-son-secret).
+   Les données restent.
+
+### Si un secret a fuité
+
+Risque DEV-1 de la [stratégie de tests](../../docs/test-strategy.md#35-développement-et-livraison).
+
+1. **Prévenir l'équipe.** Le dépôt est public : un secret poussé est connu de tous, même sur une branche pas fusionnée.
+2. **Le couper d'abord chez celui qui l'a donné** : [Stripe](https://docs.stripe.com/keys#rolling-keys), avec une
+   expiration immédiate, [Mailjet](https://app.mailjet.com/account/apikeys), ou GitHub, en effaçant le jeton. Les anciens
+   commits restent lisibles sur GitHub, quoi qu'on fasse ensuite.
+3. **Le changer dans le cluster**, avec le [tableau](#les-secrets-du-cluster). Pour un secret de la CI :
+   [ci-cd](../../docs/ci-cd.md#1-secrets-et-variables-settings--secrets-and-variables--actions) §1.
+4. **Le retirer de Git**, selon l'endroit :
+   - **Branche pas fusionnée** : un commit qui retire la clé ne suffit pas, car l'ancien la garde, visible de tous.
+     Réécrire ses commits, puis `git push --force-with-lease`. Ou créer une branche neuve depuis `dev`, y remettre les
+     changements sans la clé ni les anciens commits, ouvrir une autre PR, et effacer l'ancienne branche.
+   - **Déjà dans `dev` ou `main`** : ne pas réécrire, car le force-push y est refusé et des copies existent. Retirer la
+     clé dans une PR. Si Gitleaks la signale, ajouter son empreinte et sa raison dans
+     [`.gitleaksignore`](../../.gitleaksignore), sinon le scan du lundi reste rouge.
 
 ## Si le script s'arrête
 

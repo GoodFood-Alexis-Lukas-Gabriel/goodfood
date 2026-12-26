@@ -6,7 +6,7 @@
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : les scripts de ce
 # dossier, les jobs charts de la CI et deploy-minikube de la CD, et les scripts à
-# venir de GF-67, GF-68 et GF-78. Ne recopier aucune de ces valeurs ailleurs :
+# venir de GF-68 et GF-78. Ne recopier aucune de ces valeurs ailleurs :
 # charger ce fichier.
 #
 # Seuls les CPU et la mémoire dépendent de la machine (la CD n'en donne que
