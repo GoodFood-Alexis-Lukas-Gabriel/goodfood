@@ -1,7 +1,7 @@
 # Image de Payment Service. Contexte de build : ce dossier, comme dans .github/workflows/cd.yml.
 
 # À garder égale à la version d'uv de .github/workflows/ci.yml.
-FROM ghcr.io/astral-sh/uv:0.12.15 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
 # --- Build : dépendances figées par uv.lock ----------------------------------------------
 FROM python:3.13-slim AS build
