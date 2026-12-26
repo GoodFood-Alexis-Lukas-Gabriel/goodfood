@@ -575,23 +575,24 @@ print_installed_images() {
 }
 
 # L'adresse publique ne s'ouvre qu'avec une commande qui reste lancée : le script la
-# montre au lieu de la lancer. Elle nomme le contexte et le namespace, pour marcher
-# quel que soit le cluster courant de kubectl.
+# montre au lieu de la lancer. Elle nomme le profil, pour marcher quel que soit le
+# cluster courant.
 print_public_address_command() {
-  local gateway_port public_url local_port
-  gateway_port="$(cluster_kubectl get service "$GATEWAY_SERVICE" --ignore-not-found \
-    --output=jsonpath='{.spec.ports[0].port}')"
-  if [ -z "$gateway_port" ]; then
+  local gateway_service public_url local_port
+  gateway_service="$(cluster_kubectl get service "$GATEWAY_SERVICE" --ignore-not-found --output=name)"
+  if [ -z "$gateway_service" ]; then
     return # pas de gateway dans cette branche : rien à ouvrir
   fi
   public_url="$(cluster_helm get values "$GOODFOOD_RELEASE" --all --output=json |
     jq -r '.global.publicUrl' | tr -d '\r')"
-  # Keycloak écrit cette adresse dans chaque jeton : le PC doit ouvrir le même port.
+  # Le Service de la gateway porte le port de l'adresse publique, et le tunnel ouvre le même.
   local_port="${public_url##*:}"
 
   printf '\n%s\n\n' "Pour ouvrir GoodFood sur $public_url, lancer cette commande et garder le terminal ouvert :"
-  echo "  minikube kubectl -p $GOODFOOD_MINIKUBE_PROFILE -- --context $GOODFOOD_MINIKUBE_PROFILE -n $GOODFOOD_NAMESPACE port-forward svc/$GATEWAY_SERVICE $local_port:$gateway_port"
-  printf '\n%s\n' "Le port $local_port de ce PC doit être libre. La suite : « Ouvrir GoodFood » dans $readme_file."
+  # --bind-address force le passage par SSH, seul à ouvrir localhost sur tous les postes : sous
+  # Linux, sans lui, minikube peut demander sudo et n'ouvrir que l'adresse du Service.
+  echo "  minikube tunnel -p $GOODFOOD_MINIKUBE_PROFILE --bind-address localhost"
+  printf '\n%s\n' "Le port $local_port de ce PC doit être libre avant de la lancer : s'il est pris, le libérer, puis la relancer. La suite : « Ouvrir GoodFood » dans $readme_file."
 }
 
 services_to_build=""

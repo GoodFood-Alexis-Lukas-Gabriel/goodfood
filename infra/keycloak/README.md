@@ -48,7 +48,8 @@ Personne ne peut créer un autre compte : l'inscription est fermée.
 
 Elle montre les comptes et qui est connecté, et permet de corriger un compte pendant un essai. La gateway
 ne la publie pas : il faut un tunnel direct vers Keycloak, sur le port 8080 du PC, celui dont GoodFood se
-sert aussi. **Arrêter d'abord la commande qui ouvre GoodFood**, et la relancer après.
+sert aussi. **Arrêter d'abord la commande qui ouvre GoodFood.** Après, fermer le tunnel de la console **avant**
+de la relancer : le port encore pris, elle dirait qu'elle a démarré, et GoodFood ne répondrait pas.
 
 La première commande affiche le mot de passe de la console, la seconde ouvre le tunnel, qui n'écoute que sur
 ce PC ; garder le terminal ouvert :
@@ -116,8 +117,6 @@ cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-spring-cloud-gatew
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-order-service"
 ```
-
-La gateway a un pod neuf : relancer la commande qui ouvre GoodFood.
 
 Les mots de passe se changent comme la clé, avec `keycloak-demo-users` ou `keycloak-admin` à la place de
 `keycloak-signing-key`. Les services n'ont alors pas à redémarrer.

@@ -6,11 +6,16 @@
 # une fois les pods du système servis, il en reste 1 050m, et à 100m par pod, tous les
 # services du POC n'y tiendraient pas. Le dépôt est public depuis le 25/12/2026, et son
 # runner a 4 CPU : elles y tiennent aussi.
-# Seule la part réservée baisse : la limite reste celle du chart, un pod peut prendre plus.
+# La limite reste celle du chart : un pod peut prendre plus que sa part réservée.
+#
+# Une seule copie pour Catalog et la gateway (maxReplicas) : à 25m demandés, leur seuil tombe à
+# 20m, et le moindre appel ajouterait des copies dans un cluster de 3 072 Mio.
 #
 # Un service de plus : ajouter ses lignes ici.
 
 catalog-service:
+  autoscaling:
+    maxReplicas: 1
   resources:
     requests:
       cpu: 25m
@@ -31,6 +36,8 @@ keycloak:
       cpu: 25m
 
 spring-cloud-gateway:
+  autoscaling:
+    maxReplicas: 1
   resources:
     requests:
       cpu: 25m
