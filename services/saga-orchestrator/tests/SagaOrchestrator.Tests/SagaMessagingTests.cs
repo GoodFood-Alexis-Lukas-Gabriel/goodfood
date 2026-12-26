@@ -1,165 +1,37 @@
 using System.Collections.Concurrent;
 using System.Text;
-using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
-using RabbitMQ.Client.Events;
-using SagaOrchestrator.Data;
 using SagaOrchestrator.Domain;
 using SagaOrchestrator.Messaging;
-using Testcontainers.PostgreSql;
-using Testcontainers.RabbitMq;
+
+using static SagaOrchestrator.Tests.SagaScenario;
 
 namespace SagaOrchestrator.Tests;
 
 /// <summary>
-/// La Saga complète, avec un vrai PostgreSQL et un vrai RabbitMQ (Docker requis). Le test joue
-/// Order, Payment et Delivery : il publie leurs événements et reçoit les commandes de la Saga
-/// dans sa propre file, liée aux routing keys des commandes.
+/// La Saga complète, un seul pod, avec un vrai PostgreSQL et un vrai RabbitMQ (Docker requis).
 /// </summary>
-public class SagaMessagingFactory : WebApplicationFactory<Program>, IAsyncLifetime
+public class SagaMessagingFactory : SagaTestBroker
 {
-    // Délais courts pour que les tests de délai durent quelques secondes.
-    public static readonly TimeSpan StepTimeout = TimeSpan.FromSeconds(3);
-    public const int MaxAttempts = 2;
+    private SagaPod _pod = null!;
 
-    public static readonly string[] CommandRoutingKeys = ["payment.initiate", "delivery.create", "order.cancel", "order.complete"];
-
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder(PostgresSagaDatabase.PostgresImage).Build();
-
-    // Même image que les tests d'Order (à aligner avec l'infra, GF-65).
-    private readonly RabbitMqContainer _rabbit = new RabbitMqBuilder("rabbitmq:4-management-alpine").Build();
-
-    /// <summary>Commandes reçues par le test, dans l'ordre d'arrivée.</summary>
-    public ConcurrentQueue<(string RoutingKey, MessageEnvelope Envelope)> Received { get; } = new();
-
-    public IConnection Connection { get; private set; } = null!;
-
-    public IChannel Channel { get; private set; } = null!;
-
-    public string CommandsQueue { get; private set; } = "";
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    public override async Task InitializeAsync()
     {
-        builder.UseSetting("ConnectionStrings:Sagas", _postgres.GetConnectionString());
-        builder.UseSetting("RabbitMq:Enabled", "true");
-        builder.UseSetting("RabbitMq:Uri", _rabbit.GetConnectionString());
-        builder.UseSetting("RabbitMq:RetryDelayMilliseconds", "200");
-        builder.UseSetting("RabbitMq:OutboxPollMilliseconds", "100");
-        builder.UseSetting("RabbitMq:ReconnectDelayMilliseconds", "500");
-        builder.UseSetting("Saga:StepTimeout", StepTimeout.ToString());
-        builder.UseSetting("Saga:MaxAttempts", MaxAttempts.ToString());
-        builder.UseSetting("Saga:DeadlineCheckInterval", "00:00:00.200");
+        await base.InitializeAsync();
+        _pod = new SagaPod(this).Start();
     }
 
-    public async Task InitializeAsync()
+    public override async Task DisposeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _rabbit.StartAsync());
-        // Base migrée avant le démarrage du service, comme le ferait la commande « migrate ».
-        await using (var db = NewDbContext())
-        {
-            await db.Database.MigrateAsync();
-        }
-
-        Connection = await new ConnectionFactory { Uri = new Uri(_rabbit.GetConnectionString()) }.CreateConnectionAsync();
-        Channel = await Connection.CreateChannelAsync();
-        await RabbitMqTopology.DeclareAsync(Channel, TimeSpan.FromMilliseconds(200), CancellationToken.None);
-
-        CommandsQueue = (await Channel.QueueDeclareAsync(exclusive: true, autoDelete: true)).QueueName;
-        foreach (var routingKey in CommandRoutingKeys)
-        {
-            await Channel.QueueBindAsync(CommandsQueue, RabbitMqTopology.CommandsExchange, routingKey);
-        }
-
-        var consumer = new AsyncEventingBasicConsumer(Channel);
-        consumer.ReceivedAsync += (_, delivery) =>
-        {
-            Received.Enqueue((delivery.RoutingKey, MessageEnvelope.TryParse(delivery.Body.Span)!));
-            return Task.CompletedTask;
-        };
-        await Channel.BasicConsumeAsync(CommandsQueue, autoAck: true, consumer);
-
-        _ = Services; // Démarre la Saga : consommateur, publieur de l'outbox, relevé des délais.
-    }
-
-    public SagaDbContext NewDbContext()
-    {
-        var options = new DbContextOptionsBuilder<SagaDbContext>();
-        SagaDatabase.Configure(options, _postgres.GetConnectionString());
-        return new SagaDbContext(options.Options);
-    }
-
-    async Task IAsyncLifetime.DisposeAsync()
-    {
-        await Channel.DisposeAsync();
-        await Connection.DisposeAsync();
+        await _pod.DisposeAsync();
         await base.DisposeAsync();
-        await _rabbit.DisposeAsync();
-        await _postgres.DisposeAsync();
     }
 }
 
 [Trait("Category", "Integration")]
 public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<SagaMessagingFactory>
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
-
-    private static async Task<T> EventuallyAsync<T>(Func<Task<T?>> probe, string what)
-    {
-        var deadline = DateTime.UtcNow + Timeout;
-        while (DateTime.UtcNow < deadline)
-        {
-            if (await probe() is { } value)
-            {
-                return value;
-            }
-
-            await Task.Delay(100);
-        }
-
-        throw new TimeoutException($"Délai dépassé : {what}");
-    }
-
-    private static MessageEnvelope Event(string type, Guid orderId, object payload, Guid? eventId = null, int version = 1, string correlationId = "parcours-saga") => new(
-        eventId ?? Guid.NewGuid(), type, version, correlationId, orderId, DateTimeOffset.UtcNow,
-        JsonSerializer.SerializeToElement(payload, MessageEnvelope.Json));
-
-    private static MessageEnvelope OrderPlaced(Guid orderId, string correlationId = "parcours-saga", Guid? eventId = null) =>
-        Event(SagaMessages.OrderPlaced, orderId, new
-        {
-            customerId = "6f1c2a9e-0b7d-4c55-9a51-3d2f8e7b1c40",
-            restaurantId = "0b6f1c2a-0001-4000-8000-000000000001",
-            restaurantName = "GoodFood Lille Centre",
-            pickupAddress = new { street = "12 rue Faidherbe", city = "Lille" },
-            deliveryAddress = new { street = "8 place du Théâtre", postalCode = "59800", city = "Lille", country = "FR" },
-            totalAmount = 27.30m,
-            currency = "EUR",
-            items = new[] { new { menuItemId = Guid.NewGuid(), productName = "Burger classique", unitPrice = 11.90m, quantity = 2 } },
-        }, eventId, correlationId: correlationId);
-
-    private async Task PublishAsync(MessageEnvelope envelope, string routingKey) =>
-        await factory.Channel.BasicPublishAsync(RabbitMqTopology.EventsExchange, routingKey, mandatory: false,
-            RabbitMqTopology.Properties(envelope), envelope.ToUtf8Bytes());
-
-    private List<MessageEnvelope> CommandsFor(Guid orderId, string eventType) =>
-        factory.Received.Where(r => r.Envelope.OrderId == orderId && r.Envelope.EventType == eventType).Select(r => r.Envelope).ToList();
-
-    /// <summary>Attend la n-ième commande de ce type pour cette commande.</summary>
-    private Task<MessageEnvelope> CommandAsync(Guid orderId, string eventType, int count = 1) =>
-        EventuallyAsync(() => Task.FromResult(CommandsFor(orderId, eventType) is { } found && found.Count >= count ? found[count - 1] : null),
-            $"{eventType} n°{count} pour {orderId}");
-
-    private async Task<OrderSaga?> SagaAsync(Guid orderId)
-    {
-        await using var db = factory.NewDbContext();
-        return await db.Sagas.AsNoTracking().SingleOrDefaultAsync(s => s.OrderId == orderId);
-    }
-
-    private Task<OrderSaga> SagaInAsync(Guid orderId, SagaState state) =>
-        EventuallyAsync(async () => await SagaAsync(orderId) is { } saga && saga.State == state ? saga : null, $"Saga {orderId} en {state}");
-
     private static readonly ConcurrentDictionary<string, BasicGetResult> DeadLetters = new();
 
     private async Task<BasicGetResult> DeadLetterAsync(string messageId) =>
@@ -186,36 +58,36 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
     {
         var orderId = Guid.NewGuid();
 
-        await PublishAsync(OrderPlaced(orderId, "parcours-nominal"), "order.placed");
-        var payment = await CommandAsync(orderId, SagaMessages.InitiatePayment);
-        await PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId = Guid.NewGuid() }), "payment.authorized");
-        var delivery = await CommandAsync(orderId, SagaMessages.CreateDelivery);
-        await PublishAsync(Event(SagaMessages.DeliveryCreated, orderId, new { deliveryId = Guid.NewGuid() }), "delivery.created");
-        await SagaInAsync(orderId, SagaState.InDelivery);
-        await PublishAsync(Event(SagaMessages.DeliveryCompleted, orderId, new { deliveryId = Guid.NewGuid(), courierId = "demo-livreur" }), "delivery.completed");
-        var complete = await CommandAsync(orderId, SagaMessages.CompleteOrder);
+        await factory.PublishAsync(OrderPlaced(orderId, "parcours-nominal"), "order.placed");
+        var payment = await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId = Guid.NewGuid() }), "payment.authorized");
+        var delivery = await factory.CommandAsync(orderId, SagaMessages.CreateDelivery);
+        await factory.PublishAsync(Event(SagaMessages.DeliveryCreated, orderId, new { deliveryId = Guid.NewGuid() }), "delivery.created");
+        await factory.SagaInAsync(orderId, SagaState.InDelivery);
+        await factory.PublishAsync(Event(SagaMessages.DeliveryCompleted, orderId, new { deliveryId = Guid.NewGuid(), courierId = "demo-livreur" }), "delivery.completed");
+        var complete = await factory.CommandAsync(orderId, SagaMessages.CompleteOrder);
 
         Assert.Equal(27.30m, payment.Payload.GetProperty("amount").GetDecimal());
         Assert.Equal("8 place du Théâtre", delivery.Payload.GetProperty("deliveryAddress").GetProperty("street").GetString());
         Assert.False(delivery.Payload.GetProperty("pickupAddress").TryGetProperty("postalCode", out _));
         Assert.All([payment, delivery, complete], command => Assert.Equal("parcours-nominal", command.CorrelationId));
-        Assert.Equal(SagaState.Completed, (await SagaAsync(orderId))!.State);
-        Assert.Single(CommandsFor(orderId, SagaMessages.InitiatePayment));
-        Assert.Single(CommandsFor(orderId, SagaMessages.CreateDelivery));
+        Assert.Equal(SagaState.Completed, (await factory.SagaAsync(orderId))!.State);
+        Assert.Single(factory.CommandsFor(orderId, SagaMessages.InitiatePayment));
+        Assert.Single(factory.CommandsFor(orderId, SagaMessages.CreateDelivery));
     }
 
     [Fact]
     public async Task A_refused_payment_cancels_the_order()
     {
         var orderId = Guid.NewGuid();
-        await PublishAsync(OrderPlaced(orderId), "order.placed");
-        await CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
+        await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
 
-        await PublishAsync(Event(SagaMessages.PaymentFailed, orderId, new { paymentId = Guid.NewGuid(), failure = "DECLINED", reason = "card_declined" }), "payment.failed");
+        await factory.PublishAsync(Event(SagaMessages.PaymentFailed, orderId, new { paymentId = Guid.NewGuid(), failure = "DECLINED", reason = "card_declined" }), "payment.failed");
 
-        var cancel = await CommandAsync(orderId, SagaMessages.CancelOrder);
+        var cancel = await factory.CommandAsync(orderId, SagaMessages.CancelOrder);
         Assert.Equal(SagaFailures.PaymentFailed, cancel.Payload.GetProperty("reason").GetString());
-        Assert.Equal("DECLINED : card_declined", (await SagaInAsync(orderId, SagaState.Cancelled)).FailureDetail);
+        Assert.Equal("DECLINED : card_declined", (await factory.SagaInAsync(orderId, SagaState.Cancelled)).FailureDetail);
     }
 
     [Fact]
@@ -223,30 +95,30 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
     {
         var orderId = Guid.NewGuid();
 
-        await PublishAsync(OrderPlaced(orderId), "order.placed");
-        var first = await CommandAsync(orderId, SagaMessages.InitiatePayment);
-        var second = await CommandAsync(orderId, SagaMessages.InitiatePayment, count: 2);
-        var cancel = await CommandAsync(orderId, SagaMessages.CancelOrder);
+        await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
+        var first = await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
+        var second = await factory.CommandAsync(orderId, SagaMessages.InitiatePayment, count: 2);
+        var cancel = await factory.CommandAsync(orderId, SagaMessages.CancelOrder);
 
         Assert.Equal(first.EventId, second.EventId);
         Assert.Equal(SagaFailures.PaymentTimeout, cancel.Payload.GetProperty("reason").GetString());
-        Assert.Equal(SagaMessagingFactory.MaxAttempts, CommandsFor(orderId, SagaMessages.InitiatePayment).Count);
+        Assert.Equal(SagaPod.MaxAttempts, factory.CommandsFor(orderId, SagaMessages.InitiatePayment).Count);
     }
 
     [Fact]
     public async Task A_failed_delivery_leaves_the_order_to_a_person_without_cancelling_it()
     {
         var orderId = Guid.NewGuid();
-        await PublishAsync(OrderPlaced(orderId), "order.placed");
-        await CommandAsync(orderId, SagaMessages.InitiatePayment);
-        await PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId = Guid.NewGuid() }), "payment.authorized");
-        await CommandAsync(orderId, SagaMessages.CreateDelivery);
+        await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
+        await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId = Guid.NewGuid() }), "payment.authorized");
+        await factory.CommandAsync(orderId, SagaMessages.CreateDelivery);
 
-        await PublishAsync(Event(SagaMessages.DeliveryFailed, orderId, new { reason = "ADDRESS_OUT_OF_AREA" }), "delivery.failed");
+        await factory.PublishAsync(Event(SagaMessages.DeliveryFailed, orderId, new { reason = "ADDRESS_OUT_OF_AREA" }), "delivery.failed");
 
-        var saga = await SagaInAsync(orderId, SagaState.ManualIntervention);
+        var saga = await factory.SagaInAsync(orderId, SagaState.ManualIntervention);
         Assert.Equal((SagaFailures.DeliveryFailed, "ADDRESS_OUT_OF_AREA"), (saga.FailureReason, saga.FailureDetail));
-        Assert.Empty(CommandsFor(orderId, SagaMessages.CancelOrder));
+        Assert.Empty(factory.CommandsFor(orderId, SagaMessages.CancelOrder));
     }
 
     // --- Doublons -----------------------------------------------------------------------
@@ -255,17 +127,17 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
     public async Task A_payment_authorized_received_twice_asks_for_one_delivery()
     {
         var orderId = Guid.NewGuid();
-        await PublishAsync(OrderPlaced(orderId), "order.placed");
-        await CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
+        await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
         var paymentId = Guid.NewGuid();
 
         // Payment a publié deux fois (reprise après un crash) : deux eventId, le même paiement.
-        await PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId }), "payment.authorized");
-        await PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId }), "payment.authorized");
-        await CommandAsync(orderId, SagaMessages.CreateDelivery);
+        await factory.PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId }), "payment.authorized");
+        await factory.PublishAsync(Event(SagaMessages.PaymentAuthorized, orderId, new { paymentId }), "payment.authorized");
+        await factory.CommandAsync(orderId, SagaMessages.CreateDelivery);
         await Task.Delay(TimeSpan.FromSeconds(1));
 
-        Assert.Single(CommandsFor(orderId, SagaMessages.CreateDelivery));
+        Assert.Single(factory.CommandsFor(orderId, SagaMessages.CreateDelivery));
     }
 
     [Fact]
@@ -274,12 +146,12 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
         var orderId = Guid.NewGuid();
         var placed = OrderPlaced(orderId);
 
-        await PublishAsync(placed, "order.placed");
-        await PublishAsync(placed, "order.placed");
-        await CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.PublishAsync(placed, "order.placed");
+        await factory.PublishAsync(placed, "order.placed");
+        await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
         await Task.Delay(TimeSpan.FromSeconds(1));
 
-        Assert.Single(CommandsFor(orderId, SagaMessages.InitiatePayment));
+        Assert.Single(factory.CommandsFor(orderId, SagaMessages.InitiatePayment));
     }
 
     // --- Commande sans destinataire -----------------------------------------------------
@@ -292,7 +164,7 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
         var orderId = Guid.NewGuid();
         try
         {
-            await PublishAsync(OrderPlaced(orderId), "order.placed");
+            await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
             await EventuallyAsync(async () =>
             {
                 await using var db = factory.NewDbContext();
@@ -312,7 +184,7 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
         }
 
         // Payment arrive : la commande part.
-        await CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
     }
 
     // --- Messages non traitables --------------------------------------------------------
@@ -334,7 +206,7 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
     {
         var envelope = Event(SagaMessages.PaymentAuthorized, Guid.NewGuid(), new { paymentId = Guid.NewGuid() });
 
-        await PublishAsync(envelope, "payment.authorized");
+        await factory.PublishAsync(envelope, "payment.authorized");
 
         var dead = await DeadLetterAsync(envelope.EventId.ToString());
         Assert.Contains("pas de Saga", Header(dead, RabbitMqTopology.ErrorHeader));
@@ -345,7 +217,7 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
     {
         var envelope = Event(SagaMessages.PaymentAuthorized, Guid.NewGuid(), new { paymentId = Guid.NewGuid() }, version: 2);
 
-        await PublishAsync(envelope, "payment.authorized");
+        await factory.PublishAsync(envelope, "payment.authorized");
 
         var dead = await DeadLetterAsync(envelope.EventId.ToString());
         Assert.Contains("Version 2", Header(dead, RabbitMqTopology.ErrorHeader));
@@ -365,10 +237,10 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
             currency = "EUR",
         });
 
-        await PublishAsync(envelope, "order.placed");
+        await factory.PublishAsync(envelope, "order.placed");
 
         var dead = await DeadLetterAsync(envelope.EventId.ToString());
         Assert.Contains("deliveryAddress", Header(dead, RabbitMqTopology.ErrorHeader));
-        Assert.Null(await SagaAsync(orderId));
+        Assert.Null(await factory.SagaAsync(orderId));
     }
 }
