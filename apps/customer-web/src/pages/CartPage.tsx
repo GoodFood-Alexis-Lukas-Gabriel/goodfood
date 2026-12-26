@@ -22,7 +22,8 @@ function CartLineRow({ line }: { line: CartLine }) {
       </div>
       <span className="price">{formatPrice(lineTotal(line))}</span>
       <button type="button" className="link-button" onClick={() => changeQuantity(line.menuItemId, 0)}>
-        Supprimer<span className="visually-hidden"> {line.name}</span>
+        {/* L'espace reste hors du span : dedans, le nom lu par un lecteur d'écran devient « SupprimerGarlic Bread ». */}
+        Supprimer <span className="visually-hidden">{line.name}</span>
       </button>
     </li>
   )

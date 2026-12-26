@@ -8,7 +8,7 @@
     "contracts": "npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/catalog-service.v1.json -o src/api/generated/catalog.ts && npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/order-service.v1.json -o src/api/generated/order.ts",
     "contracts:check": "npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/catalog-service.v1.json -o src/api/generated/catalog.ts --check && npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/order-service.v1.json -o src/api/generated/order.ts --check",
     "lint": "oxlint --deny-warnings && npm run contracts:check",
-    "test": "vitest run",
+    "test": "vitest run --coverage",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
@@ -26,6 +26,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.3.0",
     "oxlint": "^1.98.0",
     "typescript": "~7.1.2",

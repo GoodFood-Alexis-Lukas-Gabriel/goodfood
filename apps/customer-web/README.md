@@ -92,7 +92,7 @@ Il faut [Node.js](https://nodejs.org/) dans la version de [`.nvmrc`](.nvmrc). De
 ```bash
 npm ci              # installer les dépendances, une fois
 npm run lint        # oxlint, puis la vérification des types générés
-npm test            # Vitest, sans navigateur ni serveur
+npm test            # Vitest, sans navigateur ni serveur, et la couverture dans coverage/ (lue par Sonar)
 npm run build       # vérification TypeScript, puis le site dans dist/
 ```
 
