@@ -1,6 +1,7 @@
 package com.goodfood.gateway;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -31,6 +32,11 @@ enum FakeService {
 
     String lastHeader(String name) {
         return lastRequest.getRequestHeaders().getFirst(name);
+    }
+
+    /** Sur ce chemin, c'est le test qui écrit la réponse, et qui la ferme. */
+    void answerOn(String path, HttpHandler handler) {
+        server.createContext(path, handler);
     }
 
     /** Un serveur de plus, qui répond pareil. Un test peut l'arrêter sans gêner les autres. */
