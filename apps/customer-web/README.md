@@ -2,7 +2,7 @@
 
 Le site où un client commande : connexion, restaurants, menu, panier, commande, suivi jusqu'à la livraison.
 Stack : **Vite, React 19, TypeScript et React Router 8**, connexion par Keycloak avec `oidc-client-ts`
-(décision D-45 du [livret Scrum](../../docs/livret-scrum.md)).
+(décision D-50 du [livret Scrum](../../docs/livret-scrum.md)).
 
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 
@@ -83,7 +83,7 @@ Le formulaire d'adresse lit les pays livrés et les longueurs permises dans
 besoin du dossier `apis/` pour se construire : l'image de GF-57 partira de la racine du dépôt.
 
 Les statuts d'une commande ne sont pas dans le contrat d'Order : ils sont recopiés dans `src/orders/orderStatus.ts`
-(dette DL-45 du livret).
+(dette DL-50 du livret).
 
 ## Commandes
 

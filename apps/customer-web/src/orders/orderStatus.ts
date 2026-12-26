@@ -1,6 +1,6 @@
 /**
  * Statuts d'une commande, tels qu'Order les écrit (OrderStatusCodes, côté service). Le contrat
- * OpenAPI ne les liste pas encore : ils sont recopiés ici (dette DL-45 du livret).
+ * OpenAPI ne les liste pas encore : ils sont recopiés ici (dette DL-50 du livret).
  */
 export const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAID', 'DELIVERY_PENDING', 'IN_DELIVERY', 'DELIVERED', 'CANCELLED'] as const
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
