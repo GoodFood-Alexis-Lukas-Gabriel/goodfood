@@ -381,7 +381,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     (`stripe listen`) fait suivre les webhooks au cluster, que Stripe ne joint
     pas. La route des webhooks accepte une requête sans JWT, puisque Stripe n'en
     envoie pas : seule la signature la protège. C'est une exception à la règle
-    « la gateway et chaque service valident le JWT », à écrire dans
+    « la gateway et chaque service valident le JWT », écrite dans
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
     que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71

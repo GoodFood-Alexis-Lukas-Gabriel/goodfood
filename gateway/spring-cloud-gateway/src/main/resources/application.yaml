@@ -57,6 +57,9 @@ spring:
           jwk-set-uri: ${KEYCLOAK_URI}/realms/goodfood/protocol/openid-connect/certs
           # Keycloak écrit aussi dans le jeton les services auxquels il est destiné : la gateway doit en être.
           audiences: ${spring.application.name}
+          # Les rôles sont dans realm_access.roles. Spring les attend avec ce préfixe : COURIER y devient ROLE_COURIER.
+          authorities-claim-expressions: "[realm_access][roles]"
+          authority-prefix: ROLE_
 
 keycloak:
   # Les pages de connexion et leurs images, ouvertes à tous. Rien d'autre de Keycloak n'est public : ni sa console

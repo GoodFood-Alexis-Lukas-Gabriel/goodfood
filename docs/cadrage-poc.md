@@ -194,7 +194,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 - GF-28 — routes `/catalog/**`, `/orders/**`, `/payments/**`, `/delivery/**`, `/saga/**` résolues vers les services ; en-tête `X-Correlation-Id` généré s'il est absent et propagé ; CORS ouvert pour l'origine de l'app web.
 - GF-29 — JWKS Keycloak configuré ; token absent/expiré/invalide → `401` ; token valide → requête transmise ; endpoint `/actuator/health` de la gateway `UP` dans Minikube.
 - GF-30 — realm `goodfood` importable (`infra/helm/charts/keycloak/realm-export.json`) ; rôles `CUSTOMER`, `COURIER`, `ADMIN` ; utilisateurs `demo-client`, `demo-livreur`, `demo-admin` ; clients OIDC pour web (public/PKCE) et mobile.
-- GF-31 — les microservices reçoivent et re-valident le JWT ; `/delivery/missions/**` réservé `COURIER` ; consultation d'une commande réservée au `CUSTOMER` propriétaire ; `403` sinon.
+- GF-31 — les microservices reçoivent et re-valident le JWT ; missions de livraison réservées au rôle `COURIER`, dans la gateway et dans Delivery (`GET /delivery/deliveries/available` et `/delivery/deliveries/mine`, tout `POST` sous `/delivery/deliveries/`) ; consultation d'une commande réservée au `CUSTOMER` propriétaire ; `403` sinon.
 - GF-32 — canal temps réel traverse la gateway avec authentification ; testé avec un client (navigateur ou script) ; fallback documenté.
 
 ### 7.5 EP-02 — Catalog
@@ -247,7 +247,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 
 **Critères d'acceptation**
 
-- GF-41 — états définis, `orderId` comme identifiant de corrélation, état persistant en PostgreSQL, transitions nominales et d'échec définies, machine d'état documentée dans un diagramme (`docs/` ou `apis/`). Flux nominal : `OrderPlaced → InitiatePayment → PaymentAuthorized → CreateDelivery → DeliveryCreated → DeliveryCompleted → CompleteOrder`.
+- GF-41 — états définis, `orderId` comme identifiant de corrélation, état persistant en PostgreSQL, transitions nominales et d'échec définies, machine d'état documentée dans un diagramme (`docs/` ou `apis/`). Flux nominal : `OrderPlaced → InitiatePayment → PaymentAuthorized → CreateDelivery → DeliveryCreated → DeliveryCompleted → CompleteOrder`. La Saga n'a pas d'API ; si elle en expose une, elle revalide le JWT (signature, émetteur, expiration) : `401` sans jeton valide, `403` si le rôle ne convient pas.
 - GF-42 — `PaymentFailed` traité ; `CancelOrder` publié en cas de refus définitif ; nombre de retries limité ; échec de création de livraison → état `MANUAL_INTERVENTION` ; transitions et raisons d'échec journalisées.
 - GF-43 — le scénario nominal termine la commande ; le paiement refusé annule la commande ; une redelivery RabbitMQ ne déclenche **pas** deux paiements ni deux livraisons ; reprise correcte après redémarrage du pod.
 
@@ -289,7 +289,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 **Critères d'acceptation**
 
 - GF-50 — décision tracée (Story GF-53) : techno retenue, raison, impact sur la gateway ; fallback polling prévu.
-- GF-51 — mission créée à partir de `CreateDelivery` ; statuts `AVAILABLE`, `ACCEPTED`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED` ; missions disponibles exposées au livreur ; acceptation possible ; **deux livreurs ne peuvent pas accepter la même mission** ; publie `DeliveryCreated` et `DeliveryCompleted`.
+- GF-51 — mission créée à partir de `CreateDelivery` ; statuts `AVAILABLE`, `ACCEPTED`, `PICKED_UP`, `IN_TRANSIT`, `DELIVERED` ; missions disponibles exposées au livreur ; acceptation possible ; **deux livreurs ne peuvent pas accepter la même mission** ; publie `DeliveryCreated` et `DeliveryCompleted`. Delivery revalide le JWT (signature, émetteur, expiration) et réserve les missions au rôle `COURIER` : `401` sans jeton valide, `403` pour un autre rôle ; un livreur ne voit que les missions disponibles et les siennes.
 - GF-52 — collections livraison + positions ; positions au format GeoJSON ; index géospatial `2dsphere` ; heure + livreur conservés par position ; dernière position exposée ; envoi de position réservé au rôle `COURIER` ; un livreur ne peut pas modifier une autre mission ; plusieurs positions successives forment un historique.
 - GF-53 — flux raccordé à la gateway avec authentification ; dernière position diffusée au frontend client ; fallback par polling ; test de reconnexion.
 - GF-54 — route simulée avec liste ordonnée de coordonnées ; départ, destination et trajet affichables ; progression de la position le long du trajet ; fonctionne sans fournisseur cartographique externe.
@@ -410,7 +410,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 - GF-78 — Prometheus et Grafana déployés dans Minikube ; datasource Prometheus branchée ; accès documenté.
 - GF-79 — dashboards : requêtes/erreurs/latences, pods et leur consommation, métier (commandes, paiements, livraisons) ; un tableau de bord unique lisible pendant la soutenance.
 - GF-80 — Metrics Server installé ; cible = Catalog **ou** Order Service ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
-- GF-81 — redémarrage d'un pod en plein flux → reprise Kubernetes vérifiée ; redelivery RabbitMQ observée ; idempotence empêche le doublon ; limites du POC documentées.
+- GF-81 — redémarrage d'un pod en plein flux → reprise Kubernetes vérifiée ; redelivery RabbitMQ observée ; idempotence empêche le doublon ; limites du POC documentées. Keycloak arrêté : un jeton déjà émis passe, une nouvelle connexion reçoit `503` ; pod de la gateway supprimé : Kubernetes le relance et le service revient (ISOL-5) ; de l'extérieur du cluster, seule la gateway répond (RES-1).
 
 ### 7.16 EP-13 — Démonstration
 

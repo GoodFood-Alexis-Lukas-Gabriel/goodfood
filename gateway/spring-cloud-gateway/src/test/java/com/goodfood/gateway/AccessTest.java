@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.FieldSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -39,7 +40,7 @@ class AccessTest extends GatewayTest {
         "/unknown",
         "/logout", // Spring Security y répond lui-même quand sa page de déconnexion n'est pas coupée.
     })
-    void without_token_every_route_answers_401(String path) {
+    void without_token_a_route_answers_401(String path) {
         for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST)) {
             ResponseSpec response = client.method(method).uri(path).exchange();
 
@@ -55,6 +56,52 @@ class AccessTest extends GatewayTest {
 
         assertProblem(response, 401, "Jeton refusé");
         response.expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer error=\"invalid_token\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "GET,  /delivery/deliveries/available",
+        "GET,  /delivery/deliveries/mine",
+        "POST, /delivery/deliveries/1/accept",
+        "POST, /delivery/deliveries/1/pickup",
+        "POST, /delivery/deliveries/1/complete",
+        "POST, /delivery/deliveries/1/positions",
+    })
+    void only_a_courier_reaches_delivery_missions(HttpMethod method, String path) {
+        callAs("COURIER", method, path).expectStatus().isOk();
+
+        assertProblem(callAs("CUSTOMER", method, path), 403, "Accès refusé");
+        assertProblem(callAs("ADMIN", method, path), 403, "Accès refusé");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/delivery/deliveries/by-order/1",
+        "/delivery/deliveries/by-order/1/stream",
+        "/delivery/deliveries/1/route",
+    })
+    void a_customer_can_follow_a_delivery(String path) {
+        callAs("CUSTOMER", HttpMethod.GET, path).expectStatus().isOk();
+    }
+
+    /** Stripe n'a pas de jeton. Payment vérifie la signature : elle doit lui arriver. */
+    @Test
+    void stripe_webhooks_pass_without_token() {
+        client.post().uri("/payments/webhooks/stripe").header("Stripe-Signature", "t=1,v1=signature").exchange()
+                .expectStatus().isOk();
+
+        assertThat(FakeService.PAYMENT.lastPath()).isEqualTo("/webhooks/stripe");
+        assertThat(FakeService.PAYMENT.lastHeader("Stripe-Signature")).isEqualTo("t=1,v1=signature");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "GET,  /payments/webhooks/stripe",
+        "POST, /payments/webhooks/stripe/1",
+        "POST, /payments/webhooks/other",
+    })
+    void nothing_else_of_payment_passes_without_token(HttpMethod method, String path) {
+        assertProblem(client.method(method).uri(path).exchange(), 401, "Authentification requise");
     }
 
     /** Le service le revérifie : il lui faut le jeton entier. */
@@ -96,6 +143,11 @@ class AccessTest extends GatewayTest {
                 .expectHeader().doesNotExist("X-Content-Type-Options")
                 .expectHeader().doesNotExist("X-Frame-Options")
                 .expectHeader().doesNotExist(HttpHeaders.CACHE_CONTROL);
+    }
+
+    private ResponseSpec callAs(String role, HttpMethod method, String path) {
+        return client.method(method).uri(path)
+                .headers(headers -> headers.setBearerAuth(TestTokens.withRole(role))).exchange();
     }
 
     private ResponseSpec getOrderWith(String token) {
