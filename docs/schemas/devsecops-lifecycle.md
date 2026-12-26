@@ -81,7 +81,7 @@ Le POC s'arrête à la recette, sur un cluster local, sans cloud. En production,
 | Phase | Ce qui manque au 22/12/2026 | La marque tombe quand |
 |---|---|---|
 | 5. Publier | Aucune image construite par la CD : les premiers `Dockerfile` sont dans les PR #33 et #37, pas encore fusionnées | le job `images` de `cd.yml` a construit et scanné une image |
-| 6. Déployer | La CD démarre Minikube, mais n'installe rien : pas de chart commun (GF-65) ni de secrets dans le cluster (GF-67) | `helm upgrade` a installé un service, dans la CD ou en recette |
+| 6. Déployer | Plus rien : la CD de `dev` installe les services avec le chart commun et leurs Secrets, créés par `infra/data` et par le script (GF-65), [run 51942047819](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51942047819) du 26/12. La marque reste sur le dessin jusqu'à sa prochaine mise à jour | `helm upgrade` a installé un service, dans la CD ou en recette |
 | 8. Surveiller | Ni Prometheus ni Grafana (GF-77 à GF-79), et aucune alerte | une alerte provoquée est arrivée (risque OBS-1) |
 
 Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).
@@ -102,7 +102,7 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | Fusion dans `dev`, recette validée | D-10 et D-11 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |
 | 5. Image scannée avant tout déploiement | [cd.yml](../../.github/workflows/cd.yml) : `deploy-minikube` ne part pas si le job `images`, qui scanne, échoue |
 | 6. Helm sur Minikube | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml) |
-| 6. Secrets hors de Git | GF-67 : [cadrage](../cadrage-poc.md#713-ep-10--plateforme) §7.13 |
+| 6. Secrets hors de Git | [Les Secrets du cluster](../../infra/minikube/README.md#les-secrets-du-cluster) |
 | 6. Pods sans droits root | `runAsNonRoot` dans les charts de Catalog et d'Order (`infra/helm/charts/`, PR #33 et #37) |
 | 7. Failles cherchées chaque semaine | `schedule` de [security.yml](../../.github/workflows/security.yml), [dependabot.yml](../../.github/dependabot.yml) ; scan du 21/12, vert : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/50780504057) |
 | 8. Prometheus, Grafana | [Architecture](../architecture-technique.md#1-composants-techniques-nécessaires) §1, [qualité et exploitation](../qualite-exploitation.md#tâche--créer-les-dashboards) §3 |

@@ -52,7 +52,7 @@ spec:
             - name: RabbitMq__Uri
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "rabbitmq.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.rabbitmq.existingSecret }}
+                  name: {{ required "rabbitmq.existingSecret est obligatoire (Secret créé par infra/data)" .Values.rabbitmq.existingSecret }}
                   key: {{ .Values.rabbitmq.uriKey }}
             - name: RabbitMq__RetryDelayMilliseconds
               value: {{ .Values.rabbitmq.retryDelayMilliseconds | quote }}

@@ -10,6 +10,8 @@
 
 22/12/2026 : est-ce que la CI voit vraiment les failles des paquets de nos services .NET, et verra-t-elle celles de nos modules Java ?
 
+26/12/2026 (GF-67) : l'historique du dépôt, public depuis le 25/12, contient-il un secret, et quels commits la CI ne lit-elle jamais ?
+
 ## Réponse
 
 - **Les 5 PR Dependabot** mettent à jour une action GitHub chacune, d'une version majeure : `actions/download-artifact` v4 → v8 (`sonar.yml`), `actions/setup-dotnet` v4 → v6 et `actions/setup-java` v4 → v5 (`ci.yml`), `docker/setup-buildx-action` v3 → v4 (`cd.yml`), `gitleaks/gitleaks-action` v2 → v3 (`security.yml`). Elles partent du commit `b35f55f` (10/09/2026) et visent `main`, branche par défaut à cette date.
@@ -92,8 +94,48 @@ Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusio
 
 **Le délai de 14 jours ne protège pas toutes nos images.** Dependabot l'a sauté pour `uv` et pour .NET : « No verified registry publication date source for ghcr.io; skipping cooldown for astral-sh/uv:0.14.0 », et la même phrase pour `mcr.microsoft.com`. Il le respecte pour Docker Hub (« Skipping tag 3.13-slim due to cooldown period »). La doc dit seulement que Docker prend en charge `cooldown`. Pour une image de ces deux registres, regarder la date de publication avant de fusionner.
 
+### Suite du 26/12/2026 : ce que la recherche de secrets lit
+
+**Gitleaks, dans la CI, ne lit pas tout à chaque passage :**
+
+| Quand | Ce qu'il lit |
+|---|---|
+| Push sur `dev` ou `main` | Les commits de ce push |
+| PR | Les 30 premiers commits de la PR, même une clé ajoutée puis retirée. Ni les suivants, ni ceux qu'une fusion amène dans la branche (GF-107) |
+| Le lundi, ou lancé à la main | Toutes les branches et toutes les étiquettes |
+| Jamais | Les commits remplacés par un push forcé, ou d'une branche effacée sans être fusionnée, avant qu'un de ces contrôles passe. GitHub les donne encore à qui connaît leur numéro |
+
+Exemple d'une PR trop longue : #48 a 37 commits. Son dernier contrôle s'est arrêté au 30e ; une clé ajoutée au 32e et retirée au 35e serait passée au vert.
+
+Exemple d'un commit remplacé : `8ff613c` (GF-38, le faux positif du 20/12). Le contrôle lancé à la main ce jour-là l'a lu, car sa branche le portait encore. Remplacé le 22/12, sept minutes avant l'ouverture de sa PR, #35, il n'est plus lu depuis.
+
+**L'historique complet, relu le 26/12/2026 à 14:32 : aucun secret.** Gitleaks 8.24.3 a cherché dans 423 commits : ceux des 20 branches et des 109 têtes de PR, plus 47 commits remplacés ou de branches effacées. Il a un seul constat, `8ff613c`. Pour le refaire :
+1. copier le dépôt avec `git clone --mirror`, qui prend aussi les têtes de PR, mais pas `.gitleaksignore` : les faux positifs connus ressortent ;
+2. lister les commits remplacés : `gh api --paginate repos/<dépôt>/activity`, types `force_push` et `branch_deletion`, champ `before` ;
+3. ajouter à la copie ceux qui manquent, un par un : `git fetch origin <commit>:refs/orphans/<commit>`. Sans cette référence, l'étape suivante ne les lirait pas ;
+4. lancer `gitleaks detect --redact --verbose --exit-code=2 --log-opts="--all"` sur la copie. Il lit 362 commits : il saute les 60 commits de fusion, et un commit qui n'ajoute que des fichiers binaires ;
+5. lire les fusions à part, avec `--log-opts="--all --merges --diff-merges=first-parent"`. Aucun constat.
+
+**Retirer la clé dans un nouveau commit ne suffit pas.** Essayé dans un dépôt jetable, avec une fausse clé Stripe : ajoutée puis retirée, Gitleaks la trouve encore (code 2). Commits réécrits, ou empreinte dans `.gitleaksignore` : plus de constat (code 0).
+
+**Protection de GitHub**, activée sur le dépôt le 26/12/2026 (ligne « Protection de GitHub contre les secrets » de [consignes-et-decisions.md](../consignes-et-decisions.md)). Elle est gratuite sur un dépôt public.
+
+| Secret | Push refusé | Alerte |
+|---|---|---|
+| Clé Stripe, de test ou réelle ; jeton GitHub classique | Oui | Oui |
+| Secret d'un webhook Stripe (`whsec_…`) | Non | Oui |
+| Clé Mailjet | Non | Non |
+
+- Elle lit tout l'historique des branches. Aucune alerte ouverte le 26/12/2026, jour de l'activation ; l'API ne dit pas si ce premier passage est fini. La preuve que l'historique est propre reste le passage de Gitleaks ci-dessus.
+- Avant, le compte de chaque membre avait déjà sa propre protection, active d'office. Mais chacun peut la couper, et passer outre n'y crée pas d'alerte pour l'équipe.
+- Un membre peut toujours passer outre, en donnant une raison : le push part, et une alerte reste.
+- Ce réglage mis à part, GitHub prévient directement le fournisseur, Stripe par exemple, d'une clé trouvée dans un dépôt public. On ne peut pas couper cet envoi.
+
+**Avant le push**, il n'y a que le hook de [`.githooks/`](../../.githooks/README.md). Essayé dans un clone jetable (prek 0.6.2) : après `prek install`, il refuse une clé de test Stripe, un `whsec_…`, une clé Mailjet écrite à côté de son nom et un jeton GitHub. Sans `prek install`, ou avec `git commit --no-verify`, la clé de test Stripe passe.
+
 ## Sources
 
+- Recherche de secrets, 26/12/2026. Portée : code de `gitleaks-action` au tag `v3.0.0` (`src/gitleaks.js`, l.103 à 117), et journaux des jobs `secrets` des runs 51942047750 (push sur `dev`, 1 commit lu), 51801036414 (lancé à la main, 129 commits) et 50780504057 (planifié, 50 commits). Doc GitHub : [recherche de secrets](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) (« scans your entire Git history on all branches »), [blocage du push](https://docs.github.com/en/code-security/concepts/secret-security/push-protection) (celui des comptes « Is enabled by default », « Stops you from pushing secrets to public repositories on GitHub », « Does not generate alerts when you bypass push protection unless push protection is also enabled at the repository level »), [réglage de chaque compte](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/manage-user-push-protection) (bouton « Disable »), [envoi aux fournisseurs](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning-for-partners) (« You cannot change the configuration of secret scanning for partner patterns on public repositories »), [secrets reconnus](https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns), dont le tableau vient de `src/secret-scanning/data/pattern-docs/fpt/public-docs.yml` du dépôt `github/docs`. Réglages et alertes du dépôt lus avec `gh api`.
 - PR Dependabot du 25/12/2026 : journaux des tâches Dependabot (runs 51796854642 et, après la règle, 51821792116) ; notes de version de chaque projet, lues par un sous-agent ; dates de publication par les API de GitHub et de NuGet ; image de Catalog construite sur un poste avec le `Dockerfile` de #70. Prise en charge de `cooldown` par registre : doc GitHub, [options de Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-). Regroupement (`groups`) : même page ; journaux des jobs `build` de #87, #91 et #95. Règle `ignore` : même page, et code de `dependabot/dependabot-core` (`common/lib/dependabot/config/ignore_condition.rb`, `docker/lib/dependabot/docker/version.rb` et `tag.rb`, `updater/lib/dependabot/updater/operations/refresh_version_update_pull_request.rb`). Fin de suivi de .NET 10 et 11 : [releases-index.json](https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json) de Microsoft.
 
 - Envoi du SARIF, 20/12/2026 : journal du run 50637614680 (job `dependencies`) et `gh api repos/…/code-scanning/analyses` (403), lus avec `gh`. Doc GitHub, source `github/docs` : `data/reusables/gated-features/code-scanning.md` (code scanning : dépôts publics, ou dépôts d'organisation en Team, Enterprise Cloud ou Enterprise Server avec GitHub Code Security) ; `content/actions/reference/workflows-and-actions/workflow-commands.md` (« each step is restricted to a maximum size of 1MiB » ; « Upload failures for job summaries do not affect the overall status of a step or a job »). Lus via Context7 : workflow `codeql.yml` de `github/codeql-action` (« We need `actions: read` to read from the Actions API in private repositories ») ; doc SonarQube Cloud, « Importing issues from SARIF reports » et « External analyzer reports » (« only available for CI-based analysis ») ; doc de Trivy, exemples de scan de secrets (correspondances remplacées par des `*`).
@@ -124,6 +166,9 @@ Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusio
 
 ## Limites
 
+- 26/12/2026 : dans la CI, Gitleaks ne lit ni les commits d'une PR après le 30e (GF-107), ni les commits remplacés par un push forcé ou d'une branche effacée, ni ce qu'une personne ajouterait dans un commit de fusion lui-même, ni les fichiers binaires. Tous, sauf les fichiers binaires, ont été lus à la main ce jour-là, une seule fois.
+- 26/12/2026 : Gitleaks n'a pas de règle pour une clé Mailjet ni pour un `whsec_…`, seulement sa règle générale (`generic-api-key`), qui juge si la valeur a l'air tirée au hasard. Elle raterait environ 19 % des clés de 32 caractères hexadécimaux (`CALCULÉ` par simulation). Que les clés de Mailjet aient cette forme est `NON VÉRIFIÉ`.
+- 26/12/2026 : le blocage du push par GitHub n'a pas été essayé sur notre dépôt. Le tableau vient de sa doc, et l'API dit seulement que le réglage est actif.
 - 22/12/2026 : les essais sur les paquets .NET portaient sur Order seulement ; ceux du 23/12, sur Catalog seulement, car Order n'est pas encore dans `dev`. Les étapes du job ont été rejouées dans un conteneur, pas sur un runner GitHub : la preuve sur le runner est le journal du job `dependencies` de la PR de GF-99.
 - 22/12/2026 : avec Trivy 0.70.0, la réponse 429 est lue dans le code, pas observée. L'essai a coupé le réseau, ce qui mène au même endroit du code.
 - 22/12/2026 : un dépôt local incomplet ne se voit pas non plus. Dans l'essai aux 44 paquets, ceux de Kafka manquaient, sans aucun avertissement.

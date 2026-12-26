@@ -84,7 +84,10 @@ sont dans `mock_provider.py`. Un test de charge doit rester sous 100 €.
 ### Stripe
 
 Il faut `PAYMENT_PROVIDER=stripe` et `STRIPE_API_KEY`, la clé secrète de test de son propre sandbox. Une clé réelle est
-refusée au démarrage. La clé ne va ni dans Git, ni dans les logs ; en Kubernetes, elle vient d'un Secret (GF-67).
+refusée au démarrage. La clé ne va ni dans Git, ni dans les logs ; en Kubernetes, elle vient d'un Secret
+([Payer avec Stripe](../../infra/minikube/README.md#payer-avec-stripe)). Dans le terminal, la taper avec `read -rsp`,
+comme dans cette section : un `export STRIPE_API_KEY=…` la laisserait dans l'historique. Le secret des webhooks s'y lit
+avec `stripe listen --print-secret`.
 
 - **Prélèvement immédiat** : Stripe prélève dès que la carte est acceptée. Un paiement prélevé ne s'annule plus.
 - **Réponse perdue** : le statut est relu chez Stripe avant de conclure. S'il reste inconnu au dernier essai, le paiement
@@ -120,7 +123,7 @@ En local, avec la [Stripe CLI](https://docs.stripe.com/stripe-cli), dans deux te
 
 ```bash
 stripe listen --events payment_intent.succeeded,payment_intent.payment_failed \
-  --forward-to localhost:8000/webhooks/stripe        # affiche le secret, à mettre dans STRIPE_WEBHOOK_SECRET
+  --forward-to localhost:8000/webhooks/stripe        # clé et STRIPE_WEBHOOK_SECRET : voir Stripe, plus haut
 uv run python src/manage.py runserver --noreload
 ```
 
@@ -133,7 +136,7 @@ uv sync
 uv run ruff check .
 uv run pytest                          # Docker requis : PostgreSQL et RabbitMQ jetables
 
-# Base locale : définir les variables d'env.example, puis
+# Base locale : définir les variables d'env.example (celles de Stripe : voir Stripe, plus haut), puis
 uv run python src/manage.py migrate
 uv run python src/manage.py run_service      # Ctrl+C pour arrêter
 
@@ -146,4 +149,5 @@ PostgreSQL. Ils y créent puis suppriment une base `test_payments` ; le compte d
 `RABBITMQ_URL` leur donne un broker. **Ils y suppriment les files `payment-service.*`** : ne pas donner un broker partagé.
 
 Stripe est testé face à un faux serveur local, sans Internet. Pour vérifier les mêmes cas face au vrai Stripe, avec sa
-propre clé de test dans `STRIPE_API_KEY` : `uv run pytest tests/test_stripe_sandbox.py`. Sans clé, ces tests sont ignorés.
+propre clé de test dans `STRIPE_API_KEY` (voir [Stripe](#stripe), plus haut) :
+`uv run pytest tests/test_stripe_sandbox.py`. Sans clé, ces tests sont ignorés.

@@ -29,8 +29,7 @@ auth:
   requireHttpsMetadata: false
 
 database:
-  # Secret Kubernetes créé hors Git (GF-67), qui porte la chaîne de connexion PostgreSQL.
-  # Exemple : kubectl create secret generic catalog-db --from-literal=connection-string='Host=...;Password=...'
+  # Secret de la chaîne de connexion PostgreSQL, créé avec la base par infra/data.
   existingSecret: catalog-db
   connectionStringKey: connection-string
 

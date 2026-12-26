@@ -21,7 +21,8 @@ Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-cha
 
 ### catalog-service
 
-Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé hors Git (GF-67).
+Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé avec la base par
+[`infra/data`](../data/README.md#les-bases).
 Son nom et sa clé sont dans `database.existingSecret` et `database.connectionStringKey`
 (par défaut `catalog-db` et `connection-string`). Sans valeur, le rendu échoue avec un message
 explicite.
@@ -46,7 +47,7 @@ helm template catalog charts/catalog-service
 Même structure que `catalog-service` : `Deployment` (sondes, ressources, conteneur durci),
 `Service` limité au port de l'API, et `Job` de migration en hook `pre-install,pre-upgrade`.
 
-Prérequis, créés hors Git (GF-67) :
+Prérequis, créés par [`infra/data`](../data/README.md) :
 - le Secret `order-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
 - le Secret `order-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
   `rabbitmq.enabled: false` le rend inutile : le service démarre alors sans broker, et

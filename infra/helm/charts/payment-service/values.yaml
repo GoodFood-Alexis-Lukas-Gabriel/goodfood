@@ -48,8 +48,8 @@ payment:
   provider: mock
 
 stripe:
-  # Lu seulement si payment.provider vaut stripe. Secret créé hors Git (GF-67), avec une clé de test.
-  # Exemple : kubectl create secret generic payment-stripe --from-literal=api-key='...' --from-literal=webhook-secret='...'
+  # Lu seulement si payment.provider vaut stripe. Créé par infra/minikube/deploy-goodfood.sh, avec les valeurs
+  # qu'on lui donne (« Payer avec Stripe », infra/minikube/README.md).
   existingSecret: payment-stripe
   apiKeyKey: api-key
   webhookSecretKey: webhook-secret

@@ -54,7 +54,7 @@ spec:
             - name: STRIPE_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "stripe.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.stripe.existingSecret }}
+                  name: {{ required "stripe.existingSecret est obligatoire (Secret créé par infra/minikube/deploy-goodfood.sh)" .Values.stripe.existingSecret }}
                   key: {{ .Values.stripe.apiKeyKey }}
             - name: STRIPE_WEBHOOK_SECRET
               valueFrom:
