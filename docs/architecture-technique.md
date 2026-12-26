@@ -26,7 +26,8 @@ La séparation retenue est :
 - Keycloak gère les identités, mots de passe et rôles ;
 - Spring Cloud Gateway valide les tokens JWT ;
 - chaque microservice valide également le JWT pour éviter de faire confiance uniquement à la gateway ;
-- une seule route se passe de JWT, `POST /webhooks/stripe` de Payment Service : Stripe n'en envoie pas, et la signature du webhook la protège (décision du 18/12, [APP-17](test-strategy.md)) ;
+- seule la route des missions du livreur demande aussi un rôle à la gateway, `COURIER` ; tout autre contrôle de rôle ou de propriétaire se fait dans le service (décision D-43 du [livret](livret-scrum.md)) ;
+- une seule route se passe de JWT, `POST /webhooks/stripe` de Payment Service, publique à l'adresse `POST /payments/webhooks/stripe` : Stripe n'en envoie pas. La gateway la laisse passer, et Payment refuse un webhook sans signature valide, ou signé depuis plus de 5 minutes. Le secret qui vérifie la signature (`whsec_…`) est dans un Secret Kubernetes (décision du 18/12, [APP-17](test-strategy.md)) ;
 - le POC utilise au minimum les rôles `CUSTOMER`, `COURIER` et `ADMIN`.
 
 Le développeur Spring Boot prend en charge :
