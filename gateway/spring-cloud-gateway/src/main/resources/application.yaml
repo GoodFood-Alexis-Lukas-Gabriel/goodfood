@@ -8,7 +8,11 @@ spring:
         webflux:
           httpclient:
             connect-timeout: 2000 # en millisecondes
-            # Order attend Catalog jusqu'à 5 s : la gateway doit lui laisser plus de temps.
+            # PROVISOIRE : à mesurer de nouveau dans le cluster, avec tous les services.
+            # Laisse à un service le temps de donner lui-même son erreur : Order attend Catalog jusqu'à 5 s, et Delivery met
+            # jusqu'à 8 s si Keycloak est lent et MongoDB arrêtée. Une MongoDB figée le ferait attendre 33 s : là, c'est la
+            # gateway qui répond.
+            # Il s'arrête quand la réponse commence : il ne coupe pas un flux ouvert (suivi de livraison).
             response-timeout: 10s
           # Le préfixe reste quand il nomme la ressource (orders), il part quand il nomme le service (catalog).
           routes:

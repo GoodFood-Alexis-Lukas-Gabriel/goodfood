@@ -36,6 +36,7 @@ class AccessTest extends GatewayTest {
         "/customers/1/orders",
         "/payments/1",
         "/delivery/deliveries/mine",
+        "/delivery/deliveries/by-order/1/stream",
         "/saga/1",
         "/unknown",
         "/logout", // Spring Security y répond lui-même quand sa page de déconnexion n'est pas coupée.

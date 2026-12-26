@@ -8,6 +8,8 @@ import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.concurrent.Semaphore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,6 +23,9 @@ import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
+import reactor.core.publisher.Flux;
+import reactor.netty.http.client.PrematureCloseException;
+import reactor.test.StepVerifier;
 
 /** Où va chaque chemin public, et ce que reçoit la personne quand sa requête n'aboutit pas. */
 // Plus court que les 10 s de la gateway, mais plus long que ses 2 s pour se connecter.
@@ -72,6 +77,20 @@ class RoutingTest extends GatewayTest {
         assertProblem(getWithToken("/no-answer"), 504, "Délai dépassé");
     }
 
+    /** Le client a déjà reçu un 200 : la gateway ne peut plus répondre 503, elle coupe à son tour. */
+    @Test
+    void a_service_that_cuts_a_stream_cuts_it_for_the_client() {
+        Flux<String> events = getWithToken("/cut-stream")
+                .expectStatus().isOk()
+                .returnResult(String.class).getResponseBody();
+
+        StepVerifier.create(events)
+                .expectNext("position")
+                .then(BrokenServices.EVENT_READ::release)
+                .expectError(PrematureCloseException.class)
+                .verify(Duration.ofSeconds(10));
+    }
+
     @Test
     void an_unknown_path_answers_404() {
         assertProblem(getWithToken("/unknown"), 404, "Route inconnue");
@@ -108,6 +127,9 @@ class RoutingTest extends GatewayTest {
     @TestConfiguration
     static class BrokenServices {
 
+        /** Coupé avant que le client ait lu l'événement, le flux peut arriver en erreur sans lui. */
+        static final Semaphore EVENT_READ = new Semaphore(0);
+
         @Bean
         RouteLocator brokenServices(RouteLocatorBuilder routes) {
             return routes.routes()
@@ -115,6 +137,7 @@ class RoutingTest extends GatewayTest {
                     .route(route -> route.path("/unknown-name").uri("http://unknown-service.invalid"))
                     .route(route -> route.path("/dropped-connection").uri(serviceThat(BrokenServices::dropsTheConnection)))
                     .route(route -> route.path("/no-answer").uri(serviceThat(BrokenServices::neverAnswers)))
+                    .route(route -> route.path("/cut-stream").uri(serviceThat(BrokenServices::cutsTheStream)))
                     .route(route -> route.path("/too-long-header").uri(serviceThat(BrokenServices::sendsATooLongHeader)))
                     .build();
         }
@@ -125,6 +148,16 @@ class RoutingTest extends GatewayTest {
         }
 
         private static void neverAnswers(Socket connection) throws IOException {
+            waitUntilTheGatewayLeaves(connection);
+        }
+
+        /** Envoie un événement, attend qu'il soit lu, puis ferme sans le dernier morceau qui annonce la fin. */
+        private static void cutsTheStream(Socket connection) throws IOException {
+            String response = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    + "10\r\ndata: position\n\n\r\n"; // 10 : la longueur de l'événement, en hexadécimal.
+            connection.getOutputStream().write(response.getBytes(StandardCharsets.US_ASCII));
+            EVENT_READ.acquireUninterruptibly();
+            connection.shutdownOutput();
             waitUntilTheGatewayLeaves(connection);
         }
 
