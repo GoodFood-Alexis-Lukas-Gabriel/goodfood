@@ -6,19 +6,22 @@ using OrderService.Observability;
 namespace OrderService.Messaging;
 
 /// <summary>
-/// Consomme la file <c>order-service.commands</c> (CancelOrder, CompleteOrder). Accusé manuel :
-/// un message n'est retiré de la file qu'une fois traité, renvoyé en attente, ou mis en DLQ.
+/// Consomme une file d'Order : <c>order-service.commands</c> (CancelOrder, CompleteOrder) ou
+/// <c>order-service.events</c> (PaymentAuthorized, DeliveryCreated, DeliveryPickedUp). Un
+/// consommateur par file. Accusé manuel : un message n'est retiré de la file qu'une fois traité,
+/// renvoyé en attente, ou mis en DLQ.
 /// <list type="bullet">
 /// <item>non traitable (JSON illisible, type ou version inconnus, commande inconnue, transition impossible) : DLQ tout de suite ;</item>
 /// <item>erreur passagère : nouvel essai après un délai (file .retry), au plus MaxRetries fois, puis DLQ.</item>
 /// </list>
 /// </summary>
-public class OrderCommandConsumer(
+public class OrderQueueConsumer(
+    QueueRoute queue,
     IServiceScopeFactory scopes,
     RabbitMqConnection broker,
     RabbitMqOptions options,
     OrderMetrics metrics,
-    ILogger<OrderCommandConsumer> logger) : BackgroundService
+    ILogger<OrderQueueConsumer> logger) : BackgroundService
 {
     private IChannel? _channel;
 
@@ -55,8 +58,8 @@ public class OrderCommandConsumer(
 
         var consumer = new AsyncEventingBasicConsumer(_channel);
         consumer.ReceivedAsync += (_, delivery) => OnMessageAsync(_channel, delivery, cancellationToken);
-        await _channel.BasicConsumeAsync(RabbitMqTopology.CommandsQueue, autoAck: false, consumer, cancellationToken);
-        logger.LogInformation("Consommation de {Queue} démarrée", RabbitMqTopology.CommandsQueue);
+        await _channel.BasicConsumeAsync(queue.Name, autoAck: false, consumer, cancellationToken);
+        logger.LogInformation("Consommation de {Queue} démarrée", queue.Name);
     }
 
     private async Task OnMessageAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken cancellationToken)
@@ -79,10 +82,10 @@ public class OrderCommandConsumer(
         try
         {
             await using var handlerScope = scopes.CreateAsyncScope();
-            var handler = handlerScope.ServiceProvider.GetRequiredService<IOrderCommandHandler>();
+            var handler = handlerScope.ServiceProvider.GetRequiredService<IOrderMessageHandler>();
             var outcome = await handler.HandleAsync(envelope, cancellationToken);
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
-            metrics.MessageHandled(envelope.EventType, outcome == HandlingOutcome.Applied ? "applied" : "already_done");
+            metrics.MessageHandled(envelope.EventType, MetricOutcome(outcome));
         }
         catch (MessageRejectedException rejected)
         {
@@ -100,16 +103,16 @@ public class OrderCommandConsumer(
             logger.LogWarning(error, "Échec passager, essai {Attempt} sur {MaxRetries} dans {Delay} ms",
                 attempts, options.MaxRetries, options.RetryDelayMilliseconds);
             metrics.MessageHandled(envelope.EventType, "retried");
-            await RepublishAsync(channel, delivery, "", RabbitMqTopology.RetryQueue,
+            await RepublishAsync(channel, delivery, "", queue.RetryQueue,
                 new Dictionary<string, object?> { [RabbitMqTopology.RetryCountHeader] = attempts }, cancellationToken);
         }
     }
 
     private async Task DeadLetterAsync(IChannel channel, BasicDeliverEventArgs delivery, string reason, CancellationToken cancellationToken)
     {
-        logger.LogError("Message mis en DLQ ({Queue}) : {Reason}", RabbitMqTopology.DeadLetterQueue, reason);
+        logger.LogError("Message mis en DLQ ({Queue}) : {Reason}", queue.DeadLetterQueue, reason);
         metrics.MessageHandled(delivery.BasicProperties.Type ?? "unknown", "dead_lettered");
-        await RepublishAsync(channel, delivery, RabbitMqTopology.DeadLetterExchange, RabbitMqTopology.DeadLetterQueue,
+        await RepublishAsync(channel, delivery, RabbitMqTopology.DeadLetterExchange, queue.DeadLetterQueue,
             new Dictionary<string, object?> { [RabbitMqTopology.ErrorHeader] = reason }, cancellationToken);
     }
 
@@ -134,6 +137,13 @@ public class OrderCommandConsumer(
         await channel.BasicPublishAsync(exchange, routingKey, mandatory: false, properties, delivery.Body, cancellationToken);
         await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
     }
+
+    private static string MetricOutcome(HandlingOutcome outcome) => outcome switch
+    {
+        HandlingOutcome.Applied => "applied",
+        HandlingOutcome.Ignored => "ignored",
+        _ => "already_done",
+    };
 
     /// <summary>Nombre de nouveaux essais déjà faits, lu dans l'en-tête du message.</summary>
     public static int RetryCount(BasicDeliverEventArgs delivery) =>

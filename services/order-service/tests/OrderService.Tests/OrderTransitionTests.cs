@@ -48,4 +48,74 @@ public class OrderTransitionTests
         Assert.Contains("CANCELLED", error.Message);
         Assert.Equal(OrderStatus.Cancelled, order.Status);
     }
+
+    [Fact]
+    public void Payment_and_delivery_move_the_order_forward_step_by_step()
+    {
+        var order = NewOrder();
+
+        Assert.True(order.AdvanceTo(OrderStatus.Paid));
+        Assert.True(order.AdvanceTo(OrderStatus.DeliveryPending));
+        Assert.True(order.AdvanceTo(OrderStatus.InDelivery));
+        Assert.Equal(OrderStatus.InDelivery, order.Status);
+    }
+
+    [Fact]
+    public void An_event_may_skip_a_step_that_arrives_later()
+    {
+        var order = NewOrder();
+
+        Assert.True(order.AdvanceTo(OrderStatus.InDelivery));
+        Assert.False(order.AdvanceTo(OrderStatus.Paid));
+        Assert.False(order.AdvanceTo(OrderStatus.DeliveryPending));
+        Assert.Equal(OrderStatus.InDelivery, order.Status);
+    }
+
+    [Fact]
+    public void The_same_step_twice_changes_nothing()
+    {
+        var order = NewOrder();
+        order.AdvanceTo(OrderStatus.Paid);
+
+        Assert.False(order.AdvanceTo(OrderStatus.Paid));
+        Assert.Equal(OrderStatus.Paid, order.Status);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.Cancelled)]
+    [InlineData(OrderStatus.Delivered)]
+    public void A_closed_order_no_longer_follows_events(OrderStatus closed)
+    {
+        var order = NewOrder();
+        if (closed == OrderStatus.Cancelled)
+        {
+            order.Cancel();
+        }
+        else
+        {
+            order.Complete();
+        }
+
+        Assert.False(order.AdvanceTo(OrderStatus.InDelivery));
+        Assert.Equal(closed, order.Status);
+    }
+
+    [Theory]
+    [InlineData(OrderStatus.PendingPayment)]
+    [InlineData(OrderStatus.Delivered)]
+    [InlineData(OrderStatus.Cancelled)]
+    public void Only_intermediate_statuses_follow_an_event(OrderStatus target)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NewOrder().AdvanceTo(target));
+    }
+
+    [Fact]
+    public void An_order_in_delivery_can_be_completed()
+    {
+        var order = NewOrder();
+        order.AdvanceTo(OrderStatus.InDelivery);
+
+        Assert.True(order.Complete());
+        Assert.Equal(OrderStatus.Delivered, order.Status);
+    }
 }

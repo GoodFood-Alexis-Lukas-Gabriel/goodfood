@@ -17,9 +17,21 @@ public static class RabbitMqTopology
     public const string CancelOrderRoutingKey = "order.cancel";
     public const string CompleteOrderRoutingKey = "order.complete";
 
-    public const string CommandsQueue = "order-service.commands";
-    public const string RetryQueue = CommandsQueue + ".retry";
-    public const string DeadLetterQueue = CommandsQueue + ".dlq";
+    // Événements de Payment et de Delivery que suit la commande (D-25).
+    public const string PaymentAuthorizedRoutingKey = "payment.authorized";
+    public const string DeliveryCreatedRoutingKey = "delivery.created";
+    public const string DeliveryPickedUpRoutingKey = "delivery.picked-up";
+
+    /// <summary>Commandes de la Saga : CancelOrder, CompleteOrder.</summary>
+    public static readonly QueueRoute Commands = new(
+        "order-service.commands", CommandsExchange, [CancelOrderRoutingKey, CompleteOrderRoutingKey]);
+
+    /// <summary>Événements de Payment et de Delivery (D-25).</summary>
+    public static readonly QueueRoute Events = new(
+        "order-service.events", EventsExchange, [PaymentAuthorizedRoutingKey, DeliveryCreatedRoutingKey, DeliveryPickedUpRoutingKey]);
+
+    /// <summary>Les files qu'Order consomme.</summary>
+    public static readonly IReadOnlyList<QueueRoute> ConsumedQueues = [Commands, Events];
 
     /// <summary>En-tête qui compte les nouveaux essais d'un message.</summary>
     public const string RetryCountHeader = "x-retry-count";
@@ -33,29 +45,40 @@ public static class RabbitMqTopology
         await channel.ExchangeDeclareAsync(CommandsExchange, ExchangeType.Direct, durable: true, autoDelete: false, cancellationToken: cancellationToken);
         await channel.ExchangeDeclareAsync(DeadLetterExchange, ExchangeType.Direct, durable: true, autoDelete: false, cancellationToken: cancellationToken);
 
+        foreach (var queue in ConsumedQueues)
+        {
+            await DeclareQueueAsync(channel, queue, retryDelay, cancellationToken);
+        }
+    }
+
+    /// <summary>Une file, sa file d'attente avant un nouvel essai (.retry) et sa DLQ.</summary>
+    private static async Task DeclareQueueAsync(IChannel channel, QueueRoute queue, TimeSpan retryDelay, CancellationToken cancellationToken)
+    {
         // Un message rejeté par la file principale part en DLQ, même sans passer par le code.
-        await channel.QueueDeclareAsync(CommandsQueue, durable: true, exclusive: false, autoDelete: false,
+        await channel.QueueDeclareAsync(queue.Name, durable: true, exclusive: false, autoDelete: false,
             arguments: new Dictionary<string, object?>
             {
                 ["x-dead-letter-exchange"] = DeadLetterExchange,
-                ["x-dead-letter-routing-key"] = DeadLetterQueue,
+                ["x-dead-letter-routing-key"] = queue.DeadLetterQueue,
             },
             cancellationToken: cancellationToken);
-        await channel.QueueBindAsync(CommandsQueue, CommandsExchange, CancelOrderRoutingKey, cancellationToken: cancellationToken);
-        await channel.QueueBindAsync(CommandsQueue, CommandsExchange, CompleteOrderRoutingKey, cancellationToken: cancellationToken);
+        foreach (var routingKey in queue.RoutingKeys)
+        {
+            await channel.QueueBindAsync(queue.Name, queue.Exchange, routingKey, cancellationToken: cancellationToken);
+        }
 
         // Attente avant un nouvel essai : le message expire dans .retry et revient dans la file principale.
-        await channel.QueueDeclareAsync(RetryQueue, durable: true, exclusive: false, autoDelete: false,
+        await channel.QueueDeclareAsync(queue.RetryQueue, durable: true, exclusive: false, autoDelete: false,
             arguments: new Dictionary<string, object?>
             {
                 ["x-message-ttl"] = (int)retryDelay.TotalMilliseconds,
                 ["x-dead-letter-exchange"] = "",
-                ["x-dead-letter-routing-key"] = CommandsQueue,
+                ["x-dead-letter-routing-key"] = queue.Name,
             },
             cancellationToken: cancellationToken);
 
-        await channel.QueueDeclareAsync(DeadLetterQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
-        await channel.QueueBindAsync(DeadLetterQueue, DeadLetterExchange, DeadLetterQueue, cancellationToken: cancellationToken);
+        await channel.QueueDeclareAsync(queue.DeadLetterQueue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+        await channel.QueueBindAsync(queue.DeadLetterQueue, DeadLetterExchange, queue.DeadLetterQueue, cancellationToken: cancellationToken);
     }
 
     /// <summary>Propriétés AMQP d'un message : elles reprennent l'enveloppe.</summary>
@@ -70,4 +93,15 @@ public static class RabbitMqTopology
         Timestamp = new AmqpTimestamp(envelope.OccurredAt.ToUnixTimeSeconds()),
         Headers = headers,
     };
+}
+
+/// <summary>
+/// Une file consommée par Order : l'exchange et les routing keys qui la remplissent, sa file
+/// .retry et sa DLQ, nommées d'après elle.
+/// </summary>
+public record QueueRoute(string Name, string Exchange, IReadOnlyList<string> RoutingKeys)
+{
+    public string RetryQueue => Name + ".retry";
+
+    public string DeadLetterQueue => Name + ".dlq";
 }
