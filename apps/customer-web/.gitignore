@@ -1,0 +1,7 @@
+# Dépendances et résultat de « npm run build » : recréés par npm ci et le build.
+node_modules
+dist
+# Rapport de couverture de « npm test », envoyé à Sonar par la CI.
+coverage
+# Cache de TypeScript (tsc -b).
+*.tsbuildinfo

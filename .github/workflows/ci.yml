@@ -91,11 +91,12 @@ jobs:
         with:
           global-json-file: ${{ matrix.module.path }}/global.json
 
-      - name: Set up Node 20
+      # The Node version is defined once, in the module's .nvmrc (required for Node modules), like global.json for .NET.
+      - name: Set up Node (module .nvmrc)
         if: matrix.module.type == 'node'
         uses: actions/setup-node@v7.2.0
         with:
-          node-version: '20'
+          node-version-file: ${{ matrix.module.path }}/.nvmrc
 
       # The runner's own pipx installs uv: astral-sh/setup-uv is not in the repository's allowed actions.
       # uv then installs the Python version declared by the module (.python-version).
