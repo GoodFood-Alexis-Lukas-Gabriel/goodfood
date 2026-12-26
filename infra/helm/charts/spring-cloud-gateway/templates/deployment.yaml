@@ -5,7 +5,7 @@ metadata:
   labels:
     {{- include "spring-cloud-gateway.labels" . | nindent 4 }}
 spec:
-  replicas: {{ .Values.replicaCount }}
+  # Pas de « replicas » : c'est hpa.yaml qui règle ce nombre. Sinon, Helm et le HPA se le disputeraient.
   selector:
     matchLabels:
       {{- include "spring-cloud-gateway.selectorLabels" . | nindent 6 }}
@@ -60,23 +60,30 @@ spec:
               value: http://{{ .Release.Name }}-delivery-service:8080
             - name: SAGA_URI
               value: http://{{ .Release.Name }}-saga-orchestrator:8080
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.shutdownDelaySeconds }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}
               port: http
             periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.startup.timeoutSeconds }}
             failureThreshold: {{ .Values.probes.startup.failureThreshold }}
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.liveness.path }}
               port: http
             periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.liveness.timeoutSeconds }}
             failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
           readinessProbe:
             httpGet:
               path: {{ .Values.probes.readiness.path }}
               port: http
             periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.probes.readiness.timeoutSeconds }}
             failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}

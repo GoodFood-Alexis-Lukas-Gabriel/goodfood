@@ -1,0 +1,215 @@
+# Kubernetes : ajouter des copies quand le processeur monte
+
+Ce qui a été retenu est la décision D-50 du [livret](../livret-scrum.md), et ses limites sont en DL-50.
+
+## Question
+
+26/12/2026, pour GF-68 : au pic de midi, Kubernetes doit ajouter seul des copies du service chargé, puis revenir à une
+seule. Que faut-il régler pour que ces copies arrivent à temps, et surtout pour qu'elles reçoivent des requêtes ? Quelles
+autres mesures que le processeur pourraient les déclencher ?
+
+## Réponse
+
+Un HPA (*HorizontalPodAutoscaler*) compare le processeur utilisé à ce que le pod **demande** (`requests`), pas à sa limite.
+Il ne fait qu'ajouter des pods : sans les réglages ci-dessous, une copie de plus ne reçoit rien, ou fait refuser des
+requêtes.
+
+### Six pièges
+
+| Piège | Ce qui se passe | Réglage |
+|---|---|---|
+| `kubectl port-forward` | Il choisit un seul pod : la 2e gateway ne reçoit rien | `minikube tunnel`, qui passe par le Service |
+| Les connexions gardées par la gateway | Kubernetes choisit une copie à l'ouverture d'une connexion, pas à chaque requête. Spring Cloud Gateway ne ferme jamais les siennes par défaut : une nouvelle copie de Catalog attend | `max-life-time: 30s` dans la gateway |
+| Les connexions à PostgreSQL | Npgsql en ouvre jusqu'à 100 par pod, et la base en accepte 100 en tout | `Maximum Pool Size=10` pour Catalog |
+| Les sondes | Sans réglage, Kubernetes attend 1 s. Celle de Catalog ouvre une connexion à la base : sous charge, trois réponses lentes écartent le seul pod | `timeoutSeconds: 5` |
+| L'arrêt d'une copie | Kubernetes la retire du Service en même temps qu'il l'arrête : les requêtes envoyées à cet instant sont refusées | Une pause de 5 s avant l'arrêt (`preStop`), le conseil de Kubernetes et de Spring Boot |
+| L'outil de charge | Il garde lui aussi ses connexions | En ouvrir une par requête : `Connection: close` avec `curl`, `noVUConnectionReuse: true` avec k6 (GF-80) |
+
+### Le seuil de 80 %
+
+- **Par défaut, la copie part à 88 %** : Kubernetes tolère 10 % d'écart. `behavior.scaleUp.tolerance: 0` retire cet écart à
+  la montée (réglage stable en Kubernetes 1.37). Les autres réglages de montée gardent leur valeur par défaut.
+- **Contrepartie, avec 500m demandés** : la 2e copie arrive dès 405m et s'en va sous 410m au total. Une charge collée au
+  seuil la fait aller et venir toutes les 3 à 6 minutes (simulation) ; à 420m stables, elle reste.
+- **Le nombre de copies n'est plus écrit dans le Deployment** : sinon, Helm et le HPA se le disputeraient. Helm 4 n'écrase
+  pas un champ réglé par un autre : il arrête la mise à jour. Vu le 26/12/2026 avec un Service changé à la main :
+  « conflict with "kubectl-patch" using v1: .spec.type ».
+- **Helm attend le HPA** (`DÉDUIT`) : Kubernetes 1.37 lui donne un `status.observedGeneration`, et `helm --wait` attend que
+  Kubernetes ait lu la nouvelle version. C'est court : l'installation entière finit en 36 s. Il n'attend pas le tunnel :
+  pour un Service `LoadBalancer`, il ne regarde pas l'adresse externe.
+
+### Combien de copies
+
+**Le processeur donne le maximum.** Le cluster a 4 CPU. À leurs limites, 3 Catalog (1 500m), 2 gateways (2 000m) et la base
+de Catalog (500m) en prennent déjà 4 000m : une copie de plus partagerait le même processeur. On montre le mécanisme, pas une
+puissance sans limite.
+
+| CPU demandé, tous services (calculé) | |
+|---|---|
+| Au repos | 2 850m |
+| Copies au maximum | 4 350m |
+| Avec Saga et Delivery | 4 750m |
+
+**La mémoire suit**, en Mio :
+
+| Calculé, sauf la première ligne | Mio |
+|---|---|
+| Tout le nœud, mesuré dans la CD du 26/12/2026 (run 51940409926) | 2 240 |
+| 3 Catalog, 2 gateways et la base de Catalog portés à leurs limites, moins leur repos | 1 740 |
+| **Au pic, aujourd'hui** | **3 980** |
+| Saga, Delivery et leurs bases, à leurs limites | 1 280 |
+| **Au pic, avec tous les services** | **5 260** |
+| Reste sur le cluster par défaut (6 144) | 884 |
+
+Prometheus et Grafana (GF-78) doivent tenir dans ces 884 Mio : `NON VÉRIFIÉ`.
+
+**Mesuré au pic** (essai 8 plus bas, sans Saga ni Delivery) : 3 323m de processeur et 2 769 Mio de mémoire sur tout le nœud,
+pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. **La base de
+Catalog, elle, est au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
+
+**Les durées** : l'addon `metrics-server` de minikube ne mesure que toutes les 60 s.
+
+| Toutes les | 60 s, aujourd'hui (mesuré, essai 8) | 15 s (`DÉDUIT`) |
+|---|---|---|
+| Première copie de plus, après le début de la pleine charge | 1 min (gateway) | moins de 1 min |
+| De 2 à 3 Catalog, après le même moment | 2 min | 1 min environ |
+| Retour à une copie de chaque, après la fin de la charge | 3 min 45 s | 2 à 3 min |
+
+15 s est le minimum conseillé par Metrics Server. minikube remet ses 60 s à chaque `minikube start` : pour en changer,
+`start-cluster.sh` devrait l'écrire à chaque démarrage.
+
+### Autres mesures que le processeur
+
+| Mesure | Ce qu'il faut | Avis |
+|---|---|---|
+| Mémoire | Rien : Metrics Server la donne déjà | Non. La gateway prend au repos 187 à 207 Mio sur les 256 demandés, soit 73 à 81 % : la copie partirait sans charge. Et Java comme .NET rendent peu leur mémoire (`DÉDUIT`) |
+| Requêtes par seconde, temps de réponse | Prometheus, puis `prometheus-adapter` ou KEDA | Les afficher d'abord dans Grafana (GF-77 à GF-79). S'en servir pour ajouter des copies serait un autre ticket |
+| Messages en attente dans RabbitMQ | KEDA, sans Prometheus | Utile à Order ou à Payment, pas à Catalog ni à la gateway |
+| Heure fixe, avant midi et avant le soir | KEDA, ou un CronJob qui change le minimum | Piste, pas décidée |
+
+### Essais faits sans cluster (26/12/2026)
+
+**Limite de connexions.** Catalog et PostgreSQL en conteneurs, 0,5 CPU et 256 Mio chacun ; 4 000 appels à `/health/ready`,
+100 à la fois ; cinq passages.
+
+| | Avec la limite de 10 | Sans limite |
+|---|---|---|
+| Connexions ouvertes au plus | 10 | 92 à 99 |
+| Réponses `503` | 0 | 2, 6 et 15, dans trois passages sur cinq |
+| Réponse la plus lente | 199 à 285 ms | 356 à 1 195 ms |
+| Réponse médiane | 90 à 98 ms | 90 à 110 ms |
+
+- **Un seul Catalog suffit donc à remplir la base**, qui refuse alors les suivants (« sorry, too many clients already »).
+  Notre compte `catalog` est superutilisateur de sa base : il prend aussi les 3 connexions que PostgreSQL réserve.
+- Sans limite, la réponse la plus lente dépasse 1 s, le délai par défaut des sondes. Aucune ne dépasse 5 s. C'est une
+  indication : seul l'essai de charge dans le cluster dira si 5 s suffisent.
+
+**Connexions renouvelées.** La vraie gateway devant un petit serveur local, 75 s à environ 10 requêtes par seconde.
+
+- Avec 30 s : une connexion neuve à 0, 30 et 60 s. Avec 1 h : une seule du début à la fin. Le réglage est donc bien lu.
+- Un flux de 70 s n'est pas coupé, dans les deux cas : l'âge se vérifie quand la connexion est rendue ou reprise. Un suivi
+  de livraison ouvert ne sera donc pas coupé par ce réglage.
+
+### Essai du tunnel (26/12/2026, cluster jetable, sous Linux)
+
+- **Il marche** : ouvert en IPv4 et IPv6, sans mot de passe, il sert les deux copies de la gateway et reste ouvert quand un
+  pod est supprimé. 60 appels se sont partagés 35 et 25 entre les deux ; pendant la suppression, 150 appels sur 150 ont
+  réussi. L'arrêt rend le port.
+- **Port déjà pris** : minikube dit quand même « Tunnel successfully started », l'autre programme répond, et le tunnel ne
+  s'ouvre pas une fois le port libéré : il faut le relancer. Si l'autre programme n'écoute que sur `127.0.0.1`, le tunnel
+  s'ouvre seulement en IPv6.
+- **`--bind-address localhost` est nécessaire** : l'option force le passage par SSH. Sans elle, sous Linux, minikube peut
+  ajouter une route, demander `sudo` et ne pas ouvrir `localhost`.
+
+### Essais dans le cluster (26/12/2026)
+
+Clusters Minikube jetables sous Linux : 2 CPU et 3 072 Mio pour les essais 5 et 6, 4 CPU et 6 144 Mio pour les suivants. La
+charge lit une seule adresse, la carte d'un restaurant, à travers le tunnel et la gateway.
+
+| N° | Question | Résultat |
+|---|---|---|
+| 5 | La mise à jour garde-t-elle deux copies en marche, sans conflit entre Helm et le HPA, et sans tunnel ouvert ? | Oui : deux copies de chaque avant et après, aucun conflit. Sans tunnel, l'installation finit en 36 s |
+| 6 | Une gateway et un Catalog arrivés pendant la charge reçoivent-ils des requêtes ? Avec 30 s, puis 1 h de `max-life-time` | Avec 30 s, oui : 935 et 924 requêtes pour les deux Catalog, 490 et 458 pour les deux gateways. Avec 1 h, la 2e copie de Catalog n'en reçoit **aucune** (1 859 et 0) : le réglage est nécessaire |
+| 7 | Après `minikube stop` puis un nouveau démarrage, une copie de trop apparaît-elle ? | Non : une copie de chaque pendant 4 minutes, au repos comme après le redémarrage |
+| 8 | Charge par paliers : Catalog passe-t-il de 1 à 3 copies puis à 1, la gateway de 1 à 2 puis à 1, avec des `200` seulement ? En combien de temps, avec quels processeur et mémoire ? | Oui, et 347 605 réponses `200` sur 347 605. La 2e copie de Catalog part quand le HPA lit 423m : sans la tolérance à 0, il aurait attendu 440m. À fond, environ 990 requêtes par seconde, 95 % en moins de 99 ms. Durées, processeur et mémoire : plus haut |
+| 8 bis | Une copie arrêtée sous la charge fait-elle perdre des requêtes ? Six arrêts, à 200 requêtes par seconde | Sans pause, **oui** : 3 perdues sur 28 440. Avec la pause de 5 s, aucune sur 84 600, en deux passages |
+| 9 | À 400m ou à 500m demandés, quand part la 2e copie, et quel est alors le temps de réponse ? | À 400m, dès le palier de 360m (346m lus par le HPA) : 95 % des réponses arrivent en moins de 9 ms, la copie n'est pas encore utile. À 500m, elle ne part pas à ce palier (337m), mais à 424m, quand ce temps monte à 105 ms : **500m est gardé** |
+| 10 | La CD reste-t-elle verte, avec une seule copie ? | Oui : [run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51987847021), les dix pods de GoodFood prêts, une copie de Catalog et une de la gateway, un maximum de 1 dans les deux HPA. Ils n'avaient pas encore lu le processeur quand la CD s'est arrêtée (52 s après leur création) |
+
+- **Des réponses de 2 à 10 s viennent de l'outil de charge, pas de GoodFood** : voir plus bas.
+- **Qui a reçu les requêtes ?** Pour la gateway, son journal, une ligne par requête. Catalog n'écrit pas les siennes : lire
+  `http_server_request_duration_seconds_count` sur `/metrics` (port 8081) de chaque pod.
+- **Obtenir deux copies sans charge** : passer le minimum à 2 (`autoscaling.minReplicas`). Le HPA annulerait un
+  `kubectl scale`.
+- **La charge est mesurée sans cache.** Les mêmes débits seront rejoués avec Redis (GF-105 et GF-106), pour comparer à
+  charge égale : un palier fixé en processeur enverrait plus de requêtes à un Catalog plus rapide.
+
+### Les réponses de plusieurs secondes sous charge
+
+Dans chaque essai à plus de 250 requêtes par seconde, quelques réponses mettent de 2 à 10 s. Relevé des mêmes requêtes en trois
+endroits, 3 minutes à environ 300 requêtes par seconde :
+
+| Vu par | Plus d'une seconde | La plus longue |
+|---|---|---|
+| Le client | 321 sur 63 592 | 3,1 s |
+| La gateway | 0 | 59 ms |
+| Catalog | 0 | moins de 1 s |
+
+- **L'attente est avant la gateway**, à l'ouverture de la connexion. Sa file d'attente n'a jamais été pleine (`ListenDrops` :
+  0), mais son noyau a écarté 4 573 connexions dont le port venait de servir (`PAWSTimewait`). Le cluster a renvoyé
+  exactement autant de demandes (`TCPSynRetrans` : 4 573) : presque toutes aboutissent aussitôt, 321 ont attendu.
+- **Cause** (`DÉDUIT`) : l'outil ouvre une connexion par requête, et le tunnel les fait toutes partir de la même adresse. Ses
+  28 000 ports ne suffisent plus quand chacun reste réservé une minute.
+- **Pour GF-80** : lire le temps de réponse dans les métriques de la gateway, ou envoyer la charge depuis plusieurs adresses.
+
+## Sources
+
+Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ici.
+
+- Kubernetes 1.37 : [HPA](https://kubernetes.io/docs/concepts/workloads/autoscaling/horizontal-pod-autoscale/) (calcul,
+  tolérance, retrait de `replicas` du Deployment) ;
+  [`kube_features.go`](https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/features/kube_features.go)
+  (`HPAConfigurableTolerance` stable, `HPAGeneration` en bêta) ;
+  [`replica_calculator.go`](https://github.com/kubernetes/kubernetes/blob/v1.37.0/pkg/controller/podautoscaler/replica_calculator.go) ;
+  [sondes](https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/) (1 s par
+  défaut) ; [arrêt d'un pod](https://kubernetes.io/docs/concepts/workloads/pods/pod-termination/) (la pause `preStop` passe avant le
+  signal d'arrêt, dans les 30 s laissées par défaut). `kubectl get … --watch` n'accepte qu'un type de ressource à la fois
+  ([`get.go`](https://github.com/kubernetes/kubernetes/blob/v1.37.0/staging/src/k8s.io/kubectl/pkg/cmd/get/get.go)).
+- minikube 1.39.0 : [`tunnel.go`](https://github.com/kubernetes/minikube/blob/v1.39.0/cmd/minikube/cmd/tunnel.go)
+  (`--bind-address` force SSH) et
+  [`ssh_conn.go`](https://github.com/kubernetes/minikube/blob/v1.39.0/pkg/minikube/tunnel/kic/ssh_conn.go) (une liaison vers
+  l'adresse du Service). `man ssh_config` pour `localhost` en IPv4 et IPv6.
+- Metrics Server : [FAQ](https://github.com/kubernetes-sigs/metrics-server/blob/master/FAQ.md) (15 s au minimum).
+- Helm 4.3.3, qui lit l'état des ressources avec
+  [`cli-utils` 1.2.2](https://github.com/fluxcd/cli-utils/blob/v1.2.2/pkg/kstatus/status/core.go). Conflit sur un champ :
+  [`client.go`](https://github.com/helm/helm/blob/v4.3.3/pkg/kube/client.go) (`patchResourceServerSide`, avec
+  `--force-conflicts` à `false` par défaut).
+- Spring Cloud Gateway 5.1.1 :
+  [`HttpClientProperties.java`](https://github.com/spring-cloud/spring-cloud-gateway/blob/v5.1.1/spring-cloud-gateway-server-webflux/src/main/java/org/springframework/cloud/gateway/config/HttpClientProperties.java)
+  (`maxLifeTime` vide par défaut).
+- Spring Boot : [arrêt dans Kubernetes](https://docs.spring.io/spring-boot/how-to/deployment/cloud.html) (« there is a window during
+  which traffic can be routed to a pod that has also begun its shutdown processing »).
+- [Npgsql](https://www.npgsql.org/doc/connection-string-parameters.html) (`Maximum Pool Size`, 100 par défaut) ;
+  [PostgreSQL 17](https://www.postgresql.org/docs/17/runtime-config-connection.html) (100 connexions, dont 3 réservées aux
+  superutilisateurs) ; [wiki de PostgreSQL](https://wiki.postgresql.org/wiki/Number_Of_Database_Connections) (environ 9
+  connexions actives pour 4 CPU, pour toute la base : un ordre de grandeur).
+- Autres mesures : [prometheus-adapter](https://github.com/kubernetes-sigs/prometheus-adapter), KEDA pour
+  [RabbitMQ](https://keda.sh/docs/2.18/scalers/rabbitmq-queue/) et pour [une heure fixe](https://keda.sh/docs/2.18/scalers/cron/).
+- k6 : [options](https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/) (`noVUConnectionReuse`).
+
+## Limites
+
+- **Une seule adresse est lue sous la charge**, sans commande ni paiement : le vrai parcours est pour GF-80.
+- **La gateway part à 40 % de sa limite, pas à 80** : lui demander 1000m porterait le total à 5 350m, pour 4 CPU.
+- **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi
+  500m : une mise à jour lancée quand les copies sont au maximum pourrait échouer après 5 minutes (`DÉDUIT`).
+- **À la descente**, un suivi de livraison ouvert est coupé si le pod de la gateway qui le porte s'arrête : le client doit se
+  reconnecter (`DÉDUIT`).
+- **Revenir en arrière** : le faire quand il n'y a qu'une copie. Avec plusieurs, l'ancien chart demanderait une copie, et
+  Helm s'arrêterait sur le conflit (`DÉDUIT`).
+- Le tunnel n'est essayé que sous Linux ; Windows, avec Git Bash, et macOS restent à essayer.
+
+## Pourra resservir pour
+
+GF-77 à GF-79 (supervision), GF-80 (test de charge), GF-85 (répétition générale), GF-105 et GF-106 (Redis), et un HPA sur
+Order si le test de charge montre qu'il sature le premier.

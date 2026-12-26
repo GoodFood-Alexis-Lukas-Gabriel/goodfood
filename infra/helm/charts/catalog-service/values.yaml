@@ -1,7 +1,18 @@
 # Valeurs par défaut du sous-chart Catalog Service.
 # Le chart parent (GF-65) pourra les surcharger sous la clé « catalog-service ».
 
-replicaCount: 1
+# Kubernetes règle seul le nombre de copies, d'après le processeur (templates/hpa.yaml).
+# Valeurs calculées, puis essayées sous la charge (docs/recherches/kubernetes-autoscaling.md) : le test
+# de charge du POC (GF-80) les réglera.
+autoscaling:
+  minReplicas: 1
+  # Ce que permettent les 4 CPU et la mémoire du cluster. Kubernetes ne refuse pas une copie de
+  # trop : ce maximum est la seule protection.
+  maxReplicas: 3
+  # En pourcentage du CPU demandé (resources.requests.cpu), pas de la limite.
+  targetCPUUtilizationPercentage: 80
+  # Calme à attendre avant de retirer une copie : deux mesures, prises toutes les 60 s.
+  scaleDownStabilizationSeconds: 120
 
 image:
   # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
@@ -32,6 +43,9 @@ database:
   # Secret de la chaîne de connexion PostgreSQL, créé avec la base par infra/data.
   existingSecret: catalog-db
   connectionStringKey: connection-string
+  # Connexions qu'un pod ouvre au plus. Trois copies, plus une pendant une mise à jour, en ouvrent
+  # donc 40, et la base en accepte 100. Sans ce réglage, un seul pod pourrait les prendre toutes.
+  maxPoolSize: 10
 
 migration:
   # Job lancé avant chaque installation et mise à jour : migrations puis seed, une seule fois
@@ -43,25 +57,35 @@ metrics:
   # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
   prometheusAnnotations: true
 
+# Pause avant d'arrêter une copie. Kubernetes la retire du Service en même temps qu'il l'arrête : sans
+# pause, les requêtes envoyées à cet instant sont refusées (docs/recherches/kubernetes-autoscaling.md).
+shutdownDelaySeconds: 5
+
 # Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
 resources:
   requests:
-    cpu: 100m
+    # Autant que la limite : la 2e copie part donc à 80 % de ce que le pod peut prendre.
+    cpu: 500m
     memory: 128Mi
   limits:
     cpu: 500m
     memory: 256Mi
 
+# Sans timeoutSeconds, Kubernetes n'attend que 1 s : sous charge, il écarterait ou relancerait un pod
+# seulement lent.
 probes:
   liveness:
     path: /health/live
     periodSeconds: 10
+    timeoutSeconds: 5
     failureThreshold: 3
   readiness:
     path: /health/ready
     periodSeconds: 5
+    timeoutSeconds: 5
     failureThreshold: 3
   startup:
     path: /health/live
     periodSeconds: 2
+    timeoutSeconds: 5
     failureThreshold: 30

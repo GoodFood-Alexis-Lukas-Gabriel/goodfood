@@ -32,6 +32,9 @@ Le chart déploie :
 - un `Deployment` : sondes `startup`, `liveness` (`/health/live`) et `readiness`
   (`/health/ready`), requêtes et limites de ressources (nécessaires au HPA), conteneur
   non-root en lecture seule ;
+- un `HorizontalPodAutoscaler`, qui règle seul le nombre de copies d'après le processeur (décision D-50
+  du [livret](../../docs/livret-scrum.md)). Ses valeurs sont sous `autoscaling` ; `replicaCount` n'existe
+  plus. Pour figer le nombre de copies : le même minimum et maximum ;
 - un `Service` qui n'expose que le port de l'API (8080) ; le port de gestion (8081, `/metrics`)
   n'est lu que par Prometheus, sur le pod (annotations `prometheus.io/*`) ;
 - un `Job` de migration (hook `pre-install,pre-upgrade`) qui lance `migrate` une seule fois
@@ -66,8 +69,11 @@ helm template order charts/order-service
 Même structure qu'`order-service`, sans base, sans RabbitMQ et sans `Job` de migration. La gateway ne lit
 aucun Secret. Ce qui change :
 
-- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant : la
-  [commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) le nomme ainsi ;
+- le nombre de copies se règle seul, comme pour `catalog-service` ;
+- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant :
+  `deploy-goodfood.sh` le cherche sous ce nom. Il est du type `LoadBalancer`, le seul que
+  [la commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) sait ouvrir, et son port est
+  celui de l'adresse publique ;
 - l'adresse publique et celle du site web viennent de `global`, dans [`values.yaml`](values.yaml). Sans
   elles, le rendu s'arrête avec un message qui dit laquelle donner ;
 - les adresses des cinq services se déduisent du nom de la release. Un service pas encore installé ne

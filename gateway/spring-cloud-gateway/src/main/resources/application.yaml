@@ -14,6 +14,11 @@ spring:
             # gateway qui répond.
             # Il s'arrête quand la réponse commence : il ne coupe pas un flux ouvert (suivi de livraison).
             response-timeout: 10s
+            pool:
+              # Kubernetes choisit une copie du service à l'ouverture d'une connexion, pas à chaque requête. Les rouvrir
+              # envoie des requêtes à une nouvelle copie avant la mesure suivante du processeur, 60 s plus tard.
+              # Une réponse en cours n'est pas coupée : l'âge se vérifie quand la connexion est rendue ou reprise.
+              max-life-time: 30s
           # Le préfixe reste quand il nomme la ressource (orders), il part quand il nomme le service (catalog).
           routes:
             - id: catalog

@@ -6,7 +6,18 @@
 # « nil pointer » au lieu de dire laquelle donner.
 global: {}
 
-replicaCount: 1
+# Kubernetes règle seul le nombre de copies, d'après le processeur (templates/hpa.yaml).
+# Valeurs calculées, puis essayées sous la charge (docs/recherches/kubernetes-autoscaling.md) : le test
+# de charge du POC (GF-80) les réglera.
+autoscaling:
+  minReplicas: 1
+  # Ce que permettent les 4 CPU et la mémoire du cluster. Kubernetes ne refuse pas une copie de
+  # trop : ce maximum est la seule protection.
+  maxReplicas: 2
+  # En pourcentage du CPU demandé (resources.requests.cpu), pas de la limite.
+  targetCPUUtilizationPercentage: 80
+  # Calme à attendre avant de retirer une copie : deux mesures, prises toutes les 60 s.
+  scaleDownStabilizationSeconds: 120
 
 image:
   # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
@@ -31,27 +42,38 @@ metrics:
   # Annotations lues par Prometheus pour trouver les métriques sur le pod (GF-78).
   prometheusAnnotations: true
 
+# Pause avant d'arrêter une copie. Kubernetes la retire du Service en même temps qu'il l'arrête : sans
+# pause, les requêtes envoyées à cet instant sont refusées (docs/recherches/kubernetes-autoscaling.md).
+shutdownDelaySeconds: 5
+
 # Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
 # Mesuré hors du cluster : 207 Mio au repos (docs/recherches/gateway-and-keycloak.md, §8).
 resources:
   requests:
-    cpu: 100m
+    # La 2e copie part à 400m, soit 40 % de la limite et non 80 : demander 1000m porterait le total
+    # à 5 350m, pour 4 CPU.
+    cpu: 500m
     memory: 256Mi
   limits:
     cpu: 1000m
     memory: 512Mi
 
 # Aucune ne dépend de Keycloak ni des services : l'un d'eux en panne ne doit pas couper toute l'API.
+# Sans timeoutSeconds, Kubernetes n'attend que 1 s : sous charge, il écarterait ou relancerait un pod
+# seulement lent.
 probes:
   liveness:
     path: /livez
     periodSeconds: 10
+    timeoutSeconds: 5
     failureThreshold: 3
   readiness:
     path: /readyz
     periodSeconds: 5
+    timeoutSeconds: 5
     failureThreshold: 3
   startup:
     path: /livez
     periodSeconds: 2
+    timeoutSeconds: 5
     failureThreshold: 30

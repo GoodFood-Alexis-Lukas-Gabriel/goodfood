@@ -88,7 +88,7 @@ Tous les composants de Kubernetes dessinés en trait plein ont déjà tourné su
 |---|---|---|
 | `helm upgrade` d'Order, ses pods et son Service | Plus rien : la CD de `dev` installe Order, ses pods et son Service avec le chart commun et leurs Secrets, créés par `infra/data` et par le script (GF-65), [run 51942047819](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51942047819) du 26/12. La marque reste sur le dessin jusqu'à sa prochaine mise à jour | Order tourne sur le cluster, dans la CD ou en recette |
 | Un pod qui tombe et revient | À montrer (GF-81) | la démonstration a été jouée une fois |
-| HPA | Aucun HPA écrit ; les charts ont déjà les demandes de CPU et de mémoire dont il a besoin (GF-68, GF-80) | le nombre de pods a changé sous la charge |
+| HPA | Écrit le 26/12/2026 pour Catalog et la gateway (GF-68). Il manque l'essai de charge (GF-80) | le nombre de pods a changé sous la charge |
 | Client par la gateway | Il manque l'image et le chart de la gateway (GF-29) | une commande est passée par la gateway |
 
 Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).

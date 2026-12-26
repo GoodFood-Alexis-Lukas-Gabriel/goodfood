@@ -313,8 +313,10 @@ GoodFood n'a qu'une porte d'entrée, la gateway : elle donne accès aux services
 Le script affiche à la fin la commande qui l'ouvre sur ce PC. La lancer, et garder le terminal ouvert :
 
 ```bash
-minikube kubectl -p <profil> -- --context <profil> -n <namespace> port-forward svc/spring-cloud-gateway 8080:8080
+minikube tunnel -p <profil> --bind-address localhost
 ```
+
+Elle passe par `ssh` : Git Bash et macOS l'ont déjà, sous Linux c'est le client OpenSSH.
 
 GoodFood répond alors sur `http://localhost:8080`, depuis ce PC seulement. Il n'y a pas de page d'accueil :
 sans jeton, la gateway répond `401`. Pour vérifier qu'elle est là :
@@ -323,14 +325,40 @@ sans jeton, la gateway répond `401`. Pour vérifier qu'elle est là :
 curl -i http://localhost:8080/orders/1
 ```
 
-- **Le port 8080 du PC doit être libre.** Un autre port ne marche pas : cette adresse est écrite dans
-  chaque jeton, et la gateway refuse un jeton qui en porte une autre.
-- **Plus rien ne répond ?** La commande s'arrête quand le pod de la gateway est recréé, par exemple après
-  une mise à jour. La relancer.
+- **Le port 8080 du PC doit être libre avant de lancer la commande.** Un autre port ne marche pas : cette
+  adresse est écrite dans chaque jeton, et la gateway refuse un jeton qui en porte une autre.
+- **« Tunnel successfully started » ne prouve rien.** Quand le port est déjà pris, minikube l'affiche quand
+  même, l'autre programme répond, et le tunnel ne s'ouvre pas une fois le port libéré : il faut le relancer.
+  Seul le `curl` dit que GoodFood répond.
+- **Plus rien ne répond ?** Relancer la commande, par exemple après `minikube stop` puis un nouveau
+  démarrage. Ce n'est plus la peine quand un pod de la gateway est recréé.
+- **Ce qui a été essayé** (26/12/2026) : ouvert en IPv4 et IPv6, sans mot de passe, le tunnel sert les deux
+  copies de la gateway et reste ouvert quand un pod est supprimé. Essayé sous Linux seulement ; Windows et
+  macOS restent à essayer.
+- **`<pending>` dans la colonne `EXTERNAL-IP`** du Service `spring-cloud-gateway` : c'est normal tant que le
+  tunnel n'est pas ouvert.
 - **Se connecter** : les comptes et leur mot de passe sont dans
   [`infra/keycloak/`](../keycloak/README.md#les-comptes-de-démonstration).
 - **Depuis un téléphone Android** branché en USB (pas encore essayé) : lancer aussi
   `adb reverse tcp:8080 tcp:8080`. Sur le téléphone, `http://localhost:8080` mène alors à ce PC.
+
+## Voir les copies s'ajouter
+
+Kubernetes ajoute des copies de Catalog et de la gateway quand leur processeur monte, puis les retire (décision
+D-50 du [livret](../../docs/livret-scrum.md)). Le seuil et les nombres de copies sont sous `autoscaling`, dans le
+`values.yaml` de [chaque chart](../helm/charts). Pour le voir, une commande par terminal :
+
+```bash
+kubectl get hpa -n <namespace> --watch
+kubectl get pods -n <namespace> --watch
+```
+
+- **`TARGETS`** compare le processeur utilisé au seuil, tous les deux en pourcentage de ce que les pods
+  demandent, et **`REPLICAS`** donne le nombre de copies. `<unknown>` : la première mesure n'est pas arrivée.
+- **C'est lent** : une mesure par minute. À pleine charge, la 2e gateway arrive après une minute et le 3e
+  Catalog après deux. Tout redescend à une copie en moins de quatre minutes (mesuré le 26/12/2026).
+- **Une nouvelle copie ne reçoit que des connexions neuves** : un outil de charge doit rouvrir les siennes,
+  sinon la 2e gateway ne reçoit rien.
 
 ## Se servir du cluster
 
@@ -482,6 +510,8 @@ le message est juste au-dessus.
 - Les CPU et la mémoire demandés sont des plafonds que Docker applique au cluster. Kubernetes, lui,
   croit avoir toute la machine (`kubectl describe node`) : il ne refuse pas un pod de trop. Si les
   pods dépassent la mémoire du cluster, le système en arrête un (pas essayé).
+- Sur un PC à 4 CPU logiques, des copies ajoutées sous la charge peuvent rester `Pending` : à leur maximum,
+  les services demandent plus de 4 CPU en tout (calculé, pas essayé).
 - `metrics-server` ne mesure que toutes les 60 secondes : compter une à deux minutes avant les
   premières valeurs.
 - Les NetworkPolicy sont appliquées (essayé le 22/12/2026), même si la doc de minikube dit le
