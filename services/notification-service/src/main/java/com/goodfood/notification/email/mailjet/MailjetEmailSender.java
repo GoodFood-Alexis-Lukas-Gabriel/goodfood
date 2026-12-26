@@ -1,5 +1,6 @@
-package com.goodfood.notification.email;
+package com.goodfood.notification.email.mailjet;
 
+import com.goodfood.notification.email.IEmailSender;
 import com.goodfood.notification.events.MessageRejectedException;
 import com.mailjet.client.ClientOptions;
 import com.mailjet.client.MailjetClient;
@@ -28,7 +29,7 @@ import org.springframework.core.io.ClassPathResource;
  * Envoie par Mailjet, toujours à l'adresse de démonstration. Un refus est définitif (MessageRejectedException) ; une panne
  * peut passer au nouvel essai (IllegalStateException).
  */
-public final class MailjetEmailSender implements EmailSender {
+public final class MailjetEmailSender implements IEmailSender {
 
     private static final Logger log = LoggerFactory.getLogger(MailjetEmailSender.class);
 

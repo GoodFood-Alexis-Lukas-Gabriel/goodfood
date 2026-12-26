@@ -1,4 +1,4 @@
-package com.goodfood.notification.email;
+package com.goodfood.notification.email.content;
 
 import static com.goodfood.notification.messaging.OrderEventContractTest.ORDER_PLACED_EXAMPLE;
 import static org.assertj.core.api.Assertions.assertThat;

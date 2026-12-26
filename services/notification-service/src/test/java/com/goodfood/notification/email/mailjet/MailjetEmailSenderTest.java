@@ -1,4 +1,4 @@
-package com.goodfood.notification.email;
+package com.goodfood.notification.email.mailjet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

@@ -3,6 +3,8 @@ package com.goodfood.notification.email;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.goodfood.notification.NotificationApplication;
+import com.goodfood.notification.email.mailjet.MailjetEmailSender;
+import com.goodfood.notification.email.mock.MockEmailSender;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.StandardEnvironment;
@@ -26,12 +28,12 @@ class EmailProviderTest {
     @Test
     void mock_is_the_default() {
         service.run(context ->
-                assertThat(context).getBean(EmailSender.class).isInstanceOf(MockEmailSender.class));
+                assertThat(context).getBean(IEmailSender.class).isInstanceOf(MockEmailSender.class));
     }
 
     @Test
     void mailjet_is_used_when_chosen() {
         service.withPropertyValues("notification.provider=mailjet").run(context ->
-                assertThat(context).getBean(EmailSender.class).isInstanceOf(MailjetEmailSender.class));
+                assertThat(context).getBean(IEmailSender.class).isInstanceOf(MailjetEmailSender.class));
     }
 }

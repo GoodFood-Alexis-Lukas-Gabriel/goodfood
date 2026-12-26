@@ -23,7 +23,10 @@ notification-service/
 ├── src/main/java/com/goodfood/notification/
 │   ├── NotificationApplication.java          démarrage, choix entre Mailjet et le simulateur
 │   ├── NotificationProperties.java           réglages propres à ce service
-│   ├── email/                                écrire un e-mail, l'envoyer par Mailjet ou le simuler
+│   ├── email/                                deux interfaces : envoyer un e-mail, écrire un e-mail
+│   │   ├── content/                          ce que dit chaque e-mail
+│   │   ├── mailjet/                          l'envoi par Mailjet et ses réglages
+│   │   └── mock/                             le simulateur, qui n'envoie rien
 │   ├── events/                               lire un message, refuser ce qui est illisible
 │   └── messaging/                            files, écoute, traitement, messages déjà traités
 └── src/test/java/com/goodfood/notification/  tests, avec un vrai RabbitMQ et un faux Mailjet
@@ -228,8 +231,8 @@ Exemple avec « commande annulée », sur le message `OrderCancelled` (GF-100) :
    `OrderEventContractTest`.
 2. **Liaison** : relier la routing key `order.cancelled` à notre file, dans `RabbitMqConfiguration`.
 3. **Contenu du message** : `events/OrderCancelled`, avec seulement les champs que l'e-mail montre.
-4. **E-mail** : `email/OrderCancelledEmail`, un `@Component` qui suit `OrderEmail`, avec son template et son test. Avant
-   d'écrire ce deuxième template, sortir l'en-tête et le pied de `order-received.html` dans un morceau commun
+4. **E-mail** : `email/content/OrderCancelledEmail`, un `@Component` qui suit `IOrderEmail`, avec son template et son test.
+   Avant d'écrire ce deuxième template, sortir l'en-tête et le pied de `order-received.html` dans un morceau commun
    (`th:fragment`) : l'allure des e-mails reste réglée à un seul endroit.
 
 L'envoi, les nouveaux essais et les compteurs ne changent pas. Une étape 1 ou 4 oubliée fait échouer
