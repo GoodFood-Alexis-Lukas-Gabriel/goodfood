@@ -40,7 +40,7 @@ class AccessTest extends GatewayTest {
         "/unknown",
         "/logout", // Spring Security y répond lui-même quand sa page de déconnexion n'est pas coupée.
     })
-    void without_token_every_route_answers_401(String path) {
+    void without_token_a_route_answers_401(String path) {
         for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.POST)) {
             ResponseSpec response = client.method(method).uri(path).exchange();
 

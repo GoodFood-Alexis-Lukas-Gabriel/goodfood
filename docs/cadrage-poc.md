@@ -247,7 +247,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 
 **Critères d'acceptation**
 
-- GF-41 — états définis, `orderId` comme identifiant de corrélation, état persistant en PostgreSQL, transitions nominales et d'échec définies, machine d'état documentée dans un diagramme (`docs/` ou `apis/`). Flux nominal : `OrderPlaced → InitiatePayment → PaymentAuthorized → CreateDelivery → DeliveryCreated → DeliveryCompleted → CompleteOrder`. L'API de la Saga revalide le JWT (signature, émetteur, expiration) : `401` sans jeton valide, `403` si le rôle ne convient pas.
+- GF-41 — états définis, `orderId` comme identifiant de corrélation, état persistant en PostgreSQL, transitions nominales et d'échec définies, machine d'état documentée dans un diagramme (`docs/` ou `apis/`). Flux nominal : `OrderPlaced → InitiatePayment → PaymentAuthorized → CreateDelivery → DeliveryCreated → DeliveryCompleted → CompleteOrder`. La Saga n'a pas d'API ; si elle en expose une, elle revalide le JWT (signature, émetteur, expiration) : `401` sans jeton valide, `403` si le rôle ne convient pas.
 - GF-42 — `PaymentFailed` traité ; `CancelOrder` publié en cas de refus définitif ; nombre de retries limité ; échec de création de livraison → état `MANUAL_INTERVENTION` ; transitions et raisons d'échec journalisées.
 - GF-43 — le scénario nominal termine la commande ; le paiement refusé annule la commande ; une redelivery RabbitMQ ne déclenche **pas** deux paiements ni deux livraisons ; reprise correcte après redémarrage du pod.
 
