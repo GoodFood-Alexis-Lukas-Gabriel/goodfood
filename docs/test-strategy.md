@@ -371,7 +371,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   - APP-14 : un délai par étape de la Saga ;
   - ISOL-5 : un HPA sur la gateway, qui démarre avec un pod et en ajoute quand
     la charge monte (décision du 18/12) ; le cadrage ne vise le HPA que sur
-    Catalog ou Order (GF-80) ;
+    Catalog (GF-80, choisi le 26/12 : D-50) ;
   - OBS-1 : des alertes, que la conception ne prévoit pas encore ;
   - DEV-5 : la recette garde ses données d'une version à l'autre, pour y jouer
     chaque migration sur une base remplie ;
@@ -626,9 +626,10 @@ les 17 et 18/12, du score le plus haut au plus bas.
   dépôt.
 
 **APP-6, pic de charge : 3×2**
-- Cas : un vendredi à 12 h, le HPA d'Order est mal réglé (limites de processeur
-  trop hautes) et ne passe jamais à deux pods ; la page de commande répond en
-  8 secondes et quelques commandes échouent sur un délai dépassé.
+- Cas : un vendredi à 12 h, le HPA de Catalog est mal réglé (limites de
+  processeur trop hautes) et ne passe jamais à deux pods ; la carte s'affiche en
+  8 secondes, et quelques commandes échouent sur un délai dépassé, car Order
+  demande les prix à Catalog (D-17).
 - Probabilité 3 : le pic revient chaque jour, midi et soir ; le cas d'étude dit
   que l'ancienne appli ne les tient pas. Un HPA jamais essayé sous charge sera
   probablement mal réglé dès le premier mois.
@@ -896,7 +897,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
   bloqué mais vivant arrivera quelques fois.
 - Impact 2 : la commande n'est pas créée, personne n'est débité ; le client
   réessaie et tombe souvent sur l'autre pod. On répare en relançant le pod. Un
-  service à un seul pod (le HPA ne vise que la gateway et Catalog ou Order) donnerait 3 :
+  service à un seul pod (le HPA ne vise que la gateway et Catalog) donnerait 3 :
   sans sonde de vie, son étape s'arrête jusqu'à ce que quelqu'un le voie.
 - Métriques absentes pendant la démonstration : 2×1 si on les cotait seules.
   Chacun des cinq services expose ses métriques lui-même, et leur absence gêne

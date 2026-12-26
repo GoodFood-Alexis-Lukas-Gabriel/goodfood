@@ -96,7 +96,7 @@ On écrit d'abord un test qui le reproduit et qui échoue, puis la correction. L
 | Colonne « Image » | Aucune image construite par la CD : les premiers `Dockerfile` sont dans les PR #33 et #37, pas encore fusionnées | le job `images` de `cd.yml` a construit et scanné une image |
 | Colonne « Après déploiement » | Le chart commun (GF-65), puis les tests : parcours complet (GF-76), pannes (GF-81), charge (GF-80), scan de l'API (RES-4), Stripe de test (APP-17) | une case à la fois, au premier run du test dans `cd.yml` |
 | Accessibilité | L'appli web n'a pas encore de code (GF-57) | le contrôle tourne dans la CI de l'appli web |
-| Pic de charge et HPA | Le HPA (GF-68) et le test de charge (GF-80) | la démonstration a été jouée une fois |
+| Pic de charge et HPA | Le test de charge (GF-80) ; le HPA est écrit depuis le 26/12/2026 (GF-68) | la démonstration a été jouée une fois |
 | Mutation chaque nuit | Le workflow est à créer (stratégie de tests, §10) | un premier score est sorti |
 
 Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).

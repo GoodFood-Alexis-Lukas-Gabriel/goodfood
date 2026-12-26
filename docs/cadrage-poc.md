@@ -409,7 +409,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 - GF-77 — chaque service expose ses métriques (latence, requêtes, erreurs) au format Prometheus ; scrape configuré.
 - GF-78 — Prometheus et Grafana déployés dans Minikube ; datasource Prometheus branchée ; accès documenté.
 - GF-79 — dashboards : requêtes/erreurs/latences, pods et leur consommation, métier (commandes, paiements, livraisons) ; un tableau de bord unique lisible pendant la soutenance.
-- GF-80 — Metrics Server installé ; cible = Catalog **ou** Order Service ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
+- GF-80 — Metrics Server installé ; cible = Catalog Service (D-50) ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
 - GF-81 — redémarrage d'un pod en plein flux → reprise Kubernetes vérifiée ; redelivery RabbitMQ observée ; idempotence empêche le doublon ; limites du POC documentées. Keycloak arrêté : un jeton déjà émis passe, une nouvelle connexion reçoit `503` ; pod de la gateway supprimé : Kubernetes le relance et le service revient (ISOL-5) ; de l'extérieur du cluster, seule la gateway répond (RES-1).
 
 ### 7.16 EP-13 — Démonstration
