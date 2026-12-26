@@ -23,6 +23,15 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   doc, pour GF-70 : https://docs.stripe.com/api/payment_intents/cancel).
 - Une annulation d'un PaymentIntent déjà annulé ou non annulable renvoie une
   erreur : la compensation doit relire le statut avant d'annuler.
+- Un paiement déjà débité se rembourse, en entier ou en partie (vérifié le 23/12,
+  pour GF-104 : https://docs.stripe.com/refunds). Le client voit l'argent revenir
+  « approximately 5-10 business days later » ; juste après le paiement, la ligne
+  du débit peut disparaître de son relevé à la place. Les frais du paiement
+  d'origine ne nous sont pas rendus. Un remboursement accepté peut encore échouer
+  (carte ou compte fermé) : l'argent revient sur notre compte Stripe en 30 jours
+  au plus, l'événement `refund.failed` le signale, et il faut rembourser le
+  client autrement
+  (https://docs.stripe.com/invoicing/automatic-reconciliation).
 - Webhooks (vérifié le 17/12, pour APP-17) : un même événement peut arriver plus
   d'une fois, et parfois sous deux objets `Event` distincts ; Stripe conseille de
   garder les identifiants traités, ou l'identifiant de `data.object` avec
