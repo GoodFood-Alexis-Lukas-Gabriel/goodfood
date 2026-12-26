@@ -134,7 +134,7 @@ charge lit une seule adresse, la carte d'un restaurant, à travers le tunnel et 
 | 8 | Charge par paliers : Catalog passe-t-il de 1 à 3 copies puis à 1, la gateway de 1 à 2 puis à 1, avec des `200` seulement ? En combien de temps, avec quels processeur et mémoire ? | Oui, et 347 605 réponses `200` sur 347 605. La 2e copie de Catalog part quand le HPA lit 423m : sans la tolérance à 0, il aurait attendu 440m. À fond, environ 990 requêtes par seconde, 95 % en moins de 99 ms. Durées, processeur et mémoire : plus haut |
 | 8 bis | Une copie arrêtée sous la charge fait-elle perdre des requêtes ? Six arrêts, à 200 requêtes par seconde | Sans pause, **oui** : 3 perdues sur 28 440. Avec la pause de 5 s, aucune sur 84 600, en deux passages |
 | 9 | À 400m ou à 500m demandés, quand part la 2e copie, et quel est alors le temps de réponse ? | À 400m, dès le palier de 360m (346m lus par le HPA) : 95 % des réponses arrivent en moins de 9 ms, la copie n'est pas encore utile. À 500m, elle ne part pas à ce palier (337m), mais à 424m, quand ce temps monte à 105 ms : **500m est gardé** |
-| 10 | La CD reste-t-elle verte, avec une seule copie ? | Pas encore fait |
+| 10 | La CD reste-t-elle verte, avec une seule copie ? | Oui : [run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51987847021), les dix pods de GoodFood prêts, une copie de Catalog et une de la gateway, un maximum de 1 dans les deux HPA. Ils n'avaient pas encore lu le processeur quand la CD s'est arrêtée (52 s après leur création) |
 
 - **Des réponses de 2 à 10 s viennent de l'outil de charge, pas de GoodFood** : voir plus bas.
 - **Qui a reçu les requêtes ?** Pour la gateway, son journal, une ligne par requête. Catalog n'écrit pas les siennes : lire
