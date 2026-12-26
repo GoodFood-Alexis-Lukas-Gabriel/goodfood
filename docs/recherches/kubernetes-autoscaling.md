@@ -44,11 +44,11 @@ requêtes.
 de Catalog (500m) en prennent déjà 4 000m : une copie de plus partagerait le même processeur. On montre le mécanisme, pas une
 puissance sans limite.
 
-| CPU demandé, tous services (calculé) | |
+| CPU demandé, tous services, Redis compris (calculé) | |
 |---|---|
-| Au repos | 2 850m |
-| Copies au maximum | 4 350m |
-| Avec Saga et Delivery | 4 750m |
+| Au repos | 2 875m |
+| Copies au maximum | 4 375m |
+| Avec Saga et Delivery | 4 775m |
 
 **La mémoire suit**, en Mio :
 
@@ -56,16 +56,18 @@ puissance sans limite.
 |---|---|
 | Tout le nœud, mesuré dans la CD du 26/12/2026 (run 51940409926) | 2 240 |
 | 3 Catalog, 2 gateways et la base de Catalog portés à leurs limites, moins leur repos | 1 740 |
-| **Au pic, aujourd'hui** | **3 980** |
+| **Au pic, avant Redis** | **3 980** |
+| Redis, le cache de Catalog (GF-105), à sa limite | 128 |
 | Saga, Delivery et leurs bases, à leurs limites | 1 280 |
-| **Au pic, avec tous les services** | **5 260** |
-| Reste sur le cluster par défaut (6 144) | 884 |
+| **Au pic, avec tous les services** | **5 388** |
+| Reste sur le cluster par défaut (6 144) | 756 |
 
-Prometheus et Grafana (GF-78) doivent tenir dans ces 884 Mio : `NON VÉRIFIÉ`.
+Prometheus et Grafana (GF-78) doivent tenir dans ces 756 Mio : `NON VÉRIFIÉ`.
 
-**Mesuré au pic** (essai 8 plus bas, sans Saga ni Delivery) : 3 323m de processeur et 2 769 Mio de mémoire sur tout le nœud,
-pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. **La base de
-Catalog, elle, est au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
+**Mesuré au pic** (essai 8 plus bas, sans Saga, Delivery ni Redis) : 3 323m de processeur et 2 769 Mio de mémoire sur tout
+le nœud, pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. Avec
+Redis à sa limite, ce pic monterait à 2 897 Mio, et il en resterait 3 247 sur 6 144 (calculé). **La base de Catalog, elle, est
+au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
 
 **Les durées** : l'addon `metrics-server` de minikube ne mesure que toutes les 60 s.
 
@@ -200,7 +202,7 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 ## Limites
 
 - **Une seule adresse est lue sous la charge**, sans commande ni paiement : le vrai parcours est pour GF-80.
-- **La gateway part à 40 % de sa limite, pas à 80** : lui demander 1000m porterait le total à 5 350m, pour 4 CPU.
+- **La gateway part à 40 % de sa limite, pas à 80** : lui demander 1000m porterait le total à 5 375m, pour 4 CPU.
 - **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi
   500m : une mise à jour lancée quand les copies sont au maximum pourrait échouer après 5 minutes (`DÉDUIT`).
 - **À la descente**, un suivi de livraison ouvert est coupé si le pod de la gateway qui le porte s'arrête : le client doit se

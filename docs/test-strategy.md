@@ -123,7 +123,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 | ISOL-1 | Un service mal réglé se sert de la base d'un autre : il la lit ou la modifie | 1×1 | Après déploiement : le compte de base de chaque service est refusé sur les bases des autres (un compte par service, §1 de [qualite-exploitation](qualite-exploitation.md)) | Après déploiement |
 | ISOL-3 | Un service reçoit les secrets d'un autre (par exemple la clé Stripe hors de Payment) | 2×2 | Contrôle du rendu des charts Helm : chaque pod ne monte que ses propres secrets | PR |
 | ISOL-4 | Un service en panne ou surchargé entraîne les autres | 2×2 | Contrôle des charts : chaque pod a des limites de processeur et de mémoire. Après déploiement : Notification arrêtée, les commandes continuent | PR, après déploiement |
-| ISOL-5 | Keycloak, une base ou la gateway tombent | 2×3 | Après déploiement. Keycloak arrêté : les jetons déjà émis restent acceptés jusqu'à leur expiration (clés de signature gardées en cache), une nouvelle connexion est refusée avec un message clair, aucune commande en cours n'est perdue. Base d'Order arrêtée : Order répond 503 et sort du trafic par sa sonde, les autres services continuent, les messages attendent dans RabbitMQ et sont traités au retour. Le pod de la gateway tué : Kubernetes le relance et le service revient ; pendant le redémarrage tout est coupé, limite acceptée le 18/12. Sous charge, le HPA de la gateway ajoute un pod (voir §10) | Après déploiement |
+| ISOL-5 | Keycloak, une base ou la gateway tombent | 2×3 | Après déploiement. Keycloak arrêté : les jetons déjà émis restent acceptés jusqu'à leur expiration (clés de signature gardées en cache), une nouvelle connexion est refusée avec un message clair, aucune commande en cours n'est perdue. Base d'Order arrêtée : Order répond 503 et sort du trafic par sa sonde, les autres services continuent, les messages attendent dans RabbitMQ et sont traités au retour. Redis arrêté : Catalog et Order répondent toujours (GF-106). Le pod de la gateway tué : Kubernetes le relance et le service revient ; pendant le redémarrage tout est coupé, limite acceptée le 18/12. Sous charge, le HPA de la gateway ajoute un pod (voir §10) | Après déploiement |
 
 ### 3.4 Réseau
 
@@ -240,8 +240,9 @@ flowchart LR
 **Pannes provoquées après le déploiement** : un pod de la Saga tué, un pod
 d'Order tué juste après une création (APP-12), RabbitMQ arrêté puis relancé,
 Payment qui répond lentement, Delivery arrêté (APP-11), Keycloak arrêté, la base
-d'Order arrêtée, un pod de la gateway tué (ISOL-5), Notification arrêtée. Après
-chaque panne, chaque commande finit dans un état connu (livrée, annulée ou
+d'Order arrêtée, un pod de la gateway tué (ISOL-5), Notification arrêtée, Redis
+arrêté : Catalog et Order répondent toujours (GF-106). Après chaque panne,
+chaque commande finit dans un état connu (livrée, annulée ou
 `MANUAL_INTERVENTION`), sans double paiement, et chaque commande en
 `MANUAL_INTERVENTION` a déclenché son alerte (OBS-1).
 
