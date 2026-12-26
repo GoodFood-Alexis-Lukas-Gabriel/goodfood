@@ -81,7 +81,7 @@ marqué obsolète.
 | Préfixe des propriétés | `spring.cloud.gateway.server.webflux.*` | `spring.cloud.gateway.server.webmvc.*` |
 | Serveur | Netty, pas de conteneur de servlets | Tomcat ou Jetty |
 | WebSocket | intégré, routes `ws://` ou `http://` | depuis 5.1.0 (20/11/2026), avec `spring-boot-starter-websocket` |
-| SSE | `text/event-stream` relayé (non essayé) | `text/event-stream` dans les types « streaming » par défaut |
+| SSE | `text/event-stream` relayé (essayé le 26/12, §6) | `text/event-stream` dans les types « streaming » par défaut |
 | Retrait de préfixe | filtre `StripPrefix` | filtre `StripPrefix` |
 | CORS global | propriétés `globalcors`, ou Spring Security | Spring MVC ou Spring Security (pas de `globalcors` dans la doc) |
 | Délais | `...webflux.httpclient.connect-timeout`, `response-timeout`, et par route | `spring.http.clients.connect-timeout`, `read-timeout` |
@@ -549,7 +549,7 @@ perdues et, sans clé fixe (§4), clés de signature renouvelées.
 | CORS | `.cors(...)` dans la chaîne de sécurité de l'API, avec sa configuration donnée sur place, jamais par un bean `CorsConfigurationSource` (§3) ; origine lue dans la configuration | essayé |
 | `Authorization` | transmis tel quel | essayé |
 | `X-Forwarded-*` | sans `trusted-proxies`, ceux du client sont **retirés** et aucun n'est ajouté | essayé |
-| Délais | `httpclient.connect-timeout: 2000` et `response-timeout: 10s` (Order attend Catalog 5 s) | essayé : `504` après 10,0 s quand le service ne répond pas |
+| Délais | `httpclient.connect-timeout: 2000` et `response-timeout: 10s` (Order attend Catalog 5 s) | essayé : `504` après 10,0 s quand le service ne répond pas ; s'arrête quand la réponse commence (essayé le 26/12) |
 | `401` | absent, mal formé, expiré ou mauvais émetteur | essayé |
 | Tolérance d'horloge | Spring 60 s (essayé : expiré de 30 s accepté, de 120 s refusé) ; .NET **5 min** par défaut : un service accepte plus longtemps que la gateway | 60 s essayé ; 5 min lu dans la source |
 | Santé et métriques | `management.server.port: 8081`, `health` et `prometheus` exposés et en `permitAll` | essayé : `UP` sur 8081, rien sur 8080 |
@@ -621,12 +621,64 @@ donnée à `spring.cloud.gateway.server.webflux.websocket.allowed-origins`, sino
 plus, l'en-tête passe avec `fetch`) ; ou WebSocket avec le jeton passé
 autrement (paramètre d'URL, à ne jamais journaliser, AUTH-4). Fermer la
 connexion à l'expiration du jeton (AUTH-5) revient à Delivery (DÉDUIT).
+Delivery a choisi SSE (branche de Lukas).
 
 **Noms des Services.** `http://catalog-service:8080` suppose que le nom de
 release contient le nom du chart. Avec l'umbrella `goodfood` de `cd.yml`, leurs
 helpers donneraient `goodfood-catalog-service`, et `catalog.baseUrl` d'Order
 serait faux (le README Helm de ces branches le signale). Les adresses de la
 gateway viennent donc des `values`.
+
+#### Suivi de livraison en temps réel (GF-32)
+
+Essayé le 26/12/2026 sur un PC : le vrai Delivery (branche de Lukas, commit
+`c39b199`), avec une vraie MongoDB, derrière la vraie gateway. Processeur et
+mémoire limités comme dans leurs charts ; un faux Keycloak, dont on règle la
+lenteur ; pas de RabbitMQ.
+
+**Le délai ne coupe pas un flux ouvert.** `NettyRoutingFilter` l'applique à
+l'arrivée des en-têtes, pas au corps. Vu : flux silencieux pendant 16 s, puis
+MongoDB figée pendant 15 s ; le flux reprend sur la même connexion.
+
+**Combien de temps Delivery met-il à commencer sa réponse ?**
+
+| Cas | Réponse |
+|---|---|
+| une ouverture à la fois (200) | 7 ms en médiane, 58 ms au plus |
+| Delivery ou la gateway viennent de démarrer | 0,3 s au plus |
+| 50, 200, puis 500 ouvertures en même temps | 0,2 s, 0,7 s, puis 1,7 s au plus ; aucune refusée |
+| Keycloak met 4 s à donner ses clés | `200` après 4,0 s |
+| Keycloak muet | `503` après 5,0 s, le délai que Delivery lui laisse |
+| MongoDB arrêtée | `503` après 3,4 s |
+| Keycloak met 4,8 s, et MongoDB est arrêtée | `503` après 7,8 s : le plus long mesuré, sauf MongoDB figée |
+| MongoDB figée (elle ne ferme pas ses connexions) | `504` de la gateway après 10,0 s ; appelé directement, Delivery répond `503` après 33 s |
+
+- **Pourquoi garder 10 s** : plus court que 8 s, la gateway cacherait le `503` de
+  Delivery, qui nomme la cause, derrière son `504`. Sans délai, une MongoDB figée
+  ferait attendre le client une demi-minute.
+- **Ailleurs**, le délai par défaut va de 15 à 125 s, ou n'existe pas (Istio,
+  Traefik, HAProxy), et ne mesure pas partout la même chose. Heroku compte aussi
+  jusqu'au début de la réponse : 30 s. NGINX (60 s) compte un silence, Envoy
+  (15 s) la réponse entière : il couperait un flux. Nielsen Norman Group situe à
+  10 s la limite de l'attention d'une personne.
+- **Ce qui plaide pour moins de 10 s** : Amazon conseille de partir du temps
+  mesuré du service, et Google juge mauvais un délai de plusieurs ordres de
+  grandeur au-dessus du temps moyen. 10 s font environ 1 400 fois nos 7 ms. À
+  revoir avec les mesures du cluster.
+- **Réponse à 15 s** (MongoDB figée 15 s, puis remise en marche) : le client a
+  reçu `504` à 10 s, la réponse tardive de Delivery est perdue. Rouvert tout de
+  suite, le flux répond `200` dès que MongoDB revient ; son premier message est
+  l'état actuel (`DÉDUIT` du code de Delivery).
+- **Même endroit, heure plus récente** : c'est un nouveau message. Sans position
+  envoyée, il n'y a que le signe de vie de Delivery (15 s).
+- La gateway lit elle aussi les clés de Keycloak, avant d'appeler le service : ce
+  temps s'ajoute au délai (11,2 s mesurées, avec un Keycloak à 4 s et MongoDB
+  arrêtée).
+- **Service qui coupe en plein flux** : le client voit une connexion coupée, pas
+  une fin propre (test `RoutingTest`). Le journal de la gateway garde alors deux
+  lignes `ERROR` sans `correlationId`.
+- `streaming-media-types` réglé sur un autre type : chaque message passe quand
+  même tout de suite. Le test ne dépend donc pas de ce réglage.
 
 ### 7. Tests
 
@@ -835,6 +887,21 @@ Lues le 22/12/2026.
   `docker/build-push-action`.
 - Erreurs : `AbstractErrorWebExceptionHandler.java` (Spring Boot 4.2.1) et
   `DisconnectedClientHelper.java` (Spring Framework 7.1.1).
+- Suivi en temps réel, lus le 26/12/2026 : `NettyRoutingFilter.java`,
+  `NettyWriteResponseFilter.java` et `GatewayProperties.java` de
+  `spring-cloud/spring-cloud-gateway`, étiquette `v5.1.1`.
+- Délais d'attente ailleurs, lus le 26/12/2026 :
+  [Heroku](https://devcenter.heroku.com/articles/request-timeout),
+  [NGINX](https://nginx.org/en/docs/http/ngx_http_proxy_module.html),
+  [Envoy](https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts),
+  [Istio](https://istio.io/latest/docs/tasks/traffic-management/request-timeouts/),
+  [Traefik](https://doc.traefik.io/traefik/reference/routing-configuration/http/load-balancing/serverstransport/),
+  [HAProxy](https://docs.haproxy.org/3.0/configuration.html),
+  [Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/)
+  (125 s),
+  [Amazon Builders' Library](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/),
+  [Google SRE Book](https://sre.google/sre-book/addressing-cascading-failures/),
+  [Nielsen Norman Group](https://www.nngroup.com/articles/response-times-3-important-limits/).
 - Clé fixe : `docs/documentation/server_admin/topics/realms/keys.adoc` et
   `RealmRepresentation.java` de `keycloak/keycloak`, étiquette `26.8.4`.
 - Realm appliqué par un outil : README (« Compatibility with Keycloak ») et
@@ -882,17 +949,20 @@ Lues le 22/12/2026.
   [51816210735](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51816210735),
   25/12/2026) : tous les pods sont prêts, mais elle ne s'y connecte pas.
 - Non essayés : téléphone, Windows, Firefox et Safari (seul Chromium l'a été),
-  WebSocket, SSE, webhooks.
+  WebSocket, webhooks.
+- Le délai de 10 s est provisoire : mesuré avec Delivery seul et sur un PC. À
+  refaire dans le cluster avec tous les services, quand Delivery sera dans `dev`.
+  Le suivi n'a pas encore été lu dans un navigateur.
 - Non essayés non plus : Order après deux recréations de Keycloak (Catalog l'a
-  été, §9), une connexion
-  coupée au milieu d'une réponse, et une coupure venue du client (elle passerait
-  aussi par le `503` du §6, DÉDUIT).
+  été, §9), et ce qu'écrit le journal quand le client part avant la réponse (il
+  passerait par le `503` du §6, DÉDUIT). S'il quitte un flux ouvert, aucune ligne
+  d'erreur (vu le 26/12, plus de 1 000 fois).
 - Les durées et la mémoire viennent d'un poste, un seul lancement à chaque fois,
   pas du nœud Minikube, sauf celles des essais dans Minikube (§5 et §9).
 - Les scans d'images changent chaque jour : revoir au moment de la PR.
 
 ## Pourra resservir pour
 
-GF-28, GF-29, GF-30, GF-31, GF-65 (umbrella), GF-67 (Secrets), GF-71
+GF-28, GF-29, GF-30, GF-31, GF-32, GF-65 (umbrella), GF-67 (Secrets), GF-71
 (contrats), GF-74 (Sonar), GF-80 (HPA), la connexion web et mobile (AUTH-6),
 Notification.

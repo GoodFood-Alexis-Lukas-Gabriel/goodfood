@@ -7,7 +7,7 @@ puis transmet la requête au bon service. Stack : **Java 21, Spring Boot 4.2, Sp
 > **État** : les routes, le jeton exigé, le CORS, l'identifiant de corrélation et les erreurs (GF-28) ; les pages de
 > connexion de Keycloak, le contrôle du destinataire du jeton, l'image et le
 > [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29) ; le rôle exigé pour les missions du livreur et le
-> passage des webhooks Stripe (GF-31, GF-90).
+> passage des webhooks Stripe (GF-31, GF-90) ; le suivi en temps réel d'une livraison (GF-32).
 
 ## Organisation
 
@@ -63,6 +63,46 @@ Le nom et l'e-mail sont déjà dans le jeton d'identité (`id_token`), reçu à 
 `/livez` et `/readyz` répondent sans jeton : Kubernetes s'en sert pour savoir si la gateway va bien. L'état de santé
 (`/actuator/health`) et les métriques (`/actuator/prometheus`) sont sur un autre port, 8081.
 
+## Suivre une livraison en temps réel
+
+`GET /delivery/deliveries/by-order/{orderId}/stream` est une réponse qui reste ouverte (SSE) : l'état actuel, puis chaque
+changement. La gateway relaie chaque message dès qu'il arrive. Dans un navigateur, lire ce flux avec `fetch` :
+`EventSource` ne sait pas envoyer l'en-tête `Authorization`. Dans un terminal, avec un
+[jeton](#obtenir-un-jeton-à-la-main) de client et GoodFood ouvert depuis Minikube :
+
+```bash
+curl -N -i "http://localhost:8080/delivery/deliveries/by-order/$order_id/stream" -H "Authorization: Bearer $token"
+```
+
+Tant que Delivery n'est pas déployé, la réponse est une erreur (`503`). Chaque message est un événement `tracking`, en JSON.
+L'appli y lit `status`, et `lastPosition` : `longitude`, `latitude` et `recordedAt`, l'heure du relevé (`null` avant la
+première position). Le contrat complet arrivera avec Delivery, dans `apis/openapi/`.
+
+**Un flux silencieux n'est pas une panne.** Un livreur arrêté, dont le téléphone continue d'envoyer sa position, donne un
+message avec le même endroit et une heure plus récente. Si le téléphone n'envoie plus rien, Delivery n'écrit qu'un signe de
+vie toutes les 15 secondes. L'appli ne montre pas d'erreur : un badge « en direct », rouge ou gris, et l'heure de la
+dernière position le disent (décision D-49 du [livret](../../docs/livret-scrum.md),
+[règle du badge](../../docs/recherches/courier-position-freshness.md)).
+
+**Le délai de 10 secondes ne vaut qu'à l'ouverture.** C'est le temps que la gateway laisse à Delivery pour commencer à
+répondre ; d'habitude, il lui faut quelques millisecondes. Une fois la réponse commencée, un silence ne coupe plus rien. Si
+Delivery commence trop tard, la gateway a déjà répondu `504` et la réponse de Delivery est perdue. Cette durée est
+provisoire : elle a été
+[mesurée sur un PC](../../docs/recherches/gateway-and-keycloak.md#suivi-de-livraison-en-temps-réel-gf-32), pas encore dans
+le cluster.
+
+**Repli** : `GET /delivery/deliveries/by-order/{orderId}` donne le même état, en une réponse ordinaire.
+
+| Ce que voit l'appli | Ce qu'elle fait |
+|---|---|
+| Statut `DELIVERED` | S'arrêter |
+| Le flux se ferme avant, proprement ou en erreur (Delivery le ferme quand le jeton expire, au bout de 5 minutes) | Attendre 3 secondes, puis le rouvrir avec un jeton valide |
+| Plus rien depuis 30 secondes, pas même le signe de vie | La connexion est morte : fermer le flux et le rouvrir |
+| `500`, `503`, `504`, ou aucune réponse à l'ouverture | Relire l'adresse de repli toutes les 3 secondes ; dès qu'elle répond `200`, rouvrir le flux |
+| `401` | Demander un jeton neuf, puis rouvrir |
+| `403` | S'arrêter : ce n'est pas la commande de cette personne, ou c'est un compte de livreur |
+| `404` | La livraison n'existe pas encore : réessayer après 3 secondes, sauf si la commande est annulée |
+
 ## Ce que la gateway contrôle
 
 - **Le jeton** : un texte signé par Keycloak, qui dit qui est la personne. La gateway vérifie sa signature, l'adresse qui
@@ -94,7 +134,7 @@ autre `title`, vient du service : la gateway la transmet telle quelle.
 | `405`, `406` | Requête refusée | `/livez` ou `/readyz` appelé avec `POST`, `PUT`, `PATCH` ou `DELETE`, ou avec un en-tête `Accept` qui exclut le JSON | Corriger la méthode ou `Accept` |
 | `414`, `431` | aucun, réponse vide | Adresse trop longue (`414`) ou en-têtes trop longs (`431`) | Les raccourcir |
 | `503` | Service indisponible | Service arrêté ou qui coupe la connexion, ou clés de Keycloak injoignables | Lire le journal (ci-dessous) |
-| `504` | Délai dépassé | Le service n'a pas répondu en 10 secondes | Lire le journal du service |
+| `504` | Délai dépassé | Le service n'a pas commencé à répondre en 10 secondes | Lire le journal du service |
 | `500` | Erreur interne | Tout le reste | Lire le journal (ci-dessous) |
 
 ### Trouver la cause
