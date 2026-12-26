@@ -25,6 +25,11 @@ payment-service:
     requests:
       cpu: 25m
 
+saga-orchestrator:
+  resources:
+    requests:
+      cpu: 25m
+
 keycloak:
   resources:
     requests:

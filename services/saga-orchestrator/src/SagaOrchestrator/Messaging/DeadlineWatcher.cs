@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using SagaOrchestrator.Data;
 using SagaOrchestrator.Domain;
+using SagaOrchestrator.Observability;
 
 namespace SagaOrchestrator.Messaging;
 
@@ -16,6 +17,7 @@ public class DeadlineWatcher(
     IServiceScopeFactory scopes,
     TimeProvider clock,
     IOptions<SagaTimeouts> timeouts,
+    SagaMetrics metrics,
     ILogger<DeadlineWatcher> logger) : BackgroundService
 {
     public const int BatchSize = 20;
@@ -58,15 +60,19 @@ public class DeadlineWatcher(
             .FromSql($"SELECT * FROM order_sagas WHERE deadline <= {now} ORDER BY deadline LIMIT {BatchSize} FOR UPDATE SKIP LOCKED")
             .ToListAsync(cancellationToken);
 
+        var steps = new List<SagaStep>();
         foreach (var saga in overdue)
         {
             var step = saga.OnDeadline(now, timeouts.Value);
             db.OutboxMessages.AddRange(step.Commands.Select(command => OutboxMessage.For(saga, command, now)));
             SagaStepLog.Write(logger, saga, step);
+            steps.Add(step);
         }
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+        // Comptés une fois enregistrés : un lot annulé ne fausse pas les compteurs.
+        steps.ForEach(metrics.StepTaken);
         return overdue.Count;
     }
 }

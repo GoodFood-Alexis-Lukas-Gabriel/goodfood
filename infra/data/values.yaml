@@ -7,6 +7,7 @@ databases:
   catalog-db: catalog
   order-db: orders
   payment-db: payments
+  saga-db: sagas
 
 # Réglages communs à toutes les instances.
 postgresql:
@@ -66,3 +67,9 @@ rabbitmq:
       configure: '^(goodfood\.(events|dlx)|notification-service\.events(\.retry|\.dlq)?)$'
       write: '^(amq\.default|goodfood\.dlx|notification-service\.events(\.dlq)?)$'
       read: '^(goodfood\.(events|dlx)|notification-service\.events(\.retry)?)$'
+    # La Saga fait l'inverse d'Order : elle lit les événements et publie les commandes.
+    saga-orchestrator:
+      secret: saga-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|saga-orchestrator\.events(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(commands|dlx)|saga-orchestrator\.events(\.dlq)?)$'
+      read: '^(goodfood\.(events|dlx)|saga-orchestrator\.events(\.retry)?)$'

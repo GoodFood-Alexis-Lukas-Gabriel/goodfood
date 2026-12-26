@@ -365,8 +365,8 @@ lancement à l'autre.
 |---|---|---|---|
 | `ghcr-pull` | Le script, avec le jeton tapé | Tous les pods | [Le jeton GitHub](#le-jeton-github-au-premier-lancement) |
 | `keycloak-admin`, `keycloak-demo-users`, `keycloak-signing-key` | Le script, au hasard | Keycloak | [La clé et les mots de passe de Keycloak](../keycloak/README.md#la-clé-qui-signe-les-jetons) |
-| `catalog-db`, `order-db`, `payment-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
-| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
+| `catalog-db`, `order-db`, `payment-db`, `saga-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
+| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq`, `saga-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
 | `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
 | `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
 | `notification-mailjet`, facultatif | Le script, avec les quatre valeurs données | Notification Service, avec `mailjet` | [Envoyer de vrais e-mails](#envoyer-de-vrais-e-mails) |

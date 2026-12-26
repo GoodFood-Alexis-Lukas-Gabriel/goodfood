@@ -1,6 +1,8 @@
 using System.Text;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Events;
+using SagaOrchestrator.Domain;
+using SagaOrchestrator.Observability;
 
 namespace SagaOrchestrator.Messaging;
 
@@ -19,6 +21,7 @@ public class SagaEventConsumer(
     IServiceScopeFactory scopes,
     RabbitMqConnection broker,
     RabbitMqOptions options,
+    SagaMetrics metrics,
     ILogger<SagaEventConsumer> logger) : BackgroundService
 {
     private IChannel? _channel;
@@ -81,8 +84,11 @@ public class SagaEventConsumer(
         {
             await using var handlerScope = scopes.CreateAsyncScope();
             var handler = handlerScope.ServiceProvider.GetRequiredService<ISagaEventHandler>();
-            await handler.HandleAsync(envelope, cancellationToken);
+            var step = await handler.HandleAsync(envelope, cancellationToken);
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
+            var outcome = step.Outcome == StepOutcome.Ignored ? "already_done" : "applied";
+            metrics.MessageHandled(envelope.EventType, outcome);
+            metrics.StepTaken(step);
         }
         catch (MessageRejectedException rejected)
         {
@@ -99,6 +105,7 @@ public class SagaEventConsumer(
 
             logger.LogWarning(error, "Échec passager, essai {Attempt} sur {MaxRetries} dans {Delay} ms",
                 attempts, options.MaxRetries, options.RetryDelayMilliseconds);
+            metrics.MessageHandled(envelope.EventType, "retried");
             await RepublishAsync(channel, delivery, "", RabbitMqTopology.RetryQueue,
                 new Dictionary<string, object?> { [RabbitMqTopology.RetryCountHeader] = attempts }, cancellationToken);
         }
@@ -107,6 +114,7 @@ public class SagaEventConsumer(
     private async Task DeadLetterAsync(IChannel channel, BasicDeliverEventArgs delivery, string reason, CancellationToken cancellationToken)
     {
         logger.LogError("Message mis en DLQ ({Queue}) : {Reason}", RabbitMqTopology.DeadLetterQueue, reason);
+        metrics.MessageHandled(delivery.BasicProperties.Type ?? "unknown", "dead_lettered");
         await RepublishAsync(channel, delivery, RabbitMqTopology.DeadLetterExchange, RabbitMqTopology.DeadLetterQueue,
             new Dictionary<string, object?> { [RabbitMqTopology.ErrorHeader] = reason }, cancellationToken);
     }
