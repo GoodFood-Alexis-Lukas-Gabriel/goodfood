@@ -1,11 +1,12 @@
-package com.goodfood.notification.email;
+package com.goodfood.notification.email.mock;
 
+import com.goodfood.notification.email.IEmailSender;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /** N'envoie rien. */
-public class MockEmailSender implements EmailSender {
+public class MockEmailSender implements IEmailSender {
 
     private static final Logger log = LoggerFactory.getLogger(MockEmailSender.class);
 

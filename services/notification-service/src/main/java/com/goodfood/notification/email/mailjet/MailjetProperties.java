@@ -1,4 +1,4 @@
-package com.goodfood.notification.email;
+package com.goodfood.notification.email.mailjet;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

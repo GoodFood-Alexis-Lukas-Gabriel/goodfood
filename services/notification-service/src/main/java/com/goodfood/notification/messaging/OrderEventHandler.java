@@ -1,7 +1,7 @@
 package com.goodfood.notification.messaging;
 
-import com.goodfood.notification.email.EmailSender;
-import com.goodfood.notification.email.OrderEmail;
+import com.goodfood.notification.email.IEmailSender;
+import com.goodfood.notification.email.IOrderEmail;
 import com.goodfood.notification.events.MessageEnvelope;
 import com.goodfood.notification.events.MessageRejectedException;
 import java.util.List;
@@ -28,14 +28,14 @@ public class OrderEventHandler {
     private static final Logger log = LoggerFactory.getLogger(OrderEventHandler.class);
 
     private final ProcessedEvents processedEvents;
-    private final EmailSender emailSender;
-    private final Map<String, OrderEmail> emailsByEventType;
+    private final IEmailSender emailSender;
+    private final Map<String, IOrderEmail> emailsByEventType;
 
-    OrderEventHandler(ProcessedEvents processedEvents, EmailSender emailSender, List<OrderEmail> emails) {
+    OrderEventHandler(ProcessedEvents processedEvents, IEmailSender emailSender, List<IOrderEmail> emails) {
         this.processedEvents = processedEvents;
         this.emailSender = emailSender;
         this.emailsByEventType = emails.stream()
-                .collect(Collectors.toUnmodifiableMap(OrderEmail::eventType, Function.identity()));
+                .collect(Collectors.toUnmodifiableMap(IOrderEmail::eventType, Function.identity()));
     }
 
     public Set<String> knownEventTypes() {
@@ -47,7 +47,7 @@ public class OrderEventHandler {
             log.info("Message {} déjà traité : ignoré", envelope.eventId());
             return Outcome.ALREADY_DONE;
         }
-        OrderEmail email = emailsByEventType.get(envelope.eventType());
+        IOrderEmail email = emailsByEventType.get(envelope.eventType());
         if (email == null) {
             throw new MessageRejectedException("Type de message inconnu : " + envelope.eventType());
         }

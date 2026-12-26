@@ -2,7 +2,7 @@ package com.goodfood.notification.email;
 
 import java.util.UUID;
 
-public interface EmailSender {
+public interface IEmailSender {
 
     /**
      * Finir sans erreur veut dire que l'e-mail est pris en charge.

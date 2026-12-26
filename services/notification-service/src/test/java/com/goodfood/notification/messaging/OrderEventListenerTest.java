@@ -23,7 +23,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.goodfood.notification.NotificationProperties;
-import com.goodfood.notification.email.EmailSender;
+import com.goodfood.notification.email.IEmailSender;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
@@ -105,7 +105,7 @@ class OrderEventListenerTest {
 
     /** Le simulateur, auquel un test peut demander d'échouer. */
     @MockitoSpyBean
-    private EmailSender emailSender;
+    private IEmailSender emailSender;
 
     @LocalServerPort
     private int port;
