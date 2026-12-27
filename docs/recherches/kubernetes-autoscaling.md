@@ -23,14 +23,15 @@ requêtes.
 | Les connexions à PostgreSQL | Npgsql en ouvre jusqu'à 100 par pod, et la base en accepte 100 en tout | `Maximum Pool Size=10` pour Catalog |
 | Les sondes | Sans réglage, Kubernetes attend 1 s. Celle de Catalog ouvre une connexion à la base : sous charge, trois réponses lentes écartent le seul pod | `timeoutSeconds: 5` |
 | L'arrêt d'une copie | Kubernetes la retire du Service en même temps qu'il l'arrête : les requêtes envoyées à cet instant sont refusées | Une pause de 5 s avant l'arrêt (`preStop`), le conseil de Kubernetes et de Spring Boot |
-| L'outil de charge | Il garde lui aussi ses connexions | En ouvrir une par requête : `Connection: close` avec `curl`, `noVUConnectionReuse: true` avec k6 (GF-80) |
+| L'outil de charge | Il garde lui aussi ses connexions | En rouvrir sans cesse : une par requête avec `curl` (`Connection: close`), une par visite de dix lectures avec k6 (`noVUConnectionReuse: true`, GF-80) |
 
 ### Le seuil de 80 %
 
 - **Par défaut, la copie part à 88 %** : Kubernetes tolère 10 % d'écart. `behavior.scaleUp.tolerance: 0` retire cet écart à
   la montée (réglage stable en Kubernetes 1.37). Les autres réglages de montée gardent leur valeur par défaut.
 - **Contrepartie, avec 500m demandés** : la 2e copie arrive dès 405m et s'en va sous 410m au total. Une charge collée au
-  seuil la fait aller et venir toutes les 3 à 6 minutes (simulation) ; à 420m stables, elle reste.
+  seuil la fait aller et venir toutes les 3 à 6 minutes (simulation, avec une mesure par minute) ; à 420m stables, elle
+  reste.
 - **Le nombre de copies n'est plus écrit dans le Deployment** : sinon, Helm et le HPA se le disputeraient. Helm 4 n'écrase
   pas un champ réglé par un autre : il arrête la mise à jour. Vu le 26/12/2026 avec un Service changé à la main :
   « conflict with "kubectl-patch" using v1: .spec.type ».
@@ -67,16 +68,53 @@ Prometheus et Grafana (GF-78) doivent tenir dans ces 884 Mio : `NON VÉRIFIÉ`.
 pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. **La base de
 Catalog, elle, est au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
 
-**Les durées** : l'addon `metrics-server` de minikube ne mesure que toutes les 60 s.
+**Pendant le test de charge** du 26/12/2026 (GF-80), une seule gateway et un seul Catalog au départ : 3 015m et 2 890 Mio au plus
+sur tout le nœud, 420m pour la base de Catalog.
 
-| Toutes les | 60 s, aujourd'hui (mesuré, essai 8) | 15 s (`DÉDUIT`) |
+**Les durées** dépendent du temps entre deux mesures de `metrics-server` : 60 s dans l'addon de minikube, 15 s depuis GF-80. Le
+tableau compte les copies prêtes, relevées toutes les 3 secondes environ dans la colonne de droite.
+
+| Mesuré le 26/12/2026 | Toutes les 60 s (essai 8) | Toutes les 15 s (test de charge) |
 |---|---|---|
-| Première copie de plus, après le début de la pleine charge | 1 min (gateway) | moins de 1 min |
-| De 2 à 3 Catalog, après le même moment | 2 min | 1 min environ |
-| Retour à une copie de chaque, après la fin de la charge | 3 min 45 s | 2 à 3 min |
+| 2e gateway, après le début de la pleine charge | 1 min | 10 s |
+| 3e Catalog, après le même moment | 2 min | 37 s |
+| Retour à une copie de chaque, après la fin de la charge | 3 min 45 s | 2 min 20 s |
 
-15 s est le minimum conseillé par Metrics Server. minikube remet ses 60 s à chaque `minikube start` : pour en changer,
-`start-cluster.sh` devrait l'écrire à chaque démarrage.
+Les deux charges montent autrement, par paliers à gauche, en 40 s à droite : une partie de l'écart vient de là.
+
+15 s est le minimum conseillé par Metrics Server. minikube remet ses 60 s à chaque `minikube start` : `start-cluster.sh`
+écrit donc les 15 s à chaque démarrage (`GOODFOOD_METRICS_RESOLUTION`, dans `cluster-settings.sh`).
+
+Le calme de 120 s avant de retirer une copie, choisi pour couvrir deux mesures à 60 s, est gardé : pendant le test de charge,
+chaque service est monté puis redescendu une seule fois. Plus court, une charge collée au seuil ferait aller et venir les copies
+encore plus souvent (`DÉDUIT`).
+
+### Le temps de réponse pendant que les copies arrivent
+
+Pendant le même test, 143 891 requêtes et aucune en échec, mais des réponses plus lentes au début du pic :
+
+| | La carte | Une commande |
+|---|---|---|
+| La moitié des réponses en moins de | 2 ms | 7 ms |
+| 95 % en moins de | 181 ms | 56 ms |
+| 99 % en moins de | 613 ms | 780 ms |
+| La plus lente | 1,9 s | 1,8 s |
+
+- **Tout le retard tient dans une vingtaine de secondes**, au début du pic : 95 % des réponses y arrivent en 777, puis 606 ms
+  ([courbes](../captures/autoscaling/k6-lunch-peak-curves.png)). Une fois les trois Catalog au travail, c'est 61 ms, puis de moins
+  en moins : 2 ms à la fin du pic.
+- **Il arrive avec la 2e gateway, pas avant.** Dix secondes plus tôt, une seule gateway et un seul Catalog recevaient déjà 1 000
+  requêtes par seconde, et 95 % des réponses arrivaient en 44 ms. Un autre essai, avec Catalog limité exprès à une copie, le
+  confirme : 95 % en 3 ms avant la 2e gateway, 685 ms quand elle arrive.
+- **Pourquoi** (`DÉDUIT`) : Java est lent à ses premières requêtes, et Kubernetes donne aussitôt à la nouvelle gateway sa part des
+  connexions. Elle est alors à sa limite de processeur (1 001m sur 1 000m) pendant que la première descend à 330m. Pistes, pas
+  essayées (GF-113) : lui faire passer quelques requêtes avant qu'elle se dise prête, ou garder deux gateways aux heures de pointe.
+
+**La limite du test de charge** est fixée à partir de ces mesures (D-52) : 95 % des réponses en une seconde au plus, la carte et
+les commandes comptées à part. Au-delà d'une seconde, une personne perd le fil de ce qu'elle faisait (Nielsen Norman Group, plus
+bas). La marge est large exprès : un essai presque pareil, le même soir, donnait 34 ms
+([note](load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux)), et un PC déjà occupé fausse
+les temps. Ce qu'elle laisse passer : une carte qui irait de 181 à 900 ms. Le temps s'affiche donc à chaque essai.
 
 ### Autres mesures que le processeur
 
@@ -160,7 +198,9 @@ endroits, 3 minutes à environ 300 requêtes par seconde :
   exactement autant de demandes (`TCPSynRetrans` : 4 573) : presque toutes aboutissent aussitôt, 321 ont attendu.
 - **Cause** (`DÉDUIT`) : l'outil ouvre une connexion par requête, et le tunnel les fait toutes partir de la même adresse. Ses
   28 000 ports ne suffisent plus quand chacun reste réservé une minute.
-- **Pour GF-80** : lire le temps de réponse dans les métriques de la gateway, ou envoyer la charge depuis plusieurs adresses.
+- **Évité dans le test de charge** (GF-80) : k6 lit dix fois la carte par connexion et joint le nœud sans le tunnel. Dans un
+  essai jetable du 26/12/2026, 140 558 requêtes, l'ouverture d'une connexion n'a jamais pris plus de 10 ms, et la réponse
+  la plus longue a mis 1,6 s.
 
 ## Sources
 
@@ -197,9 +237,13 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
   [RabbitMQ](https://keda.sh/docs/2.18/scalers/rabbitmq-queue/) et pour [une heure fixe](https://keda.sh/docs/2.18/scalers/cron/).
 - k6 : [options](https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/) (`noVUConnectionReuse`).
 
+- Temps de réponse : [Nielsen Norman Group](https://www.nngroup.com/articles/response-times-3-important-limits/) (« 1.0 second is
+  about the limit for the user's flow of thought to stay uninterrupted »).
+
 ## Limites
 
-- **Une seule adresse est lue sous la charge**, sans commande ni paiement : le vrai parcours est pour GF-80.
+- **Les essais de cette note ne lisent qu'une adresse**, sans commande. Le [test de charge](../../tests/performance/README.md)
+  (GF-80) y ajoute des commandes ; les paiements attendent la Saga (DL-52).
 - **La gateway part à 40 % de sa limite, pas à 80** : lui demander 1000m porterait le total à 5 350m, pour 4 CPU.
 - **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi
   500m : une mise à jour lancée quand les copies sont au maximum pourrait échouer après 5 minutes (`DÉDUIT`).
@@ -211,5 +255,5 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 
 ## Pourra resservir pour
 
-GF-77 à GF-79 (supervision), GF-80 (test de charge), GF-85 (répétition générale), GF-105 et GF-106 (Redis), et un HPA sur
-Order si le test de charge montre qu'il sature le premier.
+GF-77 à GF-79 (supervision), GF-85 (répétition générale), GF-105 et GF-106 (Redis). Un HPA sur Order n'est pas utile aujourd'hui :
+au pic, il prend 125m de processeur sur les 500m qu'il peut utiliser.

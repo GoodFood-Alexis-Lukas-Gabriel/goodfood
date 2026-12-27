@@ -78,7 +78,7 @@ Trivy lit les paquets dans un fichier qui fige leurs versions (`packages.lock.js
 On le corrige en priorité. On ne le désactive pas, et on ne le rend pas non bloquant : il cache peut-être un vrai défaut.
 
 **« Pourquoi la performance arrive-t-elle si tard ? »**
-Elle se mesure sur l'application déployée. Ce qui bloquera, c'est une commande en erreur ou un double paiement sous la charge. Le temps de réponse sera suivi, sans bloquer, jusqu'à une première mesure : un seuil inventé ne prouverait rien.
+Elle se mesure sur l'application déployée. Une commande en erreur met l'essai au rouge ; un double paiement le fera aussi, quand la Saga demandera les paiements (GF-112). Le temps de réponse a sa limite depuis la première mesure : 95 % des réponses en une seconde au plus, pendant l'essai complet. Après un déploiement, il s'affiche sans bloquer, car rien n'est encore mesuré sur les machines de GitHub.
 
 **« Pourquoi le paiement est-il sur la ligne « Compatibilité » ? »**
 Les mêmes cas tourneront contre notre faux paiement, le Mock, et contre Stripe de test. S'ils répondent pareil, le Mock peut remplacer Stripe dans tous les autres tests.
@@ -114,7 +114,7 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | Pull request refusée, puis acceptée | PR #33, job `dependencies` : [refus](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51016080933), [accord](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51017505803) |
 | Pull request : analyse du code, seuil de qualité | [sonar.yml](../../.github/workflows/sonar.yml) ; PR #31 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51016066982), qui dit « PASSED » et prévient que le C# n'est pas analysé |
 | Image : scan | Job `images` de [cd.yml](../../.github/workflows/cd.yml) |
-| Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui sans test à lancer |
+| Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui avec un seul test : la charge réduite de [tests/performance](../../tests/performance/README.md) |
 | En continu : scans de la semaine | `schedule` de [security.yml](../../.github/workflows/security.yml) ; scan du 21/12, vert : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/50780504057) |
 | « Imposé par GitHub » | [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 |
 | « Pas de livraison » | Même tableau du §7 de la stratégie de tests ; D-10 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |

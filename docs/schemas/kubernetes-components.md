@@ -78,7 +78,7 @@ Avec les réglages par défaut, au bout de cinq minutes environ : Kubernetes att
 - **Le pod qui tombe :** `kubectl delete pod <nom>`, avec `kubectl get pods --watch` dans un autre terminal. L'ordre arrive alors directement à l'API Server, sans venir du kubelet ; la suite est la même.
 - **La mise à jour :** donner une étiquette d'image nouvelle, celle du commit, que la CD publie. Avec la même étiquette `dev`, le Deployment ne change pas et aucun pod n'est remplacé (`DÉDUIT` du chart d'Order et de la documentation des Deployments).
 - **Un pod de plus passera :** Helm lance d'abord un Job de migration de la base. S'il échoue, la mise à jour s'arrête et l'ancienne version reste.
-- **La montée en charge :** attendre une à deux minutes avant de voir un pod de plus, car le metrics-server de Minikube ne mesure que toutes les 60 secondes ([note](../recherches/minikube-bootstrap.md)).
+- **La montée en charge :** `bash tests/performance/run-lunch-peak.sh`, avec `kubectl get hpa -n <namespace> --watch` dans un autre terminal ([mode d'emploi](../../tests/performance/README.md)). Un pod de plus n'arrive pas tout de suite : metrics-server mesure toutes les 15 secondes, le HPA compare au même rythme, puis le pod doit démarrer. Au pic, le 3e Catalog est prêt après une quarantaine de secondes (mesuré le 26/12/2026).
 
 ## Ce qui est « prévu », et ce qui lève la marque
 
