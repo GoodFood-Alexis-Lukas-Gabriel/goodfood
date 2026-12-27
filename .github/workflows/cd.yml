@@ -164,7 +164,7 @@ jobs:
           name: load-test-report
           path: tests/performance/results/
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 90
 
       # After the load, so that it also shows what the load left behind.
       # The node's CPU requests tell how much room is left for the next service
