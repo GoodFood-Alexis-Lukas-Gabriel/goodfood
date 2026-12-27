@@ -60,6 +60,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # Listing this workflow gives the job its own cache: the next step needs
+          # the packages of every module, and each cache of ci.yml holds one module.
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/sonar.yml
 
       - name: Compile the Maven modules
         if: steps.guard.outputs.run == 'true'

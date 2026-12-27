@@ -14,6 +14,8 @@
 
 27/12/2026 (GF-107) : comment faire lire à Gitleaks tous les commits d'une PR ?
 
+27/12/2026 (GF-114) : pourquoi Maven Central refuse-t-il des téléchargements à la CI, malgré le cache ?
+
 ## Réponse
 
 - **Les 5 PR Dependabot** mettent à jour une action GitHub chacune, d'une version majeure : `actions/download-artifact` v4 → v8 (`sonar.yml`), `actions/setup-dotnet` v4 → v6 et `actions/setup-java` v4 → v5 (`ci.yml`), `docker/setup-buildx-action` v3 → v4 (`cd.yml`), `gitleaks/gitleaks-action` v2 → v3 (`security.yml`). Elles partent du commit `b35f55f` (10/09/2026) et visent `main`, branche par défaut à cette date.
@@ -156,8 +158,16 @@ Essayé le 27/12/2026 avec Gitleaks 8.24.3 et 8.30.1, sur des dépôts jetables 
 | Fusion de `dev` dans `main` qui apporte une clé | Vert, 0 lu | Rouge |
 | Git ne peut pas lire l'historique | Pas essayé | Rouge |
 
+### Suite du 27/12/2026 : un cache Maven par module
+
+- **Ce qui s'est passé** : juste après la fusion de #118, la CI de `dev` est passée au rouge sans rapport avec le code. Dans le job `sonar / sonar`, Maven Central a refusé un fichier de Spring Cloud (« status code: 429, reason phrase: Too Many Requests »), alors que le job venait de retrouver son cache.
+- **Pourquoi** : sans autre réglage, `setup-java` calcule la clé du cache sur tous les `pom.xml` du dépôt. Tous les jobs Java avaient donc la même. Le premier fini enregistre ses paquets, et `setup-java` n'enregistre plus rien sous une clé déjà prise. Notification finit avant la gateway et n'utilise pas Spring Cloud : la gateway et Sonar le téléchargeaient à chaque run, et chaque téléchargement pouvait être refusé.
+- **Retenu (GF-114)** : dans `ci.yml`, une clé par module, calculée sur son seul `pom.xml` ; dans `sonar.yml`, une clé à part, comme `security.yml`, car ce job compile tous les modules.
+- **Ce que ça laisse** : quand un `pom.xml` change, son cache repart de zéro et tout est téléchargé une fois. Un refus reste possible ce jour-là : relancer le job en échec.
+
 ## Sources
 
+- Cache Maven, 27/12/2026 : journaux du job `sonar / sonar` du run 52150359824 (première tentative), et des jobs `build` du run 51825433518 (25/12) : « Cache saved with the key » pour Notification, « Unable to reserve cache » pour la gateway. Doc de `setup-java`, [« Ensuring the Maven cache is complete »](https://github.com/actions/setup-java/blob/main/docs/advanced-usage.md) (« It does **not** re-save the cache when the key already matches »), lue via Context7 (`/actions/setup-java`).
 - Recherche de secrets, 26/12/2026. Portée : code de `gitleaks-action` au tag `v3.0.0` (`src/gitleaks.js`, l.103 à 117), et journaux des jobs `secrets` des runs 51942047750 (push sur `dev`, 1 commit lu), 51801036414 (lancé à la main, 129 commits) et 50780504057 (planifié, 50 commits). Doc GitHub : [recherche de secrets](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) (« scans your entire Git history on all branches »), [blocage du push](https://docs.github.com/en/code-security/concepts/secret-security/push-protection) (celui des comptes « Is enabled by default », « Stops you from pushing secrets to public repositories on GitHub », « Does not generate alerts when you bypass push protection unless push protection is also enabled at the repository level »), [réglage de chaque compte](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/manage-user-push-protection) (bouton « Disable »), [envoi aux fournisseurs](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning-for-partners) (« You cannot change the configuration of secret scanning for partner patterns on public repositories »), [secrets reconnus](https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns), dont le tableau vient de `src/secret-scanning/data/pattern-docs/fpt/public-docs.yml` du dépôt `github/docs`. Réglages et alertes du dépôt lus avec `gh api`.
 - PR Dependabot du 25/12/2026 : journaux des tâches Dependabot (runs 51796854642 et, après la règle, 51821792116) ; notes de version de chaque projet, lues par un sous-agent ; dates de publication par les API de GitHub et de NuGet ; image de Catalog construite sur un poste avec le `Dockerfile` de #70. Prise en charge de `cooldown` par registre : doc GitHub, [options de Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-). Regroupement (`groups`) : même page ; journaux des jobs `build` de #87, #91 et #95. Règle `ignore` : même page, et code de `dependabot/dependabot-core` (`common/lib/dependabot/config/ignore_condition.rb`, `docker/lib/dependabot/docker/version.rb` et `tag.rb`, `updater/lib/dependabot/updater/operations/refresh_version_update_pull_request.rb`). Fin de suivi de .NET 10 et 11 : [releases-index.json](https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json) de Microsoft.
 
