@@ -119,7 +119,7 @@ Couverture dans Sonar : celle des modules Maven et Python est branchée. `ci.yml
 
 La consigne écrite demande **deux solutions CI/CD**, comparées avec leurs avantages et leurs inconvénients. GitHub Actions est la principale ; la seconde est **Jenkins** ([livret Scrum](livret-scrum.md), D-08).
 
-- **Où il tourne** : sur un poste de l'équipe, hors de Minikube, dont il prendrait la mémoire. Le démarrer, lire un build, l'arrêter : [`infra/jenkins/`](../infra/jenkins/README.md).
+- **Où il tourne** : sur un poste Linux de l'équipe, hors de Minikube, dont il prendrait la mémoire. Les autres membres n'ont pas à l'installer. Le démarrer, lire un build, l'arrêter : [`infra/jenkins/`](../infra/jenkins/README.md).
 - **Ce qu'il fait** : les mêmes étapes que GitHub Actions, décrites dans un `Jenkinsfile` : détection des modules, Gitleaks, Trivy, puis, pour les modules .NET seulement, construction, tests et images. Il ne publie et ne déploie rien. L'analyse Sonar, le contrôle des charts, celui des workflows et celui des failles dans les bibliothèques Java restent à GitHub Actions.
 - **Ce que les deux partagent**, sinon la comparaison ne prouverait rien : la détection des modules (`.github/scripts/detect-modules.sh`), la construction et les tests (`.github/scripts/build-and-test.sh`), l'image de Gitleaks ([`infra/jenkins/Dockerfile`](../infra/jenkins/Dockerfile)), et ce qui fait échouer un scan Trivy (`.github/trivy-blocking.yaml`). L'appel de Trivy reste propre à chacune : sa version dans Jenkins se change avec son action ([livret Scrum](livret-scrum.md), DL-28).
 
@@ -144,7 +144,7 @@ Les machines diffèrent (4 CPU chez GitHub, 20 sur notre poste) : ces durées di
 |---|---|---|
 | **Avantages** | Aucun serveur à tenir. Une machine neuve à chaque passage. Le verdict est sur la PR, vu de toute l'équipe, et une PR rouge ne se fusionne pas (§3). Tous nos langages, Sonar et le déploiement | Marche sans réseau et sans compte (essayé, réseau de Docker coupé). Construit un commit avant tout push, et l'image avant la fusion. Les caches restent d'un build à l'autre. Un échec se lit en un clic |
 | **Inconvénients** | Rien ne se lance sans réseau. L'image n'est construite qu'après la fusion dans `dev` | Un serveur à installer, à mettre à jour et à protéger : 75 greffons et Trivy se montent à la main. Rien n'apparaît sur la PR. Le poste doit être allumé |
-| **Limites** | Dépend des conditions de GitHub : le 24/12, le crédit gratuit d'un dépôt privé était épuisé, et plus aucun contrôle ne s'est lancé jusqu'au passage du dépôt en public ([recherche](recherches/github-actions-credit.md)) | Modules .NET seulement. Ne publie et ne déploie rien. Tant qu'il est allumé, un paquet piégé peut atteindre le compte de la personne ([livret](livret-scrum.md), DL-27). Essayé sur un seul poste, sous Linux |
+| **Limites** | Dépend des conditions de GitHub : le 24/12, le crédit gratuit d'un dépôt privé était épuisé, et plus aucun contrôle ne s'est lancé jusqu'au passage du dépôt en public ([recherche](recherches/github-actions-credit.md)) | Modules .NET seulement. Ne publie et ne déploie rien. Tant qu'il est allumé, un paquet piégé peut atteindre le compte de la personne ([livret](livret-scrum.md), DL-27). Linux seulement, par choix (D-08) |
 
 **Quand choisir l'un ou l'autre** : GitHub Actions pour une équipe dont le code est déjà sur GitHub. Jenkins quand le code ou les machines ne peuvent pas sortir de l'entreprise, ou quand un service en ligne ne suffit pas, à condition que quelqu'un s'en occupe.
 
@@ -152,4 +152,4 @@ Le protocole et les solutions écartées sont dans la [recherche](recherches/ci-
 
 ## Références d'actions à surveiller
 
-`aquasecurity/trivy-action@v0.36.0` (avec le `v` : les tags sans `v` ont été supprimés après l'attaque de mars 2026, voir [recherche](recherches/ci-scanner-actions.md)), `SonarSource/sonarqube-scan-action@v6` (la v5 a une faille d'injection par `args`, GHSA-5xq9-5g24-4g6f), `mikepenz/action-junit-report@v4`. Chaque action est figée sur un commit par le fichier de verrouillage `.github/workflows/actions.lock`, que Dependabot `github-actions` met à jour avec les montées.
+`aquasecurity/trivy-action@v0.36.0` (avec le `v` : les tags sans `v` ont été supprimés après l'attaque de mars 2026, voir [recherche](recherches/ci-scanner-actions.md)), `SonarSource/sonarqube-scan-action` (jamais la v5 : faille d'injection par `args`, GHSA-5xq9-5g24-4g6f). Chaque action est figée sur un commit par le fichier de verrouillage `.github/workflows/actions.lock`, qui donne aussi sa version. Dependabot `github-actions` le met à jour avec les montées.

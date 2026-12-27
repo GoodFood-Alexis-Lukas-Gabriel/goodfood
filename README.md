@@ -16,6 +16,23 @@ POC du projet CESI Bloc 3 — Développement des applications logicielles.
 Les documents de `docs/` priment sur le travail du bloc 1 (`GoodFood_BLOCK1/`,
 hors Git), qui n'est qu'un historique.
 
+## Lancer GoodFood
+
+GoodFood tourne dans un petit cluster Kubernetes, sur son PC. Il faut Docker et quelques outils :
+[les installer](infra/minikube/README.md#prérequis). Puis, à la racine du dépôt (dans Git Bash sous
+Windows) :
+
+1. Démarrer le cluster : `bash infra/minikube/start-cluster.sh`.
+2. Installer GoodFood : `bash infra/minikube/deploy-goodfood.sh`. La première fois, il demande un
+   [jeton GitHub](infra/minikube/README.md#le-jeton-github-au-premier-lancement), pour télécharger nos
+   images.
+3. Lancer la commande qu'il affiche à la fin, et garder ce terminal ouvert : GoodFood répond sur
+   `http://localhost:8080`.
+
+Il n'y a pas encore de site : [montrer la connexion et la gateway](docs/login-and-gateway-demo.md) fait
+passer une première commande depuis un terminal. En cas de panne, le
+[README de Minikube](infra/minikube/README.md) dit quoi faire pour chaque message.
+
 ## Travailler avec l'IA
 
 L'équipe travaille avec Claude Code.

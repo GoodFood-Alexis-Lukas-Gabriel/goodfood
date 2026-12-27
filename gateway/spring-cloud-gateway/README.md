@@ -239,6 +239,9 @@ Pour lancer la gateway avec tout GoodFood, passer plutôt par [Minikube](../../i
 
 ### Obtenir un jeton à la main
 
+Avec GoodFood ouvert depuis Minikube, [un script](../../infra/keycloak/README.md#les-comptes-de-démonstration) rend le jeton
+en une commande. Les étapes ci-dessous passent par la page de connexion : pour la montrer, ou pour essayer la gateway seule.
+
 Il faut Keycloak et son realm `goodfood` ([`infra/keycloak`](../../infra/keycloak/README.md), GF-30) sur
 `http://localhost:8080`, et les outils `openssl`, `curl` et `jq`. Avec GoodFood ouvert depuis Minikube, cette adresse est
 celle de la gateway, qui relaie Keycloak : à l'étape 3, mettre alors 8080 à la place de 8090.
