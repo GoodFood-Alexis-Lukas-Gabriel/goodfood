@@ -16,6 +16,8 @@
 
 27/12/2026 (GF-114) : pourquoi Maven Central refuse-t-il des téléchargements à la CI, malgré le cache ?
 
+27/12/2026 (GF-110) : la CI peut-elle bloquer sur les failles des images que nous ne construisons pas, et Dependabot peut-il les suivre ?
+
 ## Réponse
 
 - **Les 5 PR Dependabot** mettent à jour une action GitHub chacune, d'une version majeure : `actions/download-artifact` v4 → v8 (`sonar.yml`), `actions/setup-dotnet` v4 → v6 et `actions/setup-java` v4 → v5 (`ci.yml`), `docker/setup-buildx-action` v3 → v4 (`cd.yml`), `gitleaks/gitleaks-action` v2 → v3 (`security.yml`). Elles partent du commit `b35f55f` (10/09/2026) et visent `main`, branche par défaut à cette date.
@@ -165,8 +167,34 @@ Essayé le 27/12/2026 avec Gitleaks 8.24.3 et 8.30.1, sur des dépôts jetables 
 - **Retenu (GF-114)** : dans `ci.yml`, une clé par module, calculée sur son seul `pom.xml` ; dans `sonar.yml`, une clé à part, comme `security.yml`, car ce job compile tous les modules.
 - **Ce que ça laisse** : quand un `pom.xml` change, son cache repart de zéro et tout est téléchargé une fois. Un refus reste possible ce jour-là : relancer le job en échec.
 
+### Suite du 27/12/2026 : les images prises toutes faites
+
+**Un contrôle bloquant serait rouge tout de suite, et le resterait.** Trivy 0.70.0, failles `HIGH` et `CRITICAL`, le 27/12/2026. Une ligne du rapport compte pour une : la même faille dans deux paquets compte deux fois.
+
+| Image | Graves | Avec un correctif | Où |
+|---|---|---|---|
+| `postgres:17.12-alpine` | 33, dont 1 critique | 33 | `gosu`, qui change de compte au démarrage, et BusyBox |
+| `rabbitmq:4.4.2-management` | 10 | 10 | `pebble` et cinq paquets d'Ubuntu |
+| `quay.io/keycloak/keycloak:26.8.4` | 1 | 0 | |
+| `prom/prometheus:v3.17.0` | 12 | 12 | Programmes en Go |
+| `grafana/grafana:13.4.1` | 98 | 98 | Alpine, et le Go des extensions |
+| `grafana/k6:2.4.0`, hors du cluster | 22 | 22 | Alpine et Go |
+
+PostgreSQL et RabbitMQ sont à la dernière version de leur branche (17 et 4.4) : changer de version ne corrige rien, il faut que l'éditeur refasse son image. Nos propres images, elles, sont bloquées sur la même règle (`.github/trivy-blocking.yaml`), parce que nous pouvons les refaire.
+
+**Dependabot lit un `values.yaml`.** Vu dans son journal juste après la fusion de la supervision (run 52152109863) : « Checking if prom/prometheus v3.17.0 needs updating », puis « Latest version is v3.17.0 ». Son code reconnaît nos deux écritures, `image: postgres:17.12-alpine` et `image:` suivi de `repository` et `tag` (Keycloak).
+
+**Ce qu'il ne fait pas :**
+
+- **Voir une image refaite sous la même étiquette.** Il compare des numéros de version. Or les éditeurs refont souvent la leur : `postgres:17.12-alpine`, sortie le 12/11/2026, a été refaite le 17/12. Écrire l'empreinte à côté de l'étiquette (`@sha256:…`) lui ferait proposer aussi ces images-là, comme pour celles de Jenkins.
+- **Attendre 14 jours pour Keycloak.** Son code ne sait lire une date que sur Docker Hub, celle du dernier envoi de l'étiquette : une image refaite y fait repartir les 14 jours. Ailleurs, il saute le délai. C'est le cas de `quay.io`, comme de `ghcr.io` et de `mcr.microsoft.com` ([suite du 25/12](#suite-du-25122026--tri-de-17-pr-dependabot)).
+- **Lire un script.** L'image de k6 est écrite dans `tests/performance/run-lunch-peak.sh`.
+
+**Retenu (GF-110)** : `infra/data` et le chart de Keycloak ajoutés à l'entrée `docker` de `.github/dependabot.yml`, sans les versions majeures de PostgreSQL ; aucun contrôle des failles, la limite est écrite dans le [livret](../livret-scrum.md) (DL-54). Une image ajoutée plus tard dans `infra/data/values.yaml` sera suivie sans rien changer.
+
 ## Sources
 
+- Images prises toutes faites, 27/12/2026 : rapports de Trivy 0.70.0 sur un poste (`--severity HIGH,CRITICAL`), un par image ; date de sortie de PostgreSQL 17.12 sur [postgresql.org](https://www.postgresql.org/docs/release/17.12/), date de son image par l'API de Docker Hub. Code de `dependabot/dependabot-core` au commit `b6ba589` : `docker/lib/dependabot/docker/file_parser.rb` (`parse_helm`), `docker/lib/dependabot/shared/shared_file_fetcher.rb`, `docker/lib/dependabot/docker/update_checker.rb` (`registry_tag_release_date` : « No verified registry publication date source for … ; skipping cooldown »). Journal de la tâche Dependabot du run 52152109863.
 - Cache Maven, 27/12/2026 : journaux du job `sonar / sonar` du run 52150359824 (première tentative), et des jobs `build` du run 51825433518 (25/12) : « Cache saved with the key » pour Notification, « Unable to reserve cache » pour la gateway. Doc de `setup-java`, [« Ensuring the Maven cache is complete »](https://github.com/actions/setup-java/blob/main/docs/advanced-usage.md) (« It does **not** re-save the cache when the key already matches »), lue via Context7 (`/actions/setup-java`).
 - Recherche de secrets, 26/12/2026. Portée : code de `gitleaks-action` au tag `v3.0.0` (`src/gitleaks.js`, l.103 à 117), et journaux des jobs `secrets` des runs 51942047750 (push sur `dev`, 1 commit lu), 51801036414 (lancé à la main, 129 commits) et 50780504057 (planifié, 50 commits). Doc GitHub : [recherche de secrets](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) (« scans your entire Git history on all branches »), [blocage du push](https://docs.github.com/en/code-security/concepts/secret-security/push-protection) (celui des comptes « Is enabled by default », « Stops you from pushing secrets to public repositories on GitHub », « Does not generate alerts when you bypass push protection unless push protection is also enabled at the repository level »), [réglage de chaque compte](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/manage-user-push-protection) (bouton « Disable »), [envoi aux fournisseurs](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning-for-partners) (« You cannot change the configuration of secret scanning for partner patterns on public repositories »), [secrets reconnus](https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns), dont le tableau vient de `src/secret-scanning/data/pattern-docs/fpt/public-docs.yml` du dépôt `github/docs`. Réglages et alertes du dépôt lus avec `gh api`.
 - PR Dependabot du 25/12/2026 : journaux des tâches Dependabot (runs 51796854642 et, après la règle, 51821792116) ; notes de version de chaque projet, lues par un sous-agent ; dates de publication par les API de GitHub et de NuGet ; image de Catalog construite sur un poste avec le `Dockerfile` de #70. Prise en charge de `cooldown` par registre : doc GitHub, [options de Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-). Regroupement (`groups`) : même page ; journaux des jobs `build` de #87, #91 et #95. Règle `ignore` : même page, et code de `dependabot/dependabot-core` (`common/lib/dependabot/config/ignore_condition.rb`, `docker/lib/dependabot/docker/version.rb` et `tag.rb`, `updater/lib/dependabot/updater/operations/refresh_version_update_pull_request.rb`). Fin de suivi de .NET 10 et 11 : [releases-index.json](https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json) de Microsoft.
@@ -200,6 +228,7 @@ Essayé le 27/12/2026 avec Gitleaks 8.24.3 et 8.30.1, sur des dépôts jetables 
 
 ## Limites
 
+- 27/12/2026 : Dependabot n'a pas encore été vu sur l'écriture en deux lignes de Keycloak ; seul son code a été lu. Keycloak numérote aussi ses images refaites (`26.8.4-1`, `26.8.4-2`) : une PR pourrait proposer `26.8.5-1` au lieu de `26.8.5`, la même version de Keycloak (`DÉDUIT`).
 - Dans la CI, Gitleaks ne lit ni les commits remplacés par un push forcé ou d'une branche effacée, ni les fichiers binaires. Les premiers ont été lus à la main le 26/12/2026, une seule fois.
 - 27/12/2026 : une PR peut faire taire le contrôle elle-même (`.gitleaksignore`, un commentaire `gitleaks:allow`, le workflow). C'était déjà vrai avec l'action. Git ne refait pas les fusions à plus de deux parents ; le dépôt n'en a aucune.
 - 26/12/2026 : Gitleaks n'a pas de règle pour une clé Mailjet ni pour un `whsec_…`, seulement sa règle générale (`generic-api-key`), qui juge si la valeur a l'air tirée au hasard. Elle raterait environ 19 % des clés de 32 caractères hexadécimaux (`CALCULÉ` par simulation). Que les clés de Mailjet aient cette forme est `NON VÉRIFIÉ`.
