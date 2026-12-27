@@ -63,6 +63,13 @@ Le nom et l'e-mail sont déjà dans le jeton d'identité (`id_token`), reçu à 
 `/livez` et `/readyz` répondent sans jeton : Kubernetes s'en sert pour savoir si la gateway va bien. L'état de santé
 (`/actuator/health`) et les métriques (`/actuator/prometheus`) sont sur un autre port, 8081.
 
+Deux métriques comptent les requêtes, leur durée et leurs erreurs :
+
+- `spring_cloud_gateway_requests_seconds` : les requêtes relayées, par route (`routeId`). `outcome="SERVER_ERROR"` : le
+  service a échoué ou ne répond pas. Ses tranches de durée donnent le temps de réponse de 95 % des requêtes.
+- `http_server_requests_seconds` : toutes les requêtes reçues, donc aussi celles que la gateway refuse elle-même, comme une
+  requête sans jeton (`401`).
+
 ## Suivre une livraison en temps réel
 
 `GET /delivery/deliveries/by-order/{orderId}/stream` est une réponse qui reste ouverte (SSE) : l'état actuel, puis chaque
