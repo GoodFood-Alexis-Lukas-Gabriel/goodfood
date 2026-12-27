@@ -95,7 +95,8 @@ Lues le 26/12/2026.
 
 ## Limites
 
-- **Le conteneur n'est essayé que sous Linux**, ni sous Windows avec Git Bash, ni sous macOS.
+- **Le conteneur n'est essayé que sous Linux**, et c'est voulu : la charge se mesure sur le système où l'on déploierait (choix du
+  27/12/2026).
 - Locust, Gatling, JMeter, Vegeta, oha et hey : seule leur documentation a été lue.
 
 ## Pourra resservir pour

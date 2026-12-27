@@ -22,7 +22,7 @@ avant l'essai n'y est plus.
 
 L'essai complet dure 5 min 30, puis le script attend que Catalog et la gateway reviennent à une copie, 5 minutes au plus.
 Avec `--short`, il dure 20 secondes et passe une vingtaine de commandes : c'est ce que la CD joue après chaque déploiement.
-Son cluster est trop petit pour des copies de plus, et ses temps de réponse ne sont pas encore connus : seules les requêtes
+Son cluster est trop petit pour des copies de plus, et ses temps de réponse n'ont été mesurés qu'une fois : seules les requêtes
 en échec comptent.
 
 **Pendant l'essai**, deux écrans à montrer :
@@ -97,5 +97,6 @@ ailleurs ce qui doit être gardé.
   branché sur le RabbitMQ du cluster, n'est pas vu : l'arrêter avant l'essai s'il envoie de vrais e-mails.
 - **Les paiements ne sont pas contrôlés** : c'est la Saga qui les demandera (DL-52 du livret, GF-112).
 - **k6 partage le PC avec le cluster.** Il est limité à un processeur ; un PC déjà occupé fausse les temps de réponse.
-- **Windows, avec Git Bash, et macOS ne sont pas essayés.**
+- **Le test se joue sous Linux seulement**, comme la machine où l'on déploierait (choix du 27/12/2026). Pour essayer GoodFood sous
+  Windows, il n'est pas nécessaire : [`infra/minikube/`](../../infra/minikube/README.md) suffit.
 - **Rien ne suit la version de k6**, écrite en haut du lanceur (`K6_IMAGE`) : la monter à la main.
