@@ -49,7 +49,7 @@ Mesuré le 22/12 sous Fedora 44 (20 CPU, 31 889 Mio), avec 4 CPU et 8 192 Mio de
 ### metrics-server
 
 - `minikube start --wait=all` rend la main avant qu'il soit prêt : dans le run CD 50688440141, minikube écrit « Done! » à 22:30:04 et le pod est à `0/1` à 22:30:05. Il faut attendre que `kubectl top nodes` réponde.
-- L'addon ne mesure que toutes les 60 secondes. Sur le poste, les premières valeurs arrivent un peu plus d'une minute après la création du cluster. Le HPA réagira en une à deux minutes (`DÉDUIT`).
+- L'addon ne mesure que toutes les 60 secondes. Sur le poste, les premières valeurs arrivent un peu plus d'une minute après la création du cluster. Depuis GF-80, `start-cluster.sh` passe à 15 secondes, pour que le HPA réagisse plus tôt ([note](kubernetes-autoscaling.md)).
 
 ### Ce que minikube lit et rend
 

@@ -60,6 +60,10 @@ spec:
               value: {{ .Values.rabbitmq.maxRetries | quote }}
             {{- end }}
             {{- include "order-service.databaseEnv" . | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.shutdownDelaySeconds }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}

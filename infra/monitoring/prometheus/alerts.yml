@@ -1,0 +1,37 @@
+# Les quatre alertes de GoodFood. Chacune a sa tuile en haut du tableau « GoodFood » de Grafana ;
+# aucune n'envoie de message. Leurs cas d'essai sont dans alerts-test.yml : check-files.sh lance les
+# deux ensemble.
+#
+# Un compteur n'existe qu'à partir de son premier événement : ce premier passage n'est pas une
+# hausse pour increase(), qui l'ignorerait. « up * 0 » donne donc la valeur 0 à chaque pod lu qui
+# n'a encore rien compté. Le « 15s » des calculs est le rythme de lecture de prometheus.yml.
+
+groups:
+  - name: goodfood
+    rules:
+      # Un service n'a pas pu traiter un message. S'éteint quand la file est vidée.
+      - alert: MessageInDeadLetterQueue
+        expr: sum by (queue) (rabbitmq_detailed_queue_messages{queue=~".+\\.dlq"}) > 0
+
+      # La Saga ne sait plus finir une commande seule. Aucune commande ne sort de cet état : l'alerte
+      # dit qu'un cas vient d'arriver, et s'éteint 15 minutes après le dernier.
+      - alert: OrderNeedsManualIntervention
+        expr: |
+          sum(increase((
+            sum by (pod) (goodfood_saga_transitions_total{state="MANUAL_INTERVENTION"})
+            or sum by (pod) (up{app="saga-orchestrator"} == 1) * 0
+          )[15m:15s])) > 0
+
+      # Cinq, seuil provisoire : une carte refusée pendant une démonstration ne doit rien allumer.
+      - alert: PaymentFailuresRising
+        expr: |
+          sum(increase((
+            sum by (pod) (goodfood_payments_total{status=~"DECLINED|UNAVAILABLE"})
+            or sum by (pod) (up{app="payment-service"} == 1) * 0
+          )[5m:15s])) >= 5
+
+      # Un service qui était lu ne l'est plus. Muet, il garde l'alerte tant qu'il ne répond pas ;
+      # retiré du cluster, il la garde 30 minutes.
+      - alert: ServiceMetricsMissing
+        expr: count by (app) (max_over_time(up[30m])) unless on (app) count by (app) (up == 1)
+        for: 1m

@@ -1,0 +1,188 @@
+# Cas d'essai d'alerts.yml, joués par check-files.sh avec promtool, sans cluster.
+#
+# « _ » : pas encore de mesure. « stale » : la série s'arrête, parce que sa cible a disparu ou ne
+# répond plus. « 5x40 » : la valeur 5, puis 40 fois encore.
+
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  # MessageInDeadLetterQueue
+
+  - name: un message dans une file .dlq allume l'alerte, la file vidée l'éteint
+    interval: 1m
+    input_series:
+      - { series: 'rabbitmq_detailed_queue_messages{queue="order-service.commands.dlq"}', values: '0x5 1x10 0x10' }
+      - { series: 'rabbitmq_detailed_queue_messages{queue="order-service.commands"}', values: '7x30' }
+    alert_rule_test:
+      - { eval_time: 8m, alertname: MessageInDeadLetterQueue, exp_alerts: [{ exp_labels: { queue: order-service.commands.dlq } }] }
+      - { eval_time: 20m, alertname: MessageInDeadLetterQueue, exp_alerts: [] }
+
+  # OrderNeedsManualIntervention
+
+  - name: une intervention allume l'alerte, qui s'éteint sans nouveau cas
+    interval: 1m
+    input_series:
+      - { series: 'up{app="saga-orchestrator",pod="s"}', values: '1x240' }
+      - { series: 'goodfood_saga_transitions_total{state="MANUAL_INTERVENTION",pod="s"}', values: '_x20 1x220' }
+    alert_rule_test:
+      - { eval_time: 22m, alertname: OrderNeedsManualIntervention, exp_alerts: [{}] }
+      - { eval_time: 200m, alertname: OrderNeedsManualIntervention, exp_alerts: [] }
+
+  - name: une intervention juste après l'installation allume l'alerte
+    interval: 1m
+    input_series:
+      - { series: 'up{app="saga-orchestrator",pod="s"}', values: '1x60' }
+      - { series: 'goodfood_saga_transitions_total{state="MANUAL_INTERVENTION",pod="s"}', values: '_x1 1x58' }
+    alert_rule_test:
+      - { eval_time: 4m, alertname: OrderNeedsManualIntervention, exp_alerts: [{}] }
+
+  - name: sans Saga dans le cluster, aucune alerte
+    interval: 1m
+    input_series:
+      - { series: 'up{app="order-service",pod="o"}', values: '1x60' }
+    alert_rule_test:
+      - { eval_time: 10m, alertname: OrderNeedsManualIntervention, exp_alerts: [] }
+
+  # PaymentFailuresRising
+
+  - name: cinq refus d'un coup allument l'alerte, puis elle s'éteint
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x60' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '_x20 5x40' }
+    alert_rule_test:
+      - { eval_time: 22m, alertname: PaymentFailuresRising, exp_alerts: [{}] }
+      - { eval_time: 30m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: cinq refus répartis sur deux minutes, lus toutes les 15 secondes
+    interval: 15s
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x240' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '_x80 1 1 2 2 3 3 4 4 5x140' }
+    alert_rule_test:
+      - { eval_time: 23m, alertname: PaymentFailuresRising, exp_alerts: [{}] }
+      - { eval_time: 30m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: quatre refus n'allument rien
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x60' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '_x20 4x40' }
+    alert_rule_test:
+      - { eval_time: 22m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: quatre refus lus toutes les 15 secondes n'allument rien non plus
+    interval: 15s
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x240' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '_x80 1 2 3 4x140' }
+    alert_rule_test:
+      - { eval_time: 21m, alertname: PaymentFailuresRising, exp_alerts: [] }
+      - { eval_time: 23m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: trois refus dans la première minute d'un pod n'allument rien
+    interval: 15s
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x240' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '_x1 3x238' }
+    alert_rule_test:
+      - { eval_time: 30s, alertname: PaymentFailuresRising, exp_alerts: [] }
+      - { eval_time: 1m, alertname: PaymentFailuresRising, exp_alerts: [] }
+      - { eval_time: 2m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: deux refus et trois paiements sans réponse comptent ensemble
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x60' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '_x20 2x40' }
+      - { series: 'goodfood_payments_total{status="UNAVAILABLE",pod="a"}', values: '_x20 3x40' }
+    alert_rule_test:
+      - { eval_time: 22m, alertname: PaymentFailuresRising, exp_alerts: [{}] }
+
+  - name: cinq paiements sans réponse, les premiers, alors que vingt refus sont déjà comptés
+    interval: 15s
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x240' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '20x240' }
+      - { series: 'goodfood_payments_total{status="UNAVAILABLE",pod="a"}', values: '_x80 5x160' }
+    alert_rule_test:
+      - { eval_time: 21m, alertname: PaymentFailuresRising, exp_alerts: [{}] }
+      - { eval_time: 27m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: un nouveau pod de Payment qui compte cinq refus allume l'alerte
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x20 stale' }
+      - { series: 'up{app="payment-service",pod="b"}', values: '_x21 1x40' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '20x20 stale' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="b"}', values: '_x23 5x38' }
+    alert_rule_test:
+      - { eval_time: 24m, alertname: PaymentFailuresRising, exp_alerts: [{}] }
+      - { eval_time: 35m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: le même pod relancé, dont le compteur repart de zéro, allume l'alerte à cinq refus
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x60' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '20x20 stale _ _ 5x35' }
+    alert_rule_test:
+      - { eval_time: 25m, alertname: PaymentFailuresRising, exp_alerts: [{}] }
+
+  - name: un Prometheus recréé ne prend pas vingt anciens refus pour une hausse
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x60' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '20x60' }
+    alert_rule_test:
+      - { eval_time: 2m, alertname: PaymentFailuresRising, exp_alerts: [] }
+      - { eval_time: 10m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: dix minutes sans lecture, puis le même total, n'allument rien
+    interval: 1m
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x10 0x10 1x40' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '20x10 stale _x9 20x40' }
+    alert_rule_test:
+      - { eval_time: 22m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  - name: une minute sans lecture, puis le même total, n'allume rien
+    interval: 15s
+    input_series:
+      - { series: 'up{app="payment-service",pod="a"}', values: '1x80 0x3 1x150' }
+      - { series: 'goodfood_payments_total{status="DECLINED",pod="a"}', values: '20x80 stale _x3 20x150' }
+    alert_rule_test:
+      - { eval_time: 21m30s, alertname: PaymentFailuresRising, exp_alerts: [] }
+      - { eval_time: 22m, alertname: PaymentFailuresRising, exp_alerts: [] }
+
+  # ServiceMetricsMissing
+
+  - name: RabbitMQ disparu avec son pod allume l'alerte, qui le nomme, puis l'oublie après 30 minutes
+    interval: 1m
+    input_series:
+      - { series: 'up{app="rabbitmq",pod="rabbitmq-0"}', values: '1x20 stale' }
+      - { series: 'up{app="order-service",pod="o"}', values: '1x60' }
+    alert_rule_test:
+      - { eval_time: 25m, alertname: ServiceMetricsMissing, exp_alerts: [{ exp_labels: { app: rabbitmq } }] }
+      - { eval_time: 49m, alertname: ServiceMetricsMissing, exp_alerts: [{ exp_labels: { app: rabbitmq } }] }
+      - { eval_time: 55m, alertname: ServiceMetricsMissing, exp_alerts: [] }
+
+  - name: une copie de trop qui s'en va n'allume rien
+    interval: 1m
+    input_series:
+      - { series: 'up{app="catalog-service",pod="a"}', values: '1x60' }
+      - { series: 'up{app="catalog-service",pod="b"}', values: '1x20 stale' }
+    alert_rule_test:
+      - { eval_time: 25m, alertname: ServiceMetricsMissing, exp_alerts: [] }
+
+  - name: un service présent mais muet garde son alerte tant qu'il ne répond pas
+    interval: 1m
+    input_series:
+      - { series: 'up{app="order-service",pod="o"}', values: '1x20 0x60' }
+      - { series: 'up{app="catalog-service",pod="c"}', values: '1x80' }
+    alert_rule_test:
+      - { eval_time: 21m30s, alertname: ServiceMetricsMissing, exp_alerts: [] }
+      - { eval_time: 25m, alertname: ServiceMetricsMissing, exp_alerts: [{ exp_labels: { app: order-service } }] }
+      - { eval_time: 55m, alertname: ServiceMetricsMissing, exp_alerts: [{ exp_labels: { app: order-service } }] }

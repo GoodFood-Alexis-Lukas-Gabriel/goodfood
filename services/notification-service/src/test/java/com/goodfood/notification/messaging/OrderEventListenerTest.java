@@ -124,6 +124,14 @@ class OrderEventListenerTest {
         assertThat(countOf("OrderPlaced", "applied")).isEqualTo(appliedBefore + 1);
     }
 
+    @Test
+    void message_counters_are_published_for_prometheus() {
+        get("/actuator/prometheus")
+                .expectStatus().isOk()
+                .expectBody(String.class).value(published -> assertThat(published)
+                        .contains("goodfood_messages_handled_total{event_type=\"OrderPlaced\",outcome=\"applied\"}"));
+    }
+
     @ParameterizedTest
     @FieldSource("UNTREATABLE_MESSAGES")
     void unreadable_or_unknown_message_is_set_aside(String message, String reason) {
@@ -287,8 +295,10 @@ class OrderEventListenerTest {
     }
 
     private void assertLivenessAnswers(HttpStatus expected) {
-        RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build()
-                .get().uri("/actuator/health/liveness").exchange()
-                .expectStatus().isEqualTo(expected);
+        get("/actuator/health/liveness").expectStatus().isEqualTo(expected);
+    }
+
+    private RestTestClient.ResponseSpec get(String path) {
+        return RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build().get().uri(path).exchange();
     }
 }

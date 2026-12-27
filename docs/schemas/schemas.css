@@ -65,7 +65,6 @@ text { fill: var(--ink); font-size: 30px; }
 .aside { font-size: 28px; }
 .edge.flow.thin { stroke-width: 6; }
 .node { fill: var(--surface); stroke: var(--ink-2); stroke-width: 3; }
-.planned-area { fill: var(--surface); stroke: var(--line); stroke-width: 4; stroke-dasharray: 13 8; }
 .pod { fill: var(--line); }
 .pod.back { fill: var(--flow); }
 .cross { fill: none; stroke: var(--stop); stroke-width: 9; stroke-linecap: round; }

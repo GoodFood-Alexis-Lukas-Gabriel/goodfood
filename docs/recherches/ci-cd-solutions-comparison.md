@@ -114,7 +114,7 @@ Lancé sur le poste Linux (Docker Engine 29.9.3 en mode rootless), avec une copi
 | Propre à la machine | numéro de groupe et chemin de la socket, réseau du poste | rien | tout ce qui est à installer |
 | À installer | Docker | Docker | Jenkins, Java, `jq`, les SDK de chaque langage, Gitleaks, Trivy |
 
-- **Le second conteneur est retenu** : c'est la forme de la [documentation officielle](https://www.jenkins.io/doc/book/installing/docker/), et la seule des deux qui ne demande aucune valeur propre à la machine (un membre est sous Windows). Ses jobs ne voient pas les conteneurs du poste, dont Minikube (`DÉDUIT` : démon séparé) ; avec la socket montée, ils les voient (observé).
+- **Le second conteneur est retenu** : c'est la forme de la [documentation officielle](https://www.jenkins.io/doc/book/installing/docker/), et la seule des deux qui ne demande aucune valeur propre à la machine. Ses jobs ne voient pas les conteneurs du poste, dont Minikube (`DÉDUIT` : démon séparé) ; avec la socket montée, ils les voient (observé).
 - Son prix : `--privileged`, un second cache d'images (2,8 Go), et des images invisibles de Minikube.
 - Une durée par case, sur un seul poste : ces chiffres disent que ça tient, pas quel montage est le plus rapide.
 - **Greffons** : 7 demandés, 75 installés avec leurs dépendances, tous figés.
@@ -136,7 +136,7 @@ Lancé sur le poste Linux (Docker Engine 29.9.3 en mode rootless), avec une copi
 
 1. Ranger dans le dépôt l'image, la liste des greffons et la configuration, avec leurs versions figées.
 2. Sortir les commandes de la CI dans des scripts communs, puis écrire le `Jenkinsfile` dessus.
-3. Donner une commande pour démarrer et une pour arrêter, qui marchent aussi sous Windows (`NON VÉRIFIÉ`).
+3. Donner une commande pour démarrer et une pour arrêter.
 4. Si Jenkins déploie : sortir les images du second démon, et donner au job un `kubeconfig` limité à un namespace.
 
 **Jour J, ce qui peut casser** : mémoire avec Minikube, Jenkins pas démarré, cache Maven/NuGet ou base de vulnérabilités de Trivy vide sans réseau.
@@ -239,7 +239,7 @@ Le même : 219 tests réussis (Catalog 66, Order 153), aucun constat de Gitleaks
 La même faute des deux côtés : un centime changé dans la valeur qu'attend un test d'Order, sur une branche d'essai supprimée depuis.
 
 - **Jenkins** : build rouge 37 s après son départ, 218 tests réussis et 1 en échec, images non construites. Le nom du test est [sur la page du build](../captures/ci-cd/jenkins-red-build.png) ; la valeur attendue, la valeur reçue et la ligne sont [un clic plus loin](../captures/ci-cd/jenkins-failed-test.png).
-- **GitHub Actions** : CI rouge en 1 min 52 s, tous modules compris ([run 51806985845](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51806985845)). [La page du run](../captures/ci-cd/github-red-run.png) montre le job d'Order en rouge et « Process completed with exit code 1 », sans le nom du test. Le nom, les deux valeurs et la ligne sont dans le journal du job, au milieu de 286 lignes. La cause : l'action qui publie les résultats n'a pas le droit de le faire (« Resource not accessible by integration »), et GF-97 s'en occupe.
+- **GitHub Actions** : CI rouge en 1 min 52 s, tous modules compris ([run 51806985845](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51806985845)). [La page du run](../captures/ci-cd/github-red-run.png) montre le job d'Order en rouge et « Process completed with exit code 1 », sans le nom du test. Le nom, les deux valeurs et la ligne sont dans le journal du job, au milieu de 286 lignes. La cause : l'action qui publie les résultats n'a pas le droit de le faire (« Resource not accessible by integration »). Réglé depuis par GF-97 ([note](github-actions-test-report.md)).
 
 ### Ce que chaque solution demande
 
@@ -267,7 +267,7 @@ Les liens sont dans le texte, lus le 22/12/2026. Pages de documentation lues par
 
 ## Limites
 
-- Jenkins a été essayé sur un seul poste, sous Linux, avec des modules .NET. Pas essayés : Windows, le déploiement, le dépôt lu sur GitHub. Ni GitLab ni Argo CD n'ont été essayés.
+- Jenkins a été essayé sur un seul poste, sous Linux, avec des modules .NET. Windows et macOS ne seront pas essayés : Jenkins est réservé à Linux (choix du 27/12/2026, D-08). Pas essayés non plus : le déploiement, le dépôt lu sur GitHub. Ni GitLab ni Argo CD n'ont été essayés.
 - Ce que gitlab.com demande à la création d'un compte n'est pas connu avant de le faire.
 - Les points marqués `DÉDUIT`, `INCONNU` ou `NON VÉRIFIÉ` ci-dessus.
 
