@@ -41,7 +41,7 @@ Les Epics minimales sont :
 | EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |
 | EP-10 Plateforme | Minikube, Helm et GitHub Actions | Développeur Spring Boot |
 | EP-11 Qualité et sécurité | Sonar, tests et scans | Responsabilité partagée |
-| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Au premier qui a fini ses tickets, après le mobile (D-07) |
+| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Test de charge : développeur Spring Boot ; Prometheus et Grafana : au premier qui a fini ses tickets, après le mobile (D-07) |
 | EP-13 Démonstration | Scénarios, support et répétition | Responsabilité partagée |
 
 Sous-tâches :

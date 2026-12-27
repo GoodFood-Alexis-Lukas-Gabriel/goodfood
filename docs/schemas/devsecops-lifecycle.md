@@ -2,7 +2,7 @@
 
 ![Une boucle de huit phases : planifier, coder, construire, tester, publier, déployer, exploiter, surveiller. Chaque phase montre le métier qui agit et son contrôle de sécurité. Une alerte ou une faille ramène à la planification.](devsecops-lifecycle.png)
 
-Source du dessin : [schemas.html](schemas.html#devsecops-lifecycle). État du dépôt au 22/12/2026.
+Source du dessin : [schemas.html](schemas.html#devsecops-lifecycle). État du dépôt au 27/12/2026.
 
 **Le message :** la sécurité n'est pas une étape à la fin. Chaque phase a son contrôle, et ce qu'on apprend en exploitation ramène au début.
 
@@ -71,17 +71,15 @@ Dependabot lève une alerte et ouvre une pull request de correction, qui repasse
 Elle ne bloque pas : Trivy est réglé pour ignorer les failles sans correctif (`ignore-unfixed`). Bloquer arrêterait l'équipe sans rien réparer. La limite : la faille n'apparaît pas non plus dans le rapport complet.
 
 **« Qu'est-ce qui tourne vraiment aujourd'hui ? »**
-Les phases 1 à 4 et le scan de chaque semaine. Les premières pull requests de Catalog et d'Order passent par ces contrôles. Une limite connue : Sonar ne lit pas encore notre code C# (détail dans [tests-in-pipeline.md](tests-in-pipeline.md#questions-probables-du-jury)). Restent l'image, le déploiement de l'application et la surveillance.
+Les phases 1 à 7. À chaque fusion dans `dev`, l'image de chaque service est construite, scannée, puis installée sur un cluster Minikube neuf ([run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108)). Une limite connue : Sonar ne lit pas encore notre code C# (détail dans [tests-in-pipeline.md](tests-in-pipeline.md#questions-probables-du-jury)). Restent la surveillance, et une recette du parcours complet : il lui faut la Saga et Delivery, pas encore déployées.
 
 **« Et en production ? »**
 Le POC s'arrête à la recette, sur un cluster local, sans cloud. En production, la boucle serait la même, avec un environnement de plus et un test d'intrusion, que notre stratégie de tests réserve à ce moment-là (§9).
 
 ## Ce qui est « prévu », et ce qui lève la marque
 
-| Phase | Ce qui manque au 22/12/2026 | La marque tombe quand |
+| Phase | Ce qui manque au 27/12/2026 | La marque tombe quand |
 |---|---|---|
-| 5. Publier | Aucune image construite par la CD : les premiers `Dockerfile` sont dans les PR #33 et #37, pas encore fusionnées | le job `images` de `cd.yml` a construit et scanné une image |
-| 6. Déployer | Plus rien : la CD de `dev` installe les services avec le chart commun et leurs Secrets, créés par `infra/data` et par le script (GF-65), [run 51942047819](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51942047819) du 26/12. La marque reste sur le dessin jusqu'à sa prochaine mise à jour | `helm upgrade` a installé un service, dans la CD ou en recette |
 | 8. Surveiller | Ni Prometheus ni Grafana (GF-77 à GF-79), et aucune alerte | une alerte provoquée est arrivée (risque OBS-1) |
 
 Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).
@@ -100,10 +98,10 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | 4. Seuil de qualité | [sonar.yml](../../.github/workflows/sonar.yml), [sonar.md](../sonar.md) ; limite sur le C# : [tests-in-pipeline.md](tests-in-pipeline.md#questions-probables-du-jury) |
 | Flèche rouge | « Critères bloquants » : [stratégie de tests](../test-strategy.md#7-place-dans-la-cicd) §7 ; ce que GitHub impose : [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 ; cas de la PR #33 : [les deux runs](tests-in-pipeline.md#preuves-dans-le-dépôt) |
 | Fusion dans `dev`, recette validée | D-10 et D-11 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |
-| 5. Image scannée avant tout déploiement | [cd.yml](../../.github/workflows/cd.yml) : `deploy-minikube` ne part pas si le job `images`, qui scanne, échoue |
-| 6. Helm sur Minikube | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml) |
+| 5. Image scannée avant tout déploiement | [cd.yml](../../.github/workflows/cd.yml) : `deploy-minikube` ne part pas si le job `images`, qui scanne, échoue ; cinq images scannées le 26/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108) |
+| 6. Helm sur Minikube | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), vert dans le même run |
 | 6. Secrets hors de Git | [Les Secrets du cluster](../../infra/minikube/README.md#les-secrets-du-cluster) |
-| 6. Pods sans droits root | `runAsNonRoot` dans les charts de Catalog et d'Order (`infra/helm/charts/`, PR #33 et #37) |
+| 6. Pods sans droits root | `runAsNonRoot` dans le chart de chaque service (`infra/helm/charts/`) et dans celui des bases et de RabbitMQ (`infra/data/`) |
 | 7. Failles cherchées chaque semaine | `schedule` de [security.yml](../../.github/workflows/security.yml), [dependabot.yml](../../.github/dependabot.yml) ; scan du 21/12, vert : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/50780504057) |
 | 8. Prometheus, Grafana | [Architecture](../architecture-technique.md#1-composants-techniques-nécessaires) §1, [qualité et exploitation](../qualite-exploitation.md#tâche--créer-les-dashboards) §3 |
 | 8. Alerte en cas d'incident | Risque OBS-1 : [stratégie de tests](../test-strategy.md#36-exploitation) §3.6 |
