@@ -5,10 +5,11 @@
 # compose.yaml (target: docker-engine).
 FROM docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c AS docker-engine
 
-# Gitleaks et Trivy ont la version que leur action choisit dans GitHub Actions.
-# Dependabot ne les monte donc pas : les changer à la main, avec leur action (dette
-# DL-28 de docs/livret-scrum.md).
+# GitHub Actions lit cette ligne pour lancer la même image (.github/workflows/security.yml) :
+# garder sa forme, FROM … AS gitleaks.
 FROM ghcr.io/gitleaks/gitleaks:v8.24.3@sha256:e1b35e12a8c6fa8901f060459cfb6b2fc4c484d3afbe3b029733a3bbfab07055 AS gitleaks
+# Trivy a la version que son action choisit dans GitHub Actions. Dependabot ne le monte
+# donc pas : le changer à la main, avec l'action (dette DL-28 de docs/livret-scrum.md).
 FROM aquasec/trivy:0.70.0@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e AS trivy
 
 FROM jenkins/jenkins:2.580.3-lts-jdk21@sha256:161ec15b027ea80911256552191034bf2aaede1aa39dd06ca1fef60d9b585be5

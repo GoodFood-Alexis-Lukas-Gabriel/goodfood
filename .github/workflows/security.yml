@@ -7,7 +7,7 @@ name: Security
 #   - scanner les images Docker     -> Trivy image (see cd.yml)
 #   - scanner les secrets           -> Gitleaks + Trivy secret scanner
 #   - limiter les permissions CI    -> permissions: least privilege below
-#   - aucun secret dans Git         -> Gitleaks: new commits on each PR and push, full history every Monday
+#   - aucun secret dans Git         -> Gitleaks: all the history of the commit, every branch on Mondays
 
 on:
   push:
@@ -30,21 +30,34 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      # On a PR, the action lists the PR commits to pick the range to scan.
-      pull-requests: read
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+      # Not gitleaks-action: on a PR it reads the first 30 commits only, and no merged
+      # branch (docs/recherches/ci-scanner-actions.md). Jenkins has the same image:
+      # the version of both is written once, in infra/jenkins/Dockerfile.
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@v3.0.0
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Required because the repository belongs to an organization (docs/ci-cd.md SS1).
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
-          # Comments on the PR would need pull-requests: write; the job summary
-          # and the failed check already report a leak.
-          GITLEAKS_ENABLE_COMMENTS: false
+          # HEAD, on a PR: dev and all the commits of the PR. The other branches are only
+          # read on Mondays or by hand: a finding there must not block everyone's PR.
+          COMMITS: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'HEAD' || '--all' }}
+        run: |
+          set -euo pipefail
+          image="$(sed -n 's/^FROM \(.*\) AS gitleaks$/\1/p' infra/jenkins/Dockerfile)"
+
+          # --diff-merges=remerge: also read what a person typed in a merge commit itself.
+          # Git redoes the merge to compare, and writes it to /tmp: the repository is read-only.
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
+            -e GIT_OBJECT_DIRECTORY=/tmp -e GIT_ALTERNATE_OBJECT_DIRECTORIES=/repo/.git/objects \
+            "$image" git --log-opts="--diff-merges=remerge $COMMITS" \
+            --redact --verbose --no-banner --no-color 2>&1 | tee "$RUNNER_TEMP/gitleaks.log"
+
+          # Gitleaks 8.30 ends green when git fails: commits it did not read are not clean.
+          if grep -qE '^[^ ]+ ERR ' "$RUNNER_TEMP/gitleaks.log"; then
+            echo "::error::Gitleaks could not read every commit."
+            exit 1
+          fi
 
   dependencies:
     name: dependencies

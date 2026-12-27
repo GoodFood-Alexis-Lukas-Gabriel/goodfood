@@ -473,8 +473,8 @@ Risque DEV-1 de la [stratégie de tests](../../docs/test-strategy.md#35-dévelop
      Réécrire ses commits, puis `git push --force-with-lease`. Ou créer une branche neuve depuis `dev`, y remettre les
      changements sans la clé ni les anciens commits, ouvrir une autre PR, et effacer l'ancienne branche.
    - **Déjà dans `dev` ou `main`** : ne pas réécrire, car le force-push y est refusé et des copies existent. Retirer la
-     clé dans une PR. Si Gitleaks la signale, ajouter son empreinte et sa raison dans
-     [`.gitleaksignore`](../../.gitleaksignore), sinon le scan du lundi reste rouge.
+     clé dans une PR. Si Gitleaks la signale, ajouter dans la même PR son empreinte et sa raison dans
+     [`.gitleaksignore`](../../.gitleaksignore), sinon le contrôle `secrets` reste rouge sur toutes les PR.
 
 ## Si le script s'arrête
 
