@@ -22,6 +22,7 @@ updates:
       - "/gateway/*"
       - "/apps/*"
       - "/infra/jenkins"
+      - "/infra/monitoring"
     # Jenkins uses the version that trivy-action chooses for the workflows: change it
     # by hand with the action (docs/livret-scrum.md, DL-28).
     ignore:

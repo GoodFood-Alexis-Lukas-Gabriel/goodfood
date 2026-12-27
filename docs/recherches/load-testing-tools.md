@@ -11,7 +11,7 @@ Comment s'en servir : [`tests/performance/`](../../tests/performance/README.md).
 - **garder le même débit** quand GoodFood ralentit, sinon le pic disparaît au moment où il devient intéressant ;
 - **ouvrir souvent des connexions neuves** : sans elles, une nouvelle copie ne reçoit rien
   ([note](kubernetes-autoscaling.md#six-pièges)) ;
-- **se mettre au rouge tout seul**, et laisser des courbes à montrer : Grafana n'est pas encore là (GF-79) ;
+- **se mettre au rouge tout seul**, et laisser des courbes à montrer : Grafana n'était pas encore là (GF-79) ;
 - **marcher sur les trois postes et dans la CD**, sans installation de plus.
 
 ## Réponse

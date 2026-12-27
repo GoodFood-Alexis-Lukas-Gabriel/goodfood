@@ -9,7 +9,8 @@
 # La limite reste celle du chart : un pod peut prendre plus que sa part réservée.
 #
 # Une seule copie pour Catalog et la gateway (maxReplicas) : à 25m demandés, leur seuil tombe à
-# 20m, et le moindre appel ajouterait des copies dans un cluster de 3 072 Mio.
+# 20m, et le moindre appel ajouterait des copies, que la mémoire de ce cluster ne prévoit pas
+# (.github/workflows/cd.yml).
 #
 # Un service de plus : ajouter ses lignes ici.
 

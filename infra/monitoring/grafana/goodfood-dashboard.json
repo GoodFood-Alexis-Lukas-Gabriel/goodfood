@@ -1,0 +1,502 @@
+{
+  "uid": "goodfood",
+  "title": "GoodFood",
+  "schemaVersion": 42,
+  "refresh": "15s",
+  "timepicker": { "refresh_intervals": ["15s", "30s", "1m"] },
+  "time": { "from": "now-15m", "to": "now" },
+  "graphTooltip": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Messages mis de côté",
+      "description": "Rouge : un service n'a pas pu traiter un message, illisible ou refusé après tous ses essais. Le message attend dans une file « .dlq » (panneau « Messages mis de côté, par file »). Vert quand la file est vide.",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "max(ALERTS{alertname=\"MessageInDeadLetterQueue\",alertstate=\"firing\"}) or max(up{app=\"rabbitmq\"} == 1) * 0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Pas mesuré",
+          "thresholds": { "mode": "absolute", "steps": [{ "value": null, "color": "#585c66" }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "index": 0, "text": "OK", "color": "dark-green" },
+                "1": { "index": 1, "text": "ALERTE", "color": "dark-red" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Commandes à reprendre à la main",
+      "description": "Rouge : dans les 15 dernières minutes, la Saga n'a pas su finir une commande et demande une personne. Vert ne veut pas dire que les cas plus anciens sont réglés.",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "max(ALERTS{alertname=\"OrderNeedsManualIntervention\",alertstate=\"firing\"}) or max(up{app=\"saga-orchestrator\"} == 1) * 0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Pas mesuré",
+          "thresholds": { "mode": "absolute", "steps": [{ "value": null, "color": "#585c66" }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "index": 0, "text": "OK", "color": "dark-green" },
+                "1": { "index": 1, "text": "ALERTE", "color": "dark-red" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Paiements en échec",
+      "description": "Rouge : au moins cinq paiements refusés ou restés sans réponse en 5 minutes. Une carte refusée de temps en temps est normale.",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "max(ALERTS{alertname=\"PaymentFailuresRising\",alertstate=\"firing\"}) or max(up{app=\"payment-service\"} == 1) * 0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Pas mesuré",
+          "thresholds": { "mode": "absolute", "steps": [{ "value": null, "color": "#585c66" }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "index": 0, "text": "OK", "color": "dark-green" },
+                "1": { "index": 1, "text": "ALERTE", "color": "dark-red" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Service perdu",
+      "description": "Rouge : Prometheus lisait un service, RabbitMQ ou le nœud, et n'y arrive plus depuis une minute. Le panneau « Métriques lues » dit lequel. Un service dont Prometheus ne trouve plus aucun pod disparaît des deux après 30 minutes : vert ne veut pas dire que tous les services sont là.",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "max(ALERTS{alertname=\"ServiceMetricsMissing\",alertstate=\"firing\"}) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Pas mesuré",
+          "thresholds": { "mode": "absolute", "steps": [{ "value": null, "color": "#585c66" }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "index": 0, "text": "OK", "color": "dark-green" },
+                "1": { "index": 1, "text": "ALERTE", "color": "dark-red" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": { "colorMode": "background_solid", "graphMode": "none", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Métriques lues",
+      "description": "« Lu » ne veut pas dire « prêt » : un service dont la base est coupée reste « Lu ». Un service dont le pod n'a pas l'annotation prometheus.io/scrape n'est pas ici : install-monitoring.sh le signale.",
+      "gridPos": { "x": 0, "y": 3, "w": 12, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "expr": "max by (app) (up) or count by (app) (max_over_time(up[30m])) * 0",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "transformations": [{ "id": "renameByRegex", "options": { "regex": "^(?:spring-cloud-)?(.+?)(?:-service)?$", "renamePattern": "$1" } }],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Pas mesuré",
+          "thresholds": { "mode": "absolute", "steps": [{ "value": null, "color": "#585c66" }] },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "index": 0, "text": "Plus lu", "color": "red" },
+                "1": { "index": 1, "text": "Lu", "color": "green" }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "text": { "titleSize": 12, "valueSize": 16 },
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Commandes passées",
+      "description": "Depuis le démarrage d'Order : le total repart de zéro quand son pod est remplacé, et reste sur son dernier nombre quand Order n'est plus lu.",
+      "gridPos": { "x": 12, "y": 3, "w": 4, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(goodfood_orders_placed_total) or max(up{app=\"order-service\"} == 1) * 0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "noValue": "Pas mesuré", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": []
+      },
+      "options": { "colorMode": "none", "graphMode": "area", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Paiements acceptés",
+      "description": "Depuis le démarrage de Payment : le total repart de zéro quand son pod est remplacé, et reste sur son dernier nombre quand Payment n'est plus lu.",
+      "gridPos": { "x": 16, "y": 3, "w": 4, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(goodfood_payments_total{status=\"AUTHORIZED\"}) or max(up{app=\"payment-service\"} == 1) * 0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "noValue": "Pas mesuré", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": []
+      },
+      "options": { "colorMode": "none", "graphMode": "area", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Livraisons finies",
+      "description": "Depuis le démarrage de Delivery : le total repart de zéro quand son pod est remplacé, et reste sur son dernier nombre quand Delivery n'est plus lu.",
+      "gridPos": { "x": 20, "y": 3, "w": 4, "h": 3 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(goodfood_deliveries_total{status=\"DELIVERED\"}) or max(up{app=\"delivery-service\"} == 1) * 0"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "noValue": "Pas mesuré", "decimals": 0, "color": { "mode": "fixed", "fixedColor": "blue" } },
+        "overrides": []
+      },
+      "options": { "colorMode": "none", "graphMode": "area", "textMode": "value", "reduceOptions": { "calcs": ["lastNotNull"] } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Requêtes par seconde, par route",
+      "description": "Mesuré à la gateway, la porte d'entrée de GoodFood. « Pas mesuré » : elle n'a encore reçu aucune requête, ou Prometheus ne la lit pas. La Saga, Payment et Notification travaillent surtout par messages RabbitMQ : leurs échecs se voient dans les tuiles du haut et dans « Messages mis de côté, par file ».",
+      "gridPos": { "x": 0, "y": 6, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (routeId) (rate(spring_cloud_gateway_requests_seconds_count[$__rate_interval]))",
+          "legendFormat": "{{routeId}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic-by-name" },
+          "custom": { "lineWidth": 2 }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "catalog" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] },
+          { "matcher": { "id": "byName", "options": "order" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] },
+          { "matcher": { "id": "byName", "options": "payment" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }] },
+          { "matcher": { "id": "byName", "options": "keycloak" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#d28e05" } }] },
+          { "matcher": { "id": "byName", "options": "delivery" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e24d8b" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Erreurs 5xx par seconde, par route",
+      "description": "Le service derrière la route a échoué, ou ne répond pas. Mesuré à la gateway, comme les requêtes. Si la toute première requête d'une route échoue, elle n'est pas comptée.",
+      "gridPos": { "x": 8, "y": 6, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (routeId) (rate((sum by (pod, routeId) (spring_cloud_gateway_requests_seconds_count{outcome=\"SERVER_ERROR\"}) or sum by (pod, routeId) (spring_cloud_gateway_requests_seconds_count) * 0)[$__rate_interval:15s]))",
+          "legendFormat": "{{routeId}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic-by-name" },
+          "custom": { "lineWidth": 2 }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "catalog" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] },
+          { "matcher": { "id": "byName", "options": "order" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] },
+          { "matcher": { "id": "byName", "options": "payment" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }] },
+          { "matcher": { "id": "byName", "options": "keycloak" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#d28e05" } }] },
+          { "matcher": { "id": "byName", "options": "delivery" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e24d8b" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Temps de réponse de 95 % des requêtes, par route",
+      "description": "95 % des requêtes ont reçu leur réponse en moins de ce temps. La ligne rouge est la limite du projet, une seconde. Mesuré à la gateway, comme les requêtes.",
+      "gridPos": { "x": 16, "y": 6, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, routeId) (rate(spring_cloud_gateway_requests_seconds_bucket[$__rate_interval])))",
+          "legendFormat": "{{routeId}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic-by-name" },
+          "custom": { "lineWidth": 2, "thresholdsStyle": { "mode": "line" } },
+          "thresholds": { "mode": "absolute", "steps": [{ "value": null, "color": "transparent" }, { "value": 1, "color": "red" }] }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "catalog" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#338ced" } }] },
+          { "matcher": { "id": "byName", "options": "order" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e76624" } }] },
+          { "matcher": { "id": "byName", "options": "payment" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#00a888" } }] },
+          { "matcher": { "id": "byName", "options": "keycloak" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#d28e05" } }] },
+          { "matcher": { "id": "byName", "options": "delivery" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#e24d8b" } }] }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Copies lues, par service",
+      "description": "Les copies que Prometheus lit. Une copie que Kubernetes n'arrive pas à placer (Pending) ne se voit pas ici.",
+      "gridPos": { "x": 0, "y": 12, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count by (app) (up{job=\"goodfood-pods\"} == 1)",
+          "legendFormat": "{{app}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic" },
+          "custom": { "lineWidth": 2, "lineInterpolation": "stepAfter" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Processeur par pod, en cœurs",
+      "description": "Mesuré par le nœud, bases et RabbitMQ compris. 1 : un cœur entier.",
+      "gridPos": { "x": 8, "y": 12, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod) (rate(pod_cpu_usage_seconds_total{namespace!=\"kube-system\"}[$__rate_interval]))",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "transformations": [{ "id": "renameByRegex", "options": { "regex": "^goodfood-(.+)$", "renamePattern": "$1" } }],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic-by-name" },
+          "custom": { "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Mémoire par pod",
+      "description": "Mesurée par le nœud, bases et RabbitMQ compris. Kubernetes tue un pod qui dépasse sa limite.",
+      "gridPos": { "x": 16, "y": 12, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (pod) (pod_memory_working_set_bytes{namespace!=\"kube-system\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ],
+      "transformations": [{ "id": "renameByRegex", "options": { "regex": "^goodfood-(.+)$", "renamePattern": "$1" } }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic-by-name" },
+          "custom": { "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Commandes, paiements et livraisons par minute",
+      "description": "Compté par Order, Payment et Delivery. Une livraison compte une fois à chaque étape. Le tout premier cas de chaque sorte n'apparaît pas ici. Les totaux du dessus le comptent pour une commande, un paiement accepté et une livraison finie ; pas pour un paiement refusé.",
+      "gridPos": { "x": 0, "y": 17, "w": 12, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(goodfood_orders_placed_total[$__rate_interval])) * 60",
+          "legendFormat": "Commandes passées"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (status) (rate(goodfood_payments_total[$__rate_interval])) * 60",
+          "legendFormat": "Paiements {{status}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (status) (rate(goodfood_deliveries_total[$__rate_interval])) * 60",
+          "legendFormat": "Livraisons {{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic-by-name" },
+          "custom": { "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Messages mis de côté, par file",
+      "description": "Les messages qu'un service n'a pas pu traiter. Ils y restent jusqu'à ce qu'une personne vide la file.",
+      "gridPos": { "x": 12, "y": 17, "w": 12, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (queue) (rabbitmq_detailed_queue_messages{queue=~\".+\\\\.dlq\"})",
+          "legendFormat": "{{queue}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Pas mesuré",
+          "color": { "mode": "palette-classic" },
+          "custom": { "lineWidth": 2 }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "table", "placement": "right", "calcs": ["last"], "sortBy": "Last", "sortDesc": true },
+        "tooltip": { "mode": "multi", "sort": "desc" }
+      }
+    }
+  ]
+}

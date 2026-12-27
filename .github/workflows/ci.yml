@@ -60,9 +60,14 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           source infra/minikube/cluster-settings.sh
-          helm lint --strict infra/data infra/helm/charts/*/
+          helm lint --strict infra/data infra/monitoring infra/helm/charts/*/
           helm template "$GOODFOOD_DATA_RELEASE" infra/data -f infra/data/values-cd.yaml > /dev/null
           helm template "$GOODFOOD_RELEASE" infra/helm -f infra/helm/values-cd.yaml > /dev/null
+          helm template "$GOODFOOD_MONITORING_RELEASE" infra/monitoring > /dev/null
+
+      # Helm copies these files into the cluster without reading them.
+      - name: Check the Prometheus alerts and the Grafana dashboard
+        run: bash infra/monitoring/check-files.sh
 
   build:
     name: build (${{ matrix.module.name }})

@@ -372,7 +372,8 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   - ISOL-5 : un HPA sur la gateway, qui démarre avec un pod et en ajoute quand
     la charge monte (décision du 18/12) ; le cadrage ne vise le HPA que sur
     Catalog (GF-80, choisi le 26/12 : D-50) ;
-  - OBS-1 : des alertes, que la conception ne prévoit pas encore ;
+  - OBS-1 : des alertes, faites depuis : quatre, sur le tableau de Grafana
+    ([livret](livret-scrum.md#5-décisions-déquipe), D-53) ;
   - DEV-5 : la recette garde ses données d'une version à l'autre, pour y jouer
     chaque migration sur une base remplie ;
   - APP-17 (décision du 18/12) : des webhooks Stripe, testés contre un sandbox
