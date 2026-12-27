@@ -143,9 +143,11 @@ Tout autre message vient de Docker. Si le script se termine par « Jenkins n'a p
 
 - **Jenkins et son second Docker** : Dependabot ouvre une PR. La CI ne construit pas cette image : avant de
   fusionner, démarrer Jenkins depuis la branche de la PR.
-- **Trivy et Gitleaks** : à la main, quand leur action GitHub change de version. Le journal des jobs
-  `dependencies` et `secrets` donne la version à écrire dans le [`Dockerfile`](Dockerfile), et
-  `docker buildx imagetools inspect <image>:<version>` donne son empreinte (`Digest`).
+- **Gitleaks** : Dependabot ouvre une PR. GitHub Actions lance la même image, écrite dans le
+  [`Dockerfile`](Dockerfile) : le job `secrets` de cette PR l'essaie donc déjà de son côté.
+- **Trivy** : à la main, quand son action GitHub change de version. Le journal du job `dependencies` donne
+  la version à écrire dans le `Dockerfile`, et `docker buildx imagetools inspect <image>:<version>` donne
+  son empreinte (`Digest`).
 - **Les greffons**, les extensions de Jenkins : à la main dans [`plugins.yaml`](plugins.yaml). Jenkins
   allumé, cette commande affiche toute la liste avec les dernières versions :
 

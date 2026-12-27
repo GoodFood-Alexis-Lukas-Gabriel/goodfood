@@ -62,7 +62,18 @@ pipeline {
         }
         stage('secrets') {
             // HEAD : l'historique de ce commit, pas celui des autres branches du clone.
-            steps { sh 'gitleaks git --log-opts=HEAD --redact --verbose --no-banner' }
+            // Mêmes options, et même refus d'une lecture ratée, que dans security.yml, qui les explique.
+            steps {
+                sh '''#!/usr/bin/env bash
+                    set -euo pipefail
+                    log="$(mktemp)"
+                    gitleaks git --log-opts="--diff-merges=remerge HEAD" --redact --verbose --no-banner --no-color 2>&1 | tee "$log"
+                    if grep -qE '^[^ ]+ ERR ' "$log"; then
+                        echo "Gitleaks n'a pas pu lire tous les commits."
+                        exit 1
+                    fi
+                '''
+            }
         }
         stage('dependencies') {
             steps {
