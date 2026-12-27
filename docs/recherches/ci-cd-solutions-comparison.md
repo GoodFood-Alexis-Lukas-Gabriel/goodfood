@@ -239,7 +239,7 @@ Le même : 219 tests réussis (Catalog 66, Order 153), aucun constat de Gitleaks
 La même faute des deux côtés : un centime changé dans la valeur qu'attend un test d'Order, sur une branche d'essai supprimée depuis.
 
 - **Jenkins** : build rouge 37 s après son départ, 218 tests réussis et 1 en échec, images non construites. Le nom du test est [sur la page du build](../captures/ci-cd/jenkins-red-build.png) ; la valeur attendue, la valeur reçue et la ligne sont [un clic plus loin](../captures/ci-cd/jenkins-failed-test.png).
-- **GitHub Actions** : CI rouge en 1 min 52 s, tous modules compris ([run 51806985845](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51806985845)). [La page du run](../captures/ci-cd/github-red-run.png) montre le job d'Order en rouge et « Process completed with exit code 1 », sans le nom du test. Le nom, les deux valeurs et la ligne sont dans le journal du job, au milieu de 286 lignes. La cause : l'action qui publie les résultats n'a pas le droit de le faire (« Resource not accessible by integration »), et GF-97 s'en occupe.
+- **GitHub Actions** : CI rouge en 1 min 52 s, tous modules compris ([run 51806985845](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51806985845)). [La page du run](../captures/ci-cd/github-red-run.png) montre le job d'Order en rouge et « Process completed with exit code 1 », sans le nom du test. Le nom, les deux valeurs et la ligne sont dans le journal du job, au milieu de 286 lignes. La cause : l'action qui publie les résultats n'a pas le droit de le faire (« Resource not accessible by integration »). Réglé depuis par GF-97 ([note](github-actions-test-report.md)).
 
 ### Ce que chaque solution demande
 

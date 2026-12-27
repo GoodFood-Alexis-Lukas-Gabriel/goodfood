@@ -107,17 +107,30 @@ jobs:
       - name: Build & test
         run: bash .github/scripts/build-and-test.sh "${{ matrix.module.path }}" "${{ matrix.module.type }}"
 
+      # The next step only reads JUnit XML, and `dotnet test` writes TRX.
+      # Skipped when the build failed before the tests: there is no TRX file to convert.
+      - name: Convert .NET test results to JUnit
+        if: always() && hashFiles(format('{0}/TestResults/*.trx', matrix.module.path)) != ''
+        run: |
+          dotnet tool install trx2junit --version 2.1.0 --tool-path "$RUNNER_TEMP/dotnet-tools"
+          "$RUNNER_TEMP/dotnet-tools/trx2junit" "${{ matrix.module.path }}"/TestResults/*.trx
+
+      # annotate_only: the results go to the run's summary and failures to its annotations.
+      # A check of its own would need `checks: write`, and this job runs third-party code
+      # (dependencies, build plugins) that could then forge a green `secrets` or `ci-gate`.
       - name: Publish test report
         if: always()
         uses: mikepenz/action-junit-report@v6.7.1
         with:
           check_name: tests (${{ matrix.module.name }})
+          annotate_only: true
+          detailed_summary: true
+          failed_summary_logs: true
+          verbose_summary: false
           require_tests: false
           fail_on_failure: true
-          report_paths: |
-            ${{ matrix.module.path }}/**/surefire-reports/TEST-*.xml
-            ${{ matrix.module.path }}/**/test-results/**/*.xml
-            ${{ matrix.module.path }}/**/build/test-results/**/*.xml
+          # One pattern: with several, the action writes one summary line for each.
+          report_paths: ${{ matrix.module.path }}/**/{surefire-reports/TEST-*.xml,test-results/**/*.xml,TestResults/*.xml}
 
       - name: Upload test & coverage artifacts
         if: always()
@@ -127,10 +140,11 @@ jobs:
           path: |
             ${{ matrix.module.path }}/**/surefire-reports/**
             ${{ matrix.module.path }}/**/TestResults/**
+            ${{ matrix.module.path }}/**/test-results/**
             ${{ matrix.module.path }}/**/coverage/**
             ${{ matrix.module.path }}/**/target/site/jacoco/**
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 90
 
   sonar:
     needs: [detect, build]
