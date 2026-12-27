@@ -42,6 +42,16 @@ Les trois ont le même mot de passe, différent sur chaque cluster. L'afficher :
 cluster_kubectl get secret keycloak-demo-users -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
+Pour appeler l'API depuis un terminal, un script se connecte et rend le jeton du compte. GoodFood doit être
+[ouvert](../minikube/README.md#ouvrir-goodfood) :
+
+```bash
+client_token="$(bash infra/keycloak/print-demo-token.sh demo-client)"
+```
+
+Le [parcours de démonstration](../../docs/login-and-gateway-demo.md) s'en sert pour montrer ce que chaque
+compte peut faire.
+
 Personne ne peut créer un autre compte : l'inscription est fermée.
 
 ## Ouvrir la console d'administration

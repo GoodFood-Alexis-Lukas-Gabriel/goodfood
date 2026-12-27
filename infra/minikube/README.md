@@ -17,6 +17,7 @@ Les valeurs (versions, CPU, mémoire, noms) ne sont écrites que dans
 - `jq` ;
 - `openssl`, pour déployer : il tire au hasard les mots de passe et la clé de Keycloak. Git pour Windows
   l'apporte, macOS a LibreSSL sous le même nom, et sous Linux il vient avec les paquets du système ;
+- `curl`, pour appeler GoodFood depuis un terminal : Git pour Windows et macOS l'ont déjà ;
 - minikube, à la version exacte de `cluster-settings.sh` : le script refuse les autres ;
 - pour déployer ensuite, Helm, à la version exacte du même fichier. `kubectl` n'est pas nécessaire :
   les scripts prennent celui de minikube (« Se servir du cluster »).

@@ -5,9 +5,10 @@
 # démarrent ainsi le même cluster.
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : les scripts de ce
-# dossier, le test de charge (tests/performance/run-lunch-peak.sh), les jobs charts
-# de la CI et deploy-minikube de la CD, et les scripts à venir de GF-78. Ne
-# recopier aucune de ces valeurs ailleurs : charger ce fichier.
+# dossier, le test de charge (tests/performance/run-lunch-peak.sh), le script du jeton
+# de démonstration (infra/keycloak/print-demo-token.sh), les jobs charts de la CI et
+# deploy-minikube de la CD, et les scripts à venir de GF-78. Ne recopier aucune de
+# ces valeurs ailleurs : charger ce fichier.
 #
 # Seuls les CPU et la mémoire dépendent de la machine (la CD n'en donne que
 # 2 CPU). Une valeur déjà donnée dans l'environnement passe avant celle

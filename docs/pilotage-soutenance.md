@@ -282,6 +282,9 @@ Scénario nominal :
 10. montrer Minikube, Grafana et la pipeline réussie ;
 11. montrer Mailjet si le bonus est disponible.
 
+Les étapes 3 et 4 se jouent aussi sans le site, dans un terminal :
+[montrer la connexion et la gateway](login-and-gateway-demo.md).
+
 Scénarios d'échec :
 
 1. paiement refusé avec le Mock ;
