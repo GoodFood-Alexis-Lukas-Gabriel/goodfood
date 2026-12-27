@@ -2,7 +2,7 @@
 
 ![Un tableau. En colonnes, le chemin d'un changement : commit, pull request, image, après déploiement, et à côté, en continu. En lignes, les exigences de qualité, de la fiabilité à la maintenabilité. Chaque case donne un type de test. Des barres rouges montrent ce qui s'arrête quand un test échoue : pas de fusion, image non déployée, pas de livraison.](tests-in-pipeline.png)
 
-Source du dessin : [schemas.html](schemas.html#tests-in-pipeline). État du dépôt au 22/12/2026.
+Source du dessin : [schemas.html](schemas.html#tests-in-pipeline). État du dépôt au 27/12/2026.
 
 **Le message :** chaque test passe dès qu'il peut tourner. Les plus rapides arrêtent la fusion, les plus complets arrêtent la livraison.
 
@@ -20,7 +20,7 @@ Montrer d'abord le haut, puis la colonne de gauche, puis les cinq colonnes dans 
 >
 > L'idée à retenir : plus un test est rapide, plus il passe tôt ; plus il a besoin de l'application entière, plus il passe tard.
 >
-> Les pointillés sont décidés, pas encore exécutés. La pull request, elle, tourne déjà sur Catalog et Order : 191 tests verts.
+> Les pointillés sont décidés, pas encore exécutés. La pull request, elle, tourne déjà sur nos six premiers modules : 495 tests verts.
 
 ## Les mots du schéma
 
@@ -48,7 +48,7 @@ Tests écrits par l'équipe, tous verts sur la PR #37 ([run du 22/12](https://gi
 | Adéquation fonctionnelle | `A_price_or_customer_sent_by_the_browser_is_ignored` | Un burger envoyé à 1 centime par le navigateur est facturé 11,90 €, le prix du catalogue |
 | Compatibilité | `Generated_document_matches_the_versioned_contract` | Les API de Catalog et d'Order sont celles écrites dans leur contrat |
 
-La maintenabilité se mesure avec le seuil de qualité de Sonar, pas avec un test. Performance, capacité d'interaction et flexibilité n'ont pas encore de test : leurs cases sont « prévu ».
+La performance a son test de charge, joué le 26/12 : 143 891 requêtes au pic de midi, aucune en échec, et 661 commandes pour 661 doubles clics ([mesures](../recherches/load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux)). La maintenabilité se mesure avec le seuil de qualité de Sonar, pas avec un test. Capacité d'interaction et flexibilité n'ont pas encore de test : leurs cases sont « prévu ».
 
 ## Questions probables du jury
 
@@ -59,7 +59,7 @@ Oui. Le 22/12, le contrôle de configuration a refusé la PR #33 : le réglage d
 Nos défauts graves sont entre le code et ce qu'il utilise : deux demandes en même temps, un message reçu deux fois, une règle de la base. Ils ne se voient qu'avec la vraie base et le vrai RabbitMQ.
 
 **« Pourquoi ne pas jouer le parcours complet à chaque pull request ? »**
-Il lui faut l'application entière, déployée. Sans lui, la CI répond en moins de deux minutes (1 min 39 s sur la PR #37). On garde cette réponse rapide pour chaque changement, et le parcours complet pour après la fusion. Sa durée reste à mesurer.
+Il lui faut l'application entière, déployée. Sans lui, la CI répond en moins de quatre minutes (3 min 41 s sur la PR #114, six modules et Sonar compris). On garde cette réponse rapide pour chaque changement, et le parcours complet pour après la fusion. Sa durée reste à mesurer.
 
 **« Un test rouge empêche-t-il vraiment de fusionner ? »**
 Oui, GitHub bloque la fusion depuis que le dépôt est public (25/12) : voir la même question dans [devsecops-lifecycle.md](devsecops-lifecycle.md#questions-probables-du-jury).
@@ -72,13 +72,13 @@ Les tests, la recherche de secrets et, depuis GF-99, la recherche de failles dan
 Trivy lit les paquets dans un fichier qui fige leurs versions (`packages.lock.json`), que nos projets n'ont pas : la CI l'écrit juste avant le scan (GF-99). À l'essai sur Catalog, 62 paquets lus au lieu de 0 ; avec un paquet à faille critique ajouté exprès, le contrôle échoue. Avant, seul `dotnet restore` comparait les paquets aux failles connues, et ce n'est qu'un avertissement : il n'arrête rien. Pour Java, la CI télécharge aussi tous les paquets avant le scan (GF-28), car Trivy saute sans erreur ceux qu'il ne trouve pas.
 
 **« Combien de tests, et comment savoir qu'ils sont bons ? »**
-191 au 22/12 : 66 pour Catalog, 125 pour Order. Le nombre ne suffit pas : chaque nuit, la mutation abîmera le code exprès, et un bon test devra échouer (prévu). La couverture est suivie, mais ce n'est pas un but.
+495 au 27/12 : 153 pour Order, 122 pour Payment, 85 pour la gateway, 66 pour Catalog, 39 pour Notification, 30 pour la Saga ([run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089691852), qui en saute 4 de plus, sur Payment). Le nombre ne suffit pas : chaque nuit, la mutation abîmera le code exprès, et un bon test devra échouer (prévu). La couverture est suivie, mais ce n'est pas un but.
 
 **« Que faites-vous d'un test qui passe une fois sur deux ? »**
 On le corrige en priorité. On ne le désactive pas, et on ne le rend pas non bloquant : il cache peut-être un vrai défaut.
 
 **« Pourquoi la performance arrive-t-elle si tard ? »**
-Elle se mesure sur l'application déployée. Ce qui bloquera, c'est une commande en erreur ou un double paiement sous la charge. Le temps de réponse sera suivi, sans bloquer, jusqu'à une première mesure : un seuil inventé ne prouverait rien.
+Elle se mesure sur l'application déployée. Une commande en erreur met l'essai au rouge ; un double paiement le fera aussi, quand la Saga demandera les paiements (GF-112). Le temps de réponse a sa limite depuis la première mesure : 95 % des réponses en une seconde au plus, pendant l'essai complet. Après un déploiement, il s'affiche sans bloquer : une seule mesure existe sur les machines de GitHub (27/12), trop peu pour fixer une limite.
 
 **« Pourquoi le paiement est-il sur la ligne « Compatibilité » ? »**
 Les mêmes cas tourneront contre notre faux paiement, le Mock, et contre Stripe de test. S'ils répondent pareil, le Mock peut remplacer Stripe dans tous les autres tests.
@@ -91,12 +91,10 @@ On écrit d'abord un test qui le reproduit et qui échoue, puis la correction. L
 
 ## Ce qui est « prévu », et ce qui lève la marque
 
-| Élément | Ce qui manque au 22/12/2026 | La marque tombe quand |
+| Élément | Ce qui manque au 27/12/2026 | La marque tombe quand |
 |---|---|---|
-| Colonne « Image » | Aucune image construite par la CD : les premiers `Dockerfile` sont dans les PR #33 et #37, pas encore fusionnées | le job `images` de `cd.yml` a construit et scanné une image |
-| Colonne « Après déploiement » | Le chart commun (GF-65), puis les tests : parcours complet (GF-76), pannes (GF-81), charge (GF-80), scan de l'API (RES-4), Stripe de test (APP-17) | une case à la fois, au premier run du test dans `cd.yml` |
-| Accessibilité | L'appli web n'a pas encore de code (GF-57) | le contrôle tourne dans la CI de l'appli web |
-| Pic de charge et HPA | Le test de charge (GF-80) ; le HPA est écrit depuis le 26/12/2026 (GF-68) | la démonstration a été jouée une fois |
+| Six cases d'« Après déploiement » | Les tests : pannes (GF-81), isolation (ISOL-1) et scan de l'API (RES-4), parcours complet (GF-76), Stripe de test (APP-17), web et mobile réseau coupé, mise à jour et alertes (DEV-5, OBS-1) | une case à la fois, au premier run du test dans `cd.yml` ; baisser aussi le « 6 prévus » du titre |
+| Accessibilité | Le contrôle : l'appli web a ses premiers tests (PR #68), aucun sur l'accessibilité (GF-57) | le contrôle tourne dans la CI de l'appli web |
 | Mutation chaque nuit | Le workflow est à créer (stratégie de tests, §10) | un premier score est sorti |
 
 Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).
@@ -109,12 +107,13 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | Étage de chaque test, ce qu'il bloque | [Stratégie de tests](../test-strategy.md#7-place-dans-la-cicd) §7 ; risque par risque : [§3](../test-strategy.md#3-risques-et-tests-par-catégorie) |
 | Surtout de l'intégration | [Stratégie de tests](../test-strategy.md#4-forme--tester-chaque-service-avec-ses-vraies-dépendances) §4 |
 | Commit : secrets | [.pre-commit-config.yaml](../../.pre-commit-config.yaml) ; essai du 13/12 : [note](../recherches/git-hooks-monorepo.md) |
-| Pull request : unitaires, intégration, droits, contrats | Job `build` de [ci.yml](../../.github/workflows/ci.yml) ; 66 et 125 tests verts : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51017508960) |
+| Pull request : unitaires, intégration, droits, contrats | Job `build` de [ci.yml](../../.github/workflows/ci.yml) ; 495 tests verts sur la PR #114 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089691852) |
 | Pull request : secrets, dépendances | [security.yml](../../.github/workflows/security.yml) ; vert sur la PR #37 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51017508967). Ce que Trivy lit : [note](../recherches/ci-scanner-actions.md) |
 | Pull request refusée, puis acceptée | PR #33, job `dependencies` : [refus](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51016080933), [accord](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51017505803) |
 | Pull request : analyse du code, seuil de qualité | [sonar.yml](../../.github/workflows/sonar.yml) ; PR #31 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51016066982), qui dit « PASSED » et prévient que le C# n'est pas analysé |
-| Image : scan | Job `images` de [cd.yml](../../.github/workflows/cd.yml) |
-| Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui sans test à lancer |
+| Image : scan | Job `images` de [cd.yml](../../.github/workflows/cd.yml), étape « Scan image (Trivy) » ; cinq images scannées le 26/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108) |
+| Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui avec un seul test : la charge réduite de [tests/performance](../../tests/performance/README.md), jouée pour la première fois le 27/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089690086) |
+| En continu : pic, HPA | Test de charge complet, joué le 26/12 : [sortie de `kubectl`](../captures/autoscaling/kubectl-hpa-and-pods.txt), [courbes](../captures/autoscaling/k6-lunch-peak-curves.png) |
 | En continu : scans de la semaine | `schedule` de [security.yml](../../.github/workflows/security.yml) ; scan du 21/12, vert : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/50780504057) |
 | « Imposé par GitHub » | [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 |
 | « Pas de livraison » | Même tableau du §7 de la stratégie de tests ; D-10 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |

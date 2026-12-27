@@ -91,8 +91,9 @@ par son chemin :
 ```
 
 Le script vérifie d'abord le poste ; s'il refuse, il n'a rien changé. Il démarre ensuite le cluster,
-puis attend que `metrics-server` réponde. Le cluster est prêt quand il affiche la charge du nœud
-(`kubectl top nodes`). Le premier démarrage télécharge environ 900 Mo.
+demande à `metrics-server` une mesure toutes les 15 secondes, puis attend qu'il réponde. Le cluster est
+prêt quand il affiche la charge du nœud (`kubectl top nodes`). Le premier démarrage télécharge environ
+900 Mo.
 
 Pour d'autres CPU ou une autre mémoire (en Mio), les donner devant la commande. Par exemple, sur un PC
 plus petit :
@@ -353,12 +354,21 @@ kubectl get hpa -n <namespace> --watch
 kubectl get pods -n <namespace> --watch
 ```
 
+Puis, dans un troisième, le [test de charge](../../tests/performance/README.md), qui joue le pic de midi :
+
+```bash
+bash tests/performance/run-lunch-peak.sh
+```
+
 - **`TARGETS`** compare le processeur utilisé au seuil, tous les deux en pourcentage de ce que les pods
   demandent, et **`REPLICAS`** donne le nombre de copies. `<unknown>` : la première mesure n'est pas arrivée.
-- **C'est lent** : une mesure par minute. À pleine charge, la 2e gateway arrive après une minute et le 3e
-  Catalog après deux. Tout redescend à une copie en moins de quatre minutes (mesuré le 26/12/2026).
+- **Une copie n'arrive pas tout de suite** : le processeur est mesuré toutes les 15 secondes, puis la copie
+  doit démarrer. Au pic, la 2e gateway est prête après 10 secondes, le 3e Catalog après une quarantaine
+  (mesuré le 26/12/2026). Elles repartent après deux minutes de calme au moins.
+- **À quoi cela ressemble** : la sortie de `kubectl` avant, pendant et après le pic, et les courbes, sont dans
+  [`docs/captures/autoscaling/`](../../docs/captures/autoscaling).
 - **Une nouvelle copie ne reçoit que des connexions neuves** : un outil de charge doit rouvrir les siennes,
-  sinon la 2e gateway ne reçoit rien.
+  sinon la 2e gateway ne reçoit rien. Le test de charge le fait.
 
 ## Se servir du cluster
 
@@ -501,6 +511,7 @@ Pour `start-cluster.sh`. Les échecs de l'autre script sont dans « Si le déplo
 | « Docker n'a que … Mio en tout » | Demander moins de mémoire, ou en donner plus à Docker, qui n'a par défaut que la moitié de celle du PC (voir dessous). |
 | « minikube juge le profil … invalide » | Vu après un démarrage raté : lancer la commande `minikube delete` affichée, puis recommencer. |
 | « Le profil … existe avec d'autres réglages » | Redonner les CPU et la mémoire du cluster, ou l'effacer. Le script n'efface jamais rien lui-même. |
+| « metrics-server ne mesure pas toutes les … » | Le cluster tourne, mais sans ce réglage : relancer le script. Si le message revient, lancer la commande affichée, qui montre ce que `metrics-server` attend. |
 
 Donner à Docker un peu plus que la mémoire demandée par le script (10 Go dans cet exemple) :
 
@@ -533,8 +544,8 @@ le message est juste au-dessus.
   pods dépassent la mémoire du cluster, le système en arrête un (pas essayé).
 - Sur un PC à 4 CPU logiques, des copies ajoutées sous la charge peuvent rester `Pending` : à leur maximum,
   les services demandent plus de 4 CPU en tout (calculé, pas essayé).
-- `metrics-server` ne mesure que toutes les 60 secondes : compter une à deux minutes avant les
-  premières valeurs.
+- `metrics-server` ne mesure que toutes les 15 secondes, le minimum qu'il conseille : `kubectl top` montre
+  donc un état un peu passé.
 - Les NetworkPolicy sont appliquées (essayé le 22/12/2026), même si la doc de minikube dit le
   contraire de kindnet, le réseau de ce cluster.
 - Les versions et les réglages sont les mêmes partout, mais quelques détails changent d'un poste à

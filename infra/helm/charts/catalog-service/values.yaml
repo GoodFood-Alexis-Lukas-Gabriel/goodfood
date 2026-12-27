@@ -2,8 +2,8 @@
 # Le chart parent (GF-65) pourra les surcharger sous la clé « catalog-service ».
 
 # Kubernetes règle seul le nombre de copies, d'après le processeur (templates/hpa.yaml).
-# Valeurs calculées, puis essayées sous la charge (docs/recherches/kubernetes-autoscaling.md) : le test
-# de charge du POC (GF-80) les réglera.
+# Valeurs calculées, puis confirmées par le test de charge (tests/performance). Les mesures sont dans
+# docs/recherches/kubernetes-autoscaling.md.
 autoscaling:
   minReplicas: 1
   # Ce que permettent les 4 CPU et la mémoire du cluster. Kubernetes ne refuse pas une copie de
@@ -11,7 +11,8 @@ autoscaling:
   maxReplicas: 3
   # En pourcentage du CPU demandé (resources.requests.cpu), pas de la limite.
   targetCPUUtilizationPercentage: 80
-  # Calme à attendre avant de retirer une copie : deux mesures, prises toutes les 60 s.
+  # Calme à attendre avant de retirer une copie (300 s par défaut dans Kubernetes). Plus court, une charge
+  # collée au seuil ferait aller et venir les copies plus souvent.
   scaleDownStabilizationSeconds: 120
 
 image:

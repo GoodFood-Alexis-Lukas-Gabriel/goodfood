@@ -394,7 +394,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 ### 7.15 EP-12 — Observabilité
 
 - **Objectif** : métriques par stack, dashboards Grafana lisibles en soutenance, démonstration du scaling (HPA) et de la résilience.
-- **Resp.** : Premier libre, après le mobile (§5.7) · **Dépend de** : EP-10, EP-02/EP-03.
+- **Resp.** : Premier libre, après le mobile (§5.7) ; développeur Spring Boot pour le test de charge (GF-80) · **Dépend de** : EP-10, EP-02/EP-03.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|

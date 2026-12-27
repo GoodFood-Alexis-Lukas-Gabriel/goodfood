@@ -54,7 +54,6 @@ IMAGE_PULL_SECRET=ghcr-pull
 MAILJET_SECRET=notification-mailjet
 STRIPE_SECRET=payment-stripe
 RABBITMQ_POD=rabbitmq-0
-GATEWAY_SERVICE=spring-cloud-gateway
 # De quoi réessayer plusieurs fois : les services le font toutes les 5 secondes.
 QUEUE_READER_TIMEOUT_SECONDS=60
 
@@ -64,15 +63,9 @@ LOCAL_IMAGE_REPOSITORY=localhost/goodfood
 # changement et garderait l'ancien pod.
 LOCAL_IMAGE_TAG="local-$(date +%Y%m%d-%H%M%S)"
 
-# Chaque commande qui vise le cluster passe par l'une de ces deux fonctions, qui
-# nomment le contexte et le namespace : le script ne dépend pas du contexte
-# courant de kubectl. `minikube kubectl -p` choisit la version de kubectl et
-# n'ajoute que --cluster (minikube v1.39.0, cmd/minikube/cmd/kubectl.go).
-cluster_kubectl() {
-  minikube kubectl -p "$GOODFOOD_MINIKUBE_PROFILE" -- \
-    --context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
-}
-
+# Chaque commande qui vise le cluster passe par cette fonction ou par cluster_kubectl
+# (infra/startup-checks.sh), qui nomment le contexte et le namespace : le script ne
+# dépend pas du contexte courant.
 cluster_helm() {
   helm --kube-context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
 }
@@ -108,12 +101,6 @@ require_pinned_helm() {
   fi
   require_pinned_version helm "$found_version" "$expected_version" "$settings_file" \
     "https://github.com/helm/helm/releases/tag/$expected_version"
-}
-
-require_cluster_answering() {
-  if ! cluster_kubectl get nodes >/dev/null; then
-    refuse_start "Le cluster $GOODFOOD_MINIKUBE_PROFILE ne répond pas. Le démarrer : bash infra/minikube/start-cluster.sh"
-  fi
 }
 
 # Dossier du service, s'il a une image : la CD et ce script ne construisent que
@@ -579,7 +566,7 @@ print_installed_images() {
 # cluster courant.
 print_public_address_command() {
   local gateway_service public_url local_port
-  gateway_service="$(cluster_kubectl get service "$GATEWAY_SERVICE" --ignore-not-found --output=name)"
+  gateway_service="$(cluster_kubectl get service "$GOODFOOD_GATEWAY_SERVICE" --ignore-not-found --output=name)"
   if [ -z "$gateway_service" ]; then
     return # pas de gateway dans cette branche : rien à ouvrir
   fi

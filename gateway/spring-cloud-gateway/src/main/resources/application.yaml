@@ -16,7 +16,7 @@ spring:
             response-timeout: 10s
             pool:
               # Kubernetes choisit une copie du service à l'ouverture d'une connexion, pas à chaque requête. Les rouvrir
-              # envoie des requêtes à une nouvelle copie avant la mesure suivante du processeur, 60 s plus tard.
+              # donne sa part à une nouvelle copie en 30 s au plus, soit deux mesures du processeur (une toutes les 15 s).
               # Une réponse en cours n'est pas coupée : l'âge se vérifie quand la connexion est rendue ou reprise.
               max-life-time: 30s
           # Le préfixe reste quand il nomme la ressource (orders), il part quand il nomme le service (catalog).

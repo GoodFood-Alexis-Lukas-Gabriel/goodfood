@@ -4,7 +4,8 @@ name: CD
 # SS1 "GitHub Actions: Build, tests, scans, images et deploiement local"):
 #   1. build a container image per module that has a Dockerfile, push to GHCR
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
-#   3. deploy to a throwaway Minikube via Helm and show the cluster state
+#   3. deploy to a throwaway Minikube via Helm, play a small load on it, and show the
+#      cluster state
 #
 # Runs only after code lands on dev or main (or a tag, or manual dispatch).
 # Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
@@ -151,6 +152,21 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # No request may fail right after a deployment (docs/test-strategy.md). It does not
+      # wait for new replicas: this cluster has no room for them (infra/helm/values-cd.yaml).
+      - name: Play a small load
+        run: bash tests/performance/run-lunch-peak.sh --short
+
+      - name: Upload the load report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: load-test-report
+          path: tests/performance/results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # After the load, so that it also shows what the load left behind.
       # The node's CPU requests tell how much room is left for the next service
       # (infra/helm/values-cd.yaml).
       # Same question for the node's memory (top) and for the runner's disk (df).
