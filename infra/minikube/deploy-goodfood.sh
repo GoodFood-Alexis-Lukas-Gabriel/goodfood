@@ -56,6 +56,9 @@ STRIPE_SECRET=payment-stripe
 RABBITMQ_POD=rabbitmq-0
 # De quoi réessayer plusieurs fois : les services le font toutes les 5 secondes.
 QUEUE_READER_TIMEOUT_SECONDS=60
+# Le plus long arrêt permis à un pod qui lit une file : celui de Payment
+# (terminationGracePeriodSeconds, dans son chart).
+REPLACED_PODS_TIMEOUT_SECONDS=60
 
 # localhost/ : sans nom de registre, Kubernetes chercherait l'image sur Docker Hub.
 LOCAL_IMAGE_REPOSITORY=localhost/goodfood
@@ -489,6 +492,23 @@ print_missing_queue_readers() {
   echo "Que faire : « Si le déploiement échoue » dans $readme_file."
 }
 
+# wait_for_replaced_pods <services>
+# `helm --wait` n'attend pas la fin des anciens pods. Pendant la pause qui précède leur
+# arrêt (shutdownDelaySeconds), ils lisent encore leur file : comptés comme lecteurs, ils
+# cacheraient un nouveau pod que RabbitMQ refuse.
+wait_for_replaced_pods() {
+  local service_labels="app.kubernetes.io/name in (${1// /,})" deadline stopping_pods
+  deadline=$((SECONDS + REPLACED_PODS_TIMEOUT_SECONDS))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    stopping_pods="$(cluster_kubectl get pods --selector="$service_labels" --output=json |
+      jq '[.items[] | select(.metadata.deletionTimestamp)] | length' | tr -d '\r')"
+    if [ "$stopping_pods" = 0 ]; then
+      return
+    fi
+    sleep 1
+  done
+}
+
 # Order et Payment se disent prêts dès que leur base répond : `helm --wait` ne voit
 # pas que RabbitMQ les refuse. Un lecteur sur leur file, si.
 # Deux limites, qui ne touchent aucun service aujourd'hui : celui qui ne ferait que
@@ -502,6 +522,7 @@ wait_for_queue_readers() {
   fi
 
   printf '\n%s\n' "Attente d'un lecteur sur la file RabbitMQ de : $services"
+  wait_for_replaced_pods "$services"
   deadline=$((SECONDS + QUEUE_READER_TIMEOUT_SECONDS))
   while true; do
     unread_queues="$(queues_without_reader "$services")"

@@ -65,6 +65,10 @@ spec:
               value: {{ .Values.stripe.paymentMethod | quote }}
             {{- end }}
             {{- include "payment-service.databaseEnv" . | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.shutdownDelaySeconds }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}
