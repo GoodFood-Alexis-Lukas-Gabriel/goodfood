@@ -88,6 +88,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # One cache per module. With a shared key, only the first job to finish saves
+          # its packages, and the others download theirs from Maven Central at every run.
+          cache-dependency-path: |
+            ${{ matrix.module.path }}/pom.xml
+            ${{ matrix.module.path }}/build.gradle*
 
       # The SDK version is defined once, in the module's global.json (required for .NET modules).
       - name: Set up .NET (module global.json)

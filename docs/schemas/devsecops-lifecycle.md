@@ -65,7 +65,7 @@ GitHub, depuis le 25/12 : le bouton de fusion reste bloqué tant que les contrô
 Une personne en tient plusieurs : un métier est ici une responsabilité, pas un poste. (Donner les noms du livret, une fois écrits.)
 
 **« Une faille sort dans une dépendance déjà en service : que se passe-t-il ? »**
-Dependabot lève une alerte et ouvre une pull request de correction, qui repasse par tous les contrôles. Exemple vécu : le 13/12, Dependabot a signalé une faille de gravité haute dans l'action GitHub qui lance Sonar (CVE-2025-59844). La correction est entrée dans le ticket en cours (GF-66), la PR #8 a été fusionnée le 19/12, et l'alerte s'est fermée d'elle-même.
+Dependabot lève une alerte et ouvre une pull request de correction, qui repasse par tous les contrôles. Exemple vécu : le 13/12, Dependabot a signalé une faille de gravité haute dans l'action GitHub qui lance Sonar (CVE-2025-59844). La correction est entrée dans le ticket en cours (GF-66), la PR #8 a été fusionnée le 19/12, et l'alerte s'est fermée d'elle-même. Pas pour les images prises toutes faites, comme PostgreSQL ou Keycloak : aucun contrôle ne cherche leurs failles, une limite acceptée (DL-54 du [livret](../livret-scrum.md)).
 
 **« Et si la faille n'a pas encore de correctif ? »**
 Elle ne bloque pas : Trivy est réglé pour ignorer les failles sans correctif (`ignore-unfixed`). Bloquer arrêterait l'équipe sans rien réparer. La limite : la faille n'apparaît pas non plus dans le rapport complet.

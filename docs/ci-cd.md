@@ -16,7 +16,7 @@ Solution principale : **GitHub Actions**. La seconde, Jenkins, est décrite [plu
 | `.github/workflows/cd.yml` | push `dev` et `main`, tags `v*`, manuel | **`images`** : build + push GHCR par service ayant un `Dockerfile`, puis scan Trivy de l'image. Étiquettes : la branche (`dev`, `main`), le commit, la version du tag ; `latest` ne suit que `main`. Les images `dev` servent à la recette ([livret Scrum](livret-scrum.md), D-11). **`deploy-minikube`** : Minikube jetable, démarré puis rempli par les deux scripts des postes ([`infra/minikube/`](../infra/minikube/README.md)), avec les ressources du runner : les bases et RabbitMQ, puis tous les services, avec les images de ce commit. Un seul pod qui ne démarre pas, ou un service qui ne lit pas sa file RabbitMQ, fait échouer le job. Il joue ensuite la petite charge du [test de charge](../tests/performance/README.md) : une seule requête en échec le fait échouer, et le rapport est joint au run, gardé 90 jours. Il lance ensuite le smoke `tests/end-to-end/run.sh`, puis installe la [supervision](../infra/monitoring/README.md) : un service dont Prometheus ne lit pas les mesures fait échouer le job. Il affiche enfin les pods et le CPU qu'ils demandent. |
 | `.github/workflows/verify-actions-lockfile.yml` | push `dev` et `main`, PR | **`actions-lockfile`** : vérifie avec l'action officielle de l'extension `gh actions-lock` (`--verify`) que le fichier de verrouillage `actions.lock` est complet, à jour, et que ses entrées viennent bien de leur source (risque DEV-3 de la [stratégie de tests](test-strategy.md)). À part des autres workflows, pour tourner même quand GitHub en refuse un qui ne correspond plus au fichier. |
 | `.github/workflows/demo-failure.yml` | manuel (choix du scénario) | Scénario d'échec pour la [soutenance](pilotage-soutenance.md#5-préparation-de-la-soutenance) : test rouge, Quality Gate, dépendance vulnérable, secret détecté, rollout échoué. |
-| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker, maven, nuget, npm. Une nouvelle version n'est proposée qu'après un délai, réglé dans le fichier (`cooldown`) ; les mises à jour de sécurité n'attendent pas. |
+| `.github/dependabot.yml` | planifié | Mises à jour de dépendances : github-actions, docker (dont les [images prises toutes faites](#images-prises-toutes-faites)), maven, nuget, npm. Une nouvelle version n'est proposée qu'après un délai, réglé dans le fichier (`cooldown`) ; les mises à jour de sécurité n'attendent pas, mais Dependabot n'en fait pas pour les images Docker. |
 
 Sonar (un projet par module, branche principale `dev`, outil d'analyse par langage, extension dans l'IDE) : voir [sonar.md](sonar.md).
 
@@ -153,3 +153,19 @@ Le protocole et les solutions écartées sont dans la [recherche](recherches/ci-
 ## Références d'actions à surveiller
 
 `aquasecurity/trivy-action@v0.36.0` (avec le `v` : les tags sans `v` ont été supprimés après l'attaque de mars 2026, voir [recherche](recherches/ci-scanner-actions.md)), `SonarSource/sonarqube-scan-action` (jamais la v5 : faille d'injection par `args`, GHSA-5xq9-5g24-4g6f). Chaque action est figée sur un commit par le fichier de verrouillage `.github/workflows/actions.lock`, qui donne aussi sa version. Dependabot `github-actions` le met à jour avec les montées.
+
+## Images prises toutes faites
+
+PostgreSQL, RabbitMQ, Keycloak, Prometheus et Grafana viennent de leur éditeur. Dependabot propose leurs nouvelles versions, mais aucun contrôle ne cherche leurs failles ([livret](livret-scrum.md), DL-54).
+
+**Une de ces PR peut être verte sans que l'image ait démarré** : la CI n'essaie que Keycloak (test de connexion de la gateway) et `promtool`, l'outil de contrôle de Prometheus. Avant de la fusionner, lancer la CD sur sa branche, qui installe tout dans un Minikube neuf :
+
+```bash
+gh workflow run cd.yml --ref <branche de la PR>
+```
+
+À regarder en plus, selon l'image :
+
+- **PostgreSQL, RabbitMQ** : les notes de version. La CD part de bases vides, elle ne prouve pas que la nouvelle version relit les données d'un poste.
+- **Keycloak** : la date de publication. Dependabot propose ses versions sans attendre 14 jours, car il ne lit pas les dates de `quay.io` ([recherche](recherches/ci-scanner-actions.md#suite-du-27122026--les-images-prises-toutes-faites)).
+- **Grafana** : sur son poste, depuis la branche de la PR, relancer `bash infra/monitoring/install-monitoring.sh`, puis [ouvrir le tableau de bord](../infra/monitoring/README.md#ouvrir-grafana). Aucun contrôle ne regarde s'il s'affiche.
