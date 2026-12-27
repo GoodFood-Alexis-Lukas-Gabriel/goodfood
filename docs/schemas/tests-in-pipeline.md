@@ -78,7 +78,7 @@ Trivy lit les paquets dans un fichier qui fige leurs versions (`packages.lock.js
 On le corrige en priorité. On ne le désactive pas, et on ne le rend pas non bloquant : il cache peut-être un vrai défaut.
 
 **« Pourquoi la performance arrive-t-elle si tard ? »**
-Elle se mesure sur l'application déployée. Une commande en erreur met l'essai au rouge ; un double paiement le fera aussi, quand la Saga demandera les paiements (GF-112). Le temps de réponse a sa limite depuis la première mesure : 95 % des réponses en une seconde au plus, pendant l'essai complet. Après un déploiement, il s'affiche sans bloquer, car rien n'est encore mesuré sur les machines de GitHub.
+Elle se mesure sur l'application déployée. Une commande en erreur met l'essai au rouge ; un double paiement le fera aussi, quand la Saga demandera les paiements (GF-112). Le temps de réponse a sa limite depuis la première mesure : 95 % des réponses en une seconde au plus, pendant l'essai complet. Après un déploiement, il s'affiche sans bloquer : une seule mesure existe sur les machines de GitHub (27/12), trop peu pour fixer une limite.
 
 **« Pourquoi le paiement est-il sur la ligne « Compatibilité » ? »**
 Les mêmes cas tourneront contre notre faux paiement, le Mock, et contre Stripe de test. S'ils répondent pareil, le Mock peut remplacer Stripe dans tous les autres tests.

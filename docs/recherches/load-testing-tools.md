@@ -67,6 +67,12 @@ Comment s'en servir : [`tests/performance/`](../../tests/performance/README.md).
 | k6 lui-même | Un cinquième de processeur et 133 Mio, hors du cluster |
 | **Le lanceur du dépôt**, essai complet, 500 visiteurs prêts | Au vert, en 6 minutes : 143 891 requêtes, aucune en échec, aucune visite perdue. 661 commandes créées pour 661 doubles clics. Copies et temps de réponse : [note](kubernetes-autoscaling.md#combien-de-copies) |
 
+La petite charge, sur une machine de GitHub, le 27/12/2026
+([run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089690086)) : au vert, 472 requêtes sans échec, 21
+commandes pour 21 doubles clics. L'étape dure 30 secondes, téléchargement de k6 compris. 95 % des réponses en 56 ms pour la carte
+et en 107 ms pour une commande ; la plus longue, 144 ms. Aucune copie en plus n'y est attendue : ce cluster n'a pas la place
+(`infra/helm/values-cd.yaml`).
+
 ## Sources
 
 Lues le 26/12/2026.
