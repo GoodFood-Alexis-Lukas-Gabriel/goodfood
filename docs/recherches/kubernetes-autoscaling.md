@@ -62,7 +62,9 @@ puissance sans limite.
 | **Au pic, avec tous les services** | **5 260** |
 | Reste sur le cluster par défaut (6 144) | 884 |
 
-Prometheus et Grafana (GF-78) doivent tenir dans ces 884 Mio : `NON VÉRIFIÉ`.
+Prometheus et Grafana (GF-78) tiennent dans ces 884 Mio : 832 à leurs limites, 334 mesurés au plus pendant le pic du
+27/12/2026, tableau ouvert. Ce jour-là, tout le nœud monte à 3 749 Mio, contre 3 343 au même pic, joué sans eux une demi-heure plus tôt
+([détail](prometheus-grafana-minikube.md)).
 
 **Mesuré au pic** (essai 8 plus bas, sans Saga ni Delivery) : 3 323m de processeur et 2 769 Mio de mémoire sur tout le nœud,
 pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. **La base de

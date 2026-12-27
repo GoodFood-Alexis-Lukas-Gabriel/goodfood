@@ -1,0 +1,6 @@
+apiVersion: v2
+name: goodfood-monitoring
+description: Prometheus et Grafana, qui montrent l'état de GoodFood - installés à part, après les services.
+type: application
+# Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
+version: 0.1.0

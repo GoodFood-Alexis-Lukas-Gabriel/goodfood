@@ -25,9 +25,11 @@ Avec `--short`, il dure 20 secondes et passe une vingtaine de commandes : c'est 
 Son cluster est trop petit pour des copies de plus, et ses temps de réponse n'ont été mesurés qu'une fois : seules les requêtes
 en échec comptent.
 
-**Pendant l'essai**, deux écrans à montrer :
+**Pendant l'essai**, trois écrans à montrer :
 
-- les courbes, sur <http://localhost:5665>. **Fermer cette page à la fin** : k6 l'attend pour finir ;
+- le tableau de bord de GoodFood dans [Grafana](../../infra/monitoring/README.md#ouvrir-grafana), s'il est installé : les
+  requêtes, les temps de réponse et les copies, vus du cluster ;
+- les courbes de k6, sur <http://localhost:5665>. **Fermer cette page à la fin** : k6 l'attend pour finir ;
 - les copies, dans un autre terminal : `kubectl get hpa -n <namespace> --watch`. Comment les lire :
   [Voir les copies s'ajouter](../../infra/minikube/README.md#voir-les-copies-sajouter).
 

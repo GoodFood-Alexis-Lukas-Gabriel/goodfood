@@ -6,8 +6,8 @@
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : start-cluster.sh et
 # deploy-goodfood.sh, dans infra/minikube/, start-jenkins.sh, dans infra/jenkins/,
-# print-demo-token.sh, dans infra/keycloak/, et run-lunch-peak.sh, dans
-# tests/performance/.
+# print-demo-token.sh, dans infra/keycloak/, install-monitoring.sh et check-files.sh,
+# dans infra/monitoring/, et run-lunch-peak.sh, dans tests/performance/.
 #
 # cluster_kubectl et require_cluster_answering visent le cluster : charger aussi
 # infra/minikube/cluster-settings.sh avant de les appeler.

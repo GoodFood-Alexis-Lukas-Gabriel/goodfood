@@ -2,8 +2,9 @@
 # Installe GoodFood dans le cluster Minikube avec Helm, en deux releases l'une
 # après l'autre : les bases et RabbitMQ (infra/data), puis tous les services de la
 # branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ, puis
-# affiche les images installées et, si la gateway est là, la commande qui ouvre
-# GoodFood. Les postes de l'équipe et la CD lancent ce même script.
+# affiche les images installées, la commande qui installe la supervision, à part
+# (infra/monitoring), et en dernier, si la gateway est là, celle qui ouvre GoodFood.
+# Les postes de l'équipe et la CD lancent ce même script.
 #
 #   bash infra/minikube/deploy-goodfood.sh [--build <service>]... [options de Helm]
 #
@@ -49,6 +50,8 @@ readme_file=infra/minikube/README.md
 source "$settings_file"
 # shellcheck source=../startup-checks.sh
 source infra/startup-checks.sh
+# shellcheck source=../helm-release.sh
+source infra/helm-release.sh
 
 IMAGE_PULL_SECRET=ghcr-pull
 MAILJET_SECRET=notification-mailjet
@@ -65,13 +68,6 @@ LOCAL_IMAGE_REPOSITORY=localhost/goodfood
 # Une étiquette neuve à chaque lancement : sous la même, Helm ne verrait aucun
 # changement et garderait l'ancien pod.
 LOCAL_IMAGE_TAG="local-$(date +%Y%m%d-%H%M%S)"
-
-# Chaque commande qui vise le cluster passe par cette fonction ou par cluster_kubectl
-# (infra/startup-checks.sh), qui nomment le contexte et le namespace : le script ne
-# dépend pas du contexte courant.
-cluster_helm() {
-  helm --kube-context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
-}
 
 # contains_word <mots séparés par des espaces> <mot>
 contains_word() {
@@ -94,16 +90,6 @@ build_command() {
     esac
     printf ' --build %s' "$word"
   done
-}
-
-require_pinned_helm() {
-  local expected_version="v$GOODFOOD_HELM_VERSION"
-  local found_version
-  if ! found_version="$(helm version --template '{{.Version}}')"; then
-    refuse_start "helm ne donne pas sa version (helm version)."
-  fi
-  require_pinned_version helm "$found_version" "$expected_version" "$settings_file" \
-    "https://github.com/helm/helm/releases/tag/$expected_version"
 }
 
 # Dossier du service, s'il a une image : la CD et ce script ne construisent que
@@ -376,51 +362,6 @@ create_stripe_secret_if_given() {
   unset STRIPE_API_KEY STRIPE_WEBHOOK_SECRET
 }
 
-# Pods qui ne sont ni prêts ni finis. Un Job raté laisse un pod par essai : seul le
-# dernier compte.
-unready_pods() {
-  cluster_kubectl get pods --output=json | jq -r '
-    [.items[]
-      | select(.status.phase != "Succeeded")
-      | select(any(.status.conditions[]?; .type == "Ready" and .status == "True") | not)]
-    | group_by(.metadata.ownerReferences[0].name)[]
-    | max_by(.metadata.creationTimestamp).metadata.name' | tr -d '\r'
-}
-
-print_failure_details() {
-  local pod
-  printf '\n%s\n' "Pods et Job du namespace $GOODFOOD_NAMESPACE :"
-  cluster_kubectl get pods,jobs
-  printf '\n%s\n' "Derniers événements d'alerte, les plus récents en bas (certains peuvent venir d'un essai précédent) :"
-  cluster_kubectl get events --field-selector=type=Warning \
-    --sort-by=.metadata.creationTimestamp --no-headers | tail -n 20
-  for pod in $(unready_pods); do
-    printf '\n%s\n' "Derniers journaux de $pod :"
-    # 80 lignes : quand un droit est mal écrit, RabbitMQ en ajoute une cinquantaine
-    # après celle qui nomme le compte.
-    cluster_kubectl logs "$pod" --all-containers --tail=80
-  done
-}
-
-# install_release <release> <chart> [options de Helm]
-install_release() {
-  local release="$1" chart="$2" helm_code=0
-  shift 2
-  local environment_values="$chart/values-${GOODFOOD_ENVIRONMENT:-}.yaml"
-  if [ -f "$environment_values" ]; then
-    set -- -f "$environment_values" "$@"
-  fi
-  # --reset-values : une commande sans --set reprendrait sinon ceux de la
-  # précédente (Helm v4.3.3, pkg/action/upgrade.go).
-  cluster_helm upgrade --install "$release" "$chart" \
-    --wait --timeout 5m --reset-values "$@" || helm_code=$?
-  if [ "$helm_code" -ne 0 ]; then
-    # `|| true` : un diagnostic incomplet ne remplace pas le code de Helm.
-    print_failure_details >&2 || true
-    exit "$helm_code"
-  fi
-}
-
 # Kubernetes donne ce compte à chaque pod qui n'en nomme pas : tous nos pods
 # téléchargent ainsi leur image avec le jeton, Job compris, sans une ligne dans
 # leur chart.
@@ -639,7 +580,7 @@ require_tools "$readme_file" minikube helm jq git openssl
 if [ -n "$services_to_build" ]; then
   require_tools "$readme_file" docker
 fi
-require_pinned_helm
+require_pinned_helm "$settings_file"
 require_cluster_answering
 choose_images
 require_published_images
@@ -662,4 +603,5 @@ give_pull_secret_to_pods
 install_services "$@"
 wait_for_queue_readers
 print_installed_images
+printf '\n%s\n' "Pour suivre GoodFood dans Grafana : bash infra/monitoring/install-monitoring.sh"
 print_public_address_command
