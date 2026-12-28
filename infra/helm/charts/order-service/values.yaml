@@ -59,6 +59,10 @@ metrics:
   # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
   prometheusAnnotations: true
 
+# Pause avant d'arrêter une copie : Kubernetes lui envoie encore des requêtes à cet instant, et elles
+# seraient refusées (docs/recherches/kubernetes-autoscaling.md).
+shutdownDelaySeconds: 5
+
 # Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
 resources:
   requests:

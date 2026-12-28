@@ -18,7 +18,7 @@ public class PostgresCatalogApiFactory : CatalogApiFactoryBase, IAsyncLifetime
 
     protected override string ConnectionString => _postgres.GetConnectionString();
 
-    public async Task InitializeAsync()
+    public virtual async Task InitializeAsync()
     {
         await _postgres.StartAsync();
         await MigrateAsync();
@@ -45,6 +45,9 @@ public class PostgresCatalogApiFactory : CatalogApiFactoryBase, IAsyncLifetime
     async Task IAsyncLifetime.DisposeAsync()
     {
         await base.DisposeAsync();
-        await _postgres.DisposeAsync();
+        await DisposeContainersAsync();
     }
+
+    /// <summary>Supprime les conteneurs du test, une fois l'API arrêtée.</summary>
+    protected virtual async Task DisposeContainersAsync() => await _postgres.DisposeAsync();
 }

@@ -1,11 +1,16 @@
 # shellcheck shell=bash
 #
-# Contrôles de départ communs aux scripts d'infra/ : un script qui les charge
-# refuse de démarrer, avec une raison, avant d'avoir changé quoi que ce soit.
+# Contrôles de départ communs aux scripts qui démarrent quelque chose : un script
+# qui les charge refuse de démarrer, avec une raison, avant d'avoir changé quoi que
+# ce soit.
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : start-cluster.sh et
-# deploy-goodfood.sh, dans infra/minikube/, et start-jenkins.sh, dans
-# infra/jenkins/.
+# deploy-goodfood.sh, dans infra/minikube/, start-jenkins.sh, dans infra/jenkins/,
+# print-demo-token.sh, dans infra/keycloak/, install-monitoring.sh et check-files.sh,
+# dans infra/monitoring/, et run-lunch-peak.sh, dans tests/performance/.
+#
+# cluster_kubectl et require_cluster_answering visent le cluster : charger aussi
+# infra/minikube/cluster-settings.sh avant de les appeler.
 
 EXIT_PRECHECK_REFUSED=3 # un contrôle refuse le démarrage ; rien n'a été modifié
 
@@ -71,6 +76,20 @@ require_docker_answering() {
   case "$docker_memory_bytes" in
     "" | *[!0-9]*) refuse_start "$docker_refusal" ;;
   esac
+}
+
+# Nomme le contexte et le namespace : un script ne dépend pas du contexte courant de
+# kubectl. `minikube kubectl -p` choisit la version de kubectl et n'ajoute que
+# --cluster (minikube v1.39.0, cmd/minikube/cmd/kubectl.go).
+cluster_kubectl() {
+  minikube kubectl -p "$GOODFOOD_MINIKUBE_PROFILE" -- \
+    --context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
+}
+
+require_cluster_answering() {
+  if ! cluster_kubectl get nodes >/dev/null; then
+    refuse_start "Le cluster $GOODFOOD_MINIKUBE_PROFILE ne répond pas. Le démarrer : bash infra/minikube/start-cluster.sh"
+  fi
 }
 
 # require_free_memory <Mio demandés> [<autre sortie, ajoutée à la fin du refus>]

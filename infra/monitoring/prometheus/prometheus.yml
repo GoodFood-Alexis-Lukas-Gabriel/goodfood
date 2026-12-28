@@ -1,0 +1,88 @@
+# Ce que Prometheus lit, et combien de temps il le garde. Il va chercher les mesures lui-même :
+# aucun service ne connaît la supervision.
+#
+# Chaque cible porte l'étiquette app, le nom du service. Les alertes, le tableau et
+# install-monitoring.sh la lisent.
+
+global:
+  # alerts.yml répète cette durée dans ses calculs.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+storage:
+  tsdb:
+    retention:
+      time: 7d
+      size: 512MB
+
+scrape_configs:
+  # Les services : tout pod qui porte les annotations prometheus.io/* de son chart. Un service de
+  # plus est donc lu sans rien changer ici.
+  - job_name: goodfood-pods
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          own_namespace: true
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: "true"
+      # Kubernetes garde un moment les pods terminés : ils passeraient pour des services en panne.
+      - source_labels: [__meta_kubernetes_pod_phase]
+        action: drop
+        regex: Succeeded|Failed
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+        target_label: __metrics_path__
+      # Prometheus propose une adresse par port du pod. Toutes deviennent celle de l'annotation, et
+      # il n'en garde qu'une.
+      - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+        separator: ":"
+        target_label: __address__
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        target_label: app
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # Les messages de chaque file. À part des services : /metrics les additionne toutes, et une
+  # annotation ne sait pas demander une famille de mesures.
+  - job_name: rabbitmq
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics]
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          own_namespace: true
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        action: keep
+        regex: rabbitmq
+      - source_labels: [__meta_kubernetes_pod_ip]
+        target_label: __address__
+        replacement: $1:15692
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        target_label: app
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # Le processeur et la mémoire de chaque pod, bases comprises, mesurés par le nœud.
+  - job_name: kubelet
+    scheme: https
+    metrics_path: /metrics/resource
+    # Le nœud date ses mesures lui-même. Sans ce réglage, la courbe d'un pod retiré resterait
+    # affichée plusieurs minutes.
+    track_timestamps_staleness: true
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      # Le certificat du nœud n'est signé par aucune autorité que ce pod connaît.
+      insecure_skip_verify: true
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      # Pas d'étiquette pod ici : elle prendrait la place de celle des mesures.
+      - target_label: app
+        replacement: kubelet

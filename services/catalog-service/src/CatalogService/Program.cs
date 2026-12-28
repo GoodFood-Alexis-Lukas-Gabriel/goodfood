@@ -19,6 +19,7 @@ if (!migrateOnly)
 {
     // La commande « migrate » ne sert aucune requête : elle n'a pas besoin de Keycloak.
     builder.Services.AddCatalogAuth(builder.Configuration);
+    builder.Services.AddCatalogCache(builder.Configuration);
 }
 
 builder.Services.AddHealthChecks()
@@ -40,6 +41,9 @@ if (migrateOnly)
         await db.Restaurants.CountAsync(), await db.Products.CountAsync(), await db.MenuItems.CountAsync());
     return;
 }
+
+// Une faute dans le nom de la variable couperait Redis sans erreur : le journal dit s'il est branché.
+app.Logger.LogInformation("Cache Redis : {RedisEnabled}", CatalogCache.UsesRedis(app.Configuration) ? "oui" : "non");
 
 app.UseExceptionHandler();
 // Avant l'authentification : Prometheus lit /metrics sans jeton, sur le port de gestion seulement.

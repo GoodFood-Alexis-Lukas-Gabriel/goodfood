@@ -12,27 +12,25 @@ Trois mots reviennent dans ses pages :
 - le **[`Jenkinsfile`](Jenkinsfile)** : la liste des étapes d'un build, comme un fichier de
   `.github/workflows/`.
 
-Toutes les commandes se lancent depuis la racine du dépôt et, sous Windows, dans **Git Bash**.
+**Sous Linux seulement** (choix du 27/12/2026) : un serveur de CI tournerait sur une machine Linux, et un seul
+poste suffit pour comparer les deux solutions. Les autres membres n'ont pas à l'installer : GitHub Actions
+contrôle leurs commits. Toutes les commandes se lancent depuis la racine du dépôt.
 
 ## Prérequis
 
-- Docker, Git et `jq`, installés comme pour [Minikube](../minikube/README.md#prérequis). La commande
-  `docker compose version` doit répondre : Docker Desktop apporte Compose ; sous Linux, c'est le paquet
-  `docker-compose-plugin` ;
+- Docker, Git et `jq`, installés comme pour [Minikube](../minikube/README.md#linux). La commande
+  `docker compose version` doit répondre : c'est le paquet `docker-compose-plugin` ;
 - assez de mémoire libre : le script dit combien (un peu moins de 6 Go). Un PC de 16 Go fait tourner
-  Jenkins ou Minikube, pas les deux en même temps. Sous Windows et macOS,
-  [arrêter Minikube](../minikube/README.md#se-servir-du-cluster) avant : le script n'y voit pas la
-  mémoire déjà prise ;
+  Jenkins ou [Minikube](../minikube/README.md#se-servir-du-cluster), pas les deux en même temps ;
 - environ 7 Go de disque ;
 - pas de jeton dans l'adresse du dépôt, car un build peut la lire : `git remote -v` ne doit rien montrer
   entre `https://` et `github.com` ;
-- sous Linux seulement :
-  - Docker **rootless** : `docker info` doit citer `rootless`. Si Docker tourne en root, ne pas démarrer
-    Jenkins : un paquet piégé pourrait devenir root sur le PC (limite DL-27 du
-    [livret](../../docs/livret-scrum.md)) ;
-  - un dossier `.git` que tous les comptes du PC peuvent lire, car Jenkins le lit avec un autre compte :
-    dans la réponse de `ls -ld .git`, les droits doivent finir par `r-x`, comme `drwxr-xr-x`. Fedora ajoute
-    un point à la fin : il ne compte pas.
+- Docker **rootless** : `docker info` doit citer `rootless`. Si Docker tourne en root, ne pas démarrer
+  Jenkins : un paquet piégé pourrait devenir root sur le PC (limite DL-27 du
+  [livret](../../docs/livret-scrum.md)) ;
+- un dossier `.git` que tous les comptes du PC peuvent lire, car Jenkins le lit avec un autre compte :
+  dans la réponse de `ls -ld .git`, les droits doivent finir par `r-x`, comme `drwxr-xr-x`. Fedora ajoute
+  un point à la fin : il ne compte pas.
 
 ## Démarrer
 
@@ -41,9 +39,6 @@ Toutes les commandes se lancent depuis la racine du dépôt et, sous Windows, da
    ```bash
    bash infra/jenkins/start-jenkins.sh
    ```
-
-   Dans PowerShell, appeler Git Bash par son chemin, comme pour
-   [Minikube](../minikube/README.md#démarrer).
 
    Le script vérifie d'abord le poste ; s'il refuse, il n'a rien changé. La première fois, il télécharge
    environ 500 Mo et construit l'image de Jenkins. Jenkins est prêt quand ces lignes s'affichent :
@@ -58,8 +53,8 @@ Toutes les commandes se lancent depuis la racine du dépôt et, sous Windows, da
    `goodfood`.
 3. Cliquer sur `goodfood`. On doit voir une ligne par branche suivie. Leur premier build part tout seul,
    en une minute environ. Si la page reste vide, `dev` n'a pas encore le `Jenkinsfile` sur ce PC : la
-   mettre à jour (« Faire construire une branche »). Sous Linux, Jenkins peut aussi ne pas avoir le droit
-   de lire `.git` (« Prérequis »).
+   mettre à jour (« Faire construire une branche »). Jenkins peut aussi ne pas avoir le droit de lire `.git`
+   (« Prérequis »).
 4. Cliquer sur une branche, sur le numéro d'un build (`#1`), puis sur *Pipeline Overview* dans le menu de
    gauche. On doit voir ses étapes dans l'ordre : `Detect modules`, `secrets`, `dependencies`, `build`,
    `image`. En vert, tout est passé ; en rouge, voir « Lire un échec ».
@@ -124,13 +119,13 @@ Un paquet ajouté depuis la veille ferait échouer le build : il faudrait le té
 
 | Message | À faire |
 |---|---|
-| « Introuvable dans le PATH » | Installer l'outil (« Prérequis »), puis rouvrir le terminal. Sous Windows, vérifier qu'on est bien dans Git Bash. |
+| « Introuvable dans le PATH » | Installer l'outil (« Prérequis »), puis rouvrir le terminal. |
 | « La commande « docker compose » ne marche pas » | Installer Compose (« Prérequis »). |
-| « Docker ne répond pas » | Démarrer Docker Desktop. Sous Linux, voir « Prérequis ». |
+| « Docker ne répond pas » | Le démarrer : `systemctl --user start docker`. |
 | « Pas de branche dev dans ce clone » | Lancer la commande affichée, puis recommencer. |
 | « Mémoire libre : … » | Fermer des programmes, ou arrêter Minikube. |
-| « Docker n'a que … Mio en tout » | Donner plus de mémoire à Docker ([comment faire](../minikube/README.md#si-le-script-sarrête)). |
-| « remount-ro … operation not permitted », sous Linux | Le dépôt est dans `/tmp`, que Docker rootless ne peut pas ouvrir en lecture seule ; un disque externe peut poser le même problème. Le cloner dans son dossier personnel. |
+| « Docker n'a que … Mio en tout » | Ce PC n'a pas assez de mémoire pour Jenkins : en prendre un autre. |
+| « remount-ro … operation not permitted » | Le dépôt est dans `/tmp`, que Docker rootless ne peut pas ouvrir en lecture seule ; un disque externe peut poser le même problème. Le cloner dans son dossier personnel. |
 
 Tout autre message vient de Docker. Si le script se termine par « Jenkins n'a pas fini de démarrer » :
 
@@ -143,19 +138,20 @@ Tout autre message vient de Docker. Si le script se termine par « Jenkins n'a p
 
 - **Jenkins et son second Docker** : Dependabot ouvre une PR. La CI ne construit pas cette image : avant de
   fusionner, démarrer Jenkins depuis la branche de la PR.
-- **Trivy et Gitleaks** : à la main, quand leur action GitHub change de version. Le journal des jobs
-  `dependencies` et `secrets` donne la version à écrire dans le [`Dockerfile`](Dockerfile), et
-  `docker buildx imagetools inspect <image>:<version>` donne son empreinte (`Digest`).
+- **Gitleaks** : Dependabot ouvre une PR. GitHub Actions lance la même image, écrite dans le
+  [`Dockerfile`](Dockerfile) : le job `secrets` de cette PR l'essaie donc déjà de son côté.
+- **Trivy** : à la main, quand son action GitHub change de version. Le journal du job `dependencies` donne
+  la version à écrire dans le `Dockerfile`, et `docker buildx imagetools inspect <image>:<version>` donne
+  son empreinte (`Digest`).
 - **Les greffons**, les extensions de Jenkins : à la main dans [`plugins.yaml`](plugins.yaml). Jenkins
   allumé, cette commande affiche toute la liste avec les dernières versions :
 
   ```bash
-  MSYS_NO_PATHCONV=1 docker compose -p goodfood-jenkins exec jenkins jenkins-plugin-cli \
+  docker compose -p goodfood-jenkins exec jenkins jenkins-plugin-cli \
     --plugin-file /usr/share/jenkins/ref/plugins.yaml --available-updates --output yaml
   ```
 
   La recopier sous l'en-tête du fichier, puis relancer le script et attendre un build vert.
-  `MSYS_NO_PATHCONV=1` empêche Git Bash de changer `/usr/share/…` en chemin Windows.
 
 ## Limites
 
@@ -167,5 +163,5 @@ Tout autre message vient de Docker. Si le script se termine par « Jenkins n'a p
   compte le job `dependencies` de GitHub Actions, qui les télécharge avant.
 - **Rien ne sort du PC.** Les images construites restent dans Jenkins : il ne publie rien, ne déploie rien
   et n'affiche rien sur la PR. L'analyse Sonar reste à GitHub Actions.
-- **Pas encore essayé sous Windows ni sous macOS**, seulement sous Linux avec Docker rootless.
+- **Linux avec Docker rootless seulement** : c'est un choix, dit en haut de cette page.
 - **Sans réseau**, l'essai a été fait en coupant le réseau de Docker, pas celui du PC.

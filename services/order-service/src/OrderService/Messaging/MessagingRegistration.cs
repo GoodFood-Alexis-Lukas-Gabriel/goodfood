@@ -10,7 +10,7 @@ public static class MessagingRegistration
     {
         var options = configuration.GetSection(RabbitMqOptions.Section).Get<RabbitMqOptions>() ?? new RabbitMqOptions();
         services.AddSingleton(options);
-        services.AddScoped<IOrderCommandHandler, OrderCommandHandler>();
+        services.AddScoped<IOrderMessageHandler, OrderMessageHandler>();
 
         if (!options.Enabled)
         {
@@ -27,7 +27,11 @@ public static class MessagingRegistration
         services.AddSingleton<RabbitMqConnection>();
         services.AddSingleton<OutboxPublisher>();
         services.AddHostedService(provider => provider.GetRequiredService<OutboxPublisher>());
-        services.AddHostedService<OrderCommandConsumer>();
+        foreach (var queue in RabbitMqTopology.ConsumedQueues)
+        {
+            services.AddSingleton<IHostedService>(provider => ActivatorUtilities.CreateInstance<OrderQueueConsumer>(provider, queue));
+        }
+
         return services;
     }
 }

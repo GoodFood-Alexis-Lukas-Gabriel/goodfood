@@ -91,8 +91,12 @@ RabbitMQ (voir [Messages](#messages-rabbitmq)) :
 - `CompleteOrder` passe en `DELIVERED` une commande non annulée.
 
 Une demande déjà appliquée est sans effet, et une demande impossible part en DLQ (décision D-21).
-`PAID`, `DELIVERY_PENDING` et `IN_DELIVERY` ne sont posés par aucun message pour l'instant : Order
-les posera lui-même en suivant les événements de Payment et de Delivery (D-25, pas encore codé).
+
+Order pose lui-même `PAID`, `DELIVERY_PENDING` et `IN_DELIVERY` en suivant les événements de
+Payment et de Delivery (D-25). Ces événements viennent de deux services et peuvent arriver dans le
+désordre : le statut ne fait qu'avancer (`Order.AdvanceTo`). Un événement en retard, ou reçu après
+`CANCELLED` ou `DELIVERED`, est ignoré et tracé (log d'avertissement, métrique `outcome=ignored`) ;
+un événement peut sauter une étape (`DeliveryPickedUp` reçu avant `DeliveryCreated`).
 
 ## Messages RabbitMQ
 
@@ -105,11 +109,13 @@ les schémas de [`apis/events/`](../../apis/events), décidés dans GF-70 (D-19)
 | `OrderPlaced` | publié | `goodfood.events`, `order.placed` | Commande créée, avec ses adresses : la Saga lance le paiement |
 | `CancelOrder` | reçu (file `order-service.commands`) | `goodfood.commands`, `order.cancel` | Commande annulée |
 | `CompleteOrder` | reçu (même file) | `goodfood.commands`, `order.complete` | Commande livrée |
+| `PaymentAuthorized` | reçu (file `order-service.events`) | `goodfood.events`, `payment.authorized` | Commande `PAID` |
+| `DeliveryCreated` | reçu (même file) | `goodfood.events`, `delivery.created` | Commande `DELIVERY_PENDING` |
+| `DeliveryPickedUp` | reçu (même file) | `goodfood.events`, `delivery.picked-up` | Commande `IN_DELIVERY` |
 
-Le contrat prévoit aussi deux choses **pas encore codées** : publier `OrderCancelled` quand une
-commande est annulée (pour Notification, D-26), et suivre `PaymentAuthorized`, `DeliveryCreated`
-et `DeliveryPickedUp` dans la file `order-service.events` pour poser `PAID`, `DELIVERY_PENDING` et
-`IN_DELIVERY` (D-25).
+Chaque file a son consommateur, sa file `.retry` et sa DLQ (`RabbitMqTopology.ConsumedQueues`).
+Le contrat prévoit aussi une chose **pas encore codée** : publier `OrderCancelled` quand une
+commande est annulée (pour Notification, D-26).
 
 - **Enveloppe** : `eventId`, `eventType`, `eventVersion`, `correlationId`, `orderId`,
   `occurredAt`, `payload`, recopiés dans les propriétés AMQP (`message_id`, `type`,
@@ -124,10 +130,10 @@ et `DeliveryPickedUp` dans la file `order-service.events` pour poser `PAID`, `DE
   dans la même transaction que le changement de statut. Un message revu, doublon ou redelivery,
   est reconnu et ignoré.
 - **Erreurs** :
-  - un message non traitable part tout de suite dans `order-service.commands.dlq`, avec la raison
-    dans l'en-tête `x-error` : JSON illisible, type ou version inconnus, commande inconnue,
-    transition impossible ;
-  - une erreur passagère (base injoignable…) renvoie le message dans `order-service.commands.retry`,
+  - un message non traitable part tout de suite dans la DLQ de sa file (`order-service.commands.dlq`
+    ou `order-service.events.dlq`), avec la raison dans l'en-tête `x-error` : JSON illisible, type
+    ou version inconnus, commande inconnue, transition impossible, champ obligatoire absent ;
+  - une erreur passagère (base injoignable…) renvoie le message dans la file `.retry` de sa file,
     qui le rend à la file après `RabbitMq__RetryDelayMilliseconds` (5 s par défaut) ; après
     `RabbitMq__MaxRetries` nouveaux essais (3 par défaut), il part en DLQ, avec `x-retry-count`.
 - **Accusés manuels** : un message n'est retiré de la file qu'une fois traité, recopié dans
@@ -240,7 +246,7 @@ sur le port de gestion** (8081, `Metrics__Port`). Sur le port de l'API (8080), `
 |---|---|
 | `goodfood_orders_placed_total` | Commandes créées |
 | `goodfood_messages_published_total{event_type}` | Messages publiés par l'outbox |
-| `goodfood_messages_handled_total{event_type, outcome}` | Messages reçus, par issue : `applied`, `already_done`, `retried`, `dead_lettered` |
+| `goodfood_messages_handled_total{event_type, outcome}` | Messages reçus, par issue : `applied`, `already_done`, `ignored` (événement en retard), `retried`, `dead_lettered` |
 
 ## Conteneur
 
@@ -281,11 +287,11 @@ L'adresse de Catalog (`catalog.baseUrl`) est celle du Service Kubernetes de Cata
 | Contrat | Le document OpenAPI généré est identique à celui de `apis/openapi/` | — |
 | Contrats des messages (`EventContractTests`) | Tous les exemples de `apis/events/` respectent leurs schémas, et chaque schéma de message a son exemple ; le `OrderPlaced` produit par Order aussi ; une enveloppe incomplète est refusée | — |
 | Intégration (`Category=Integration`) | Migrations sur base vierge, relecture d'une commande, de ses lignes et de ses adresses, contraintes de la base, suppression en cascade, API sur la vraie base, 8 requêtes simultanées avec la même clé qui ne créent qu'une commande | Docker (Testcontainers, `postgres:17-alpine`) |
-| Messages (`MessagingTests`, `Category=Integration`) | `OrderPlaced` publié avec son enveloppe et sa corrélation ; `CancelOrder` et `CompleteOrder` appliqués ; doublon traité une fois ; message revu après un crash avant l'accusé, non réappliqué ; DLQ pour un message illisible, une commande inconnue, une version inconnue, une transition impossible ; DLQ après 3 nouveaux essais | Docker (PostgreSQL et `rabbitmq:4-management-alpine`) |
+| Messages (`MessagingTests`, `Category=Integration`) | `OrderPlaced` publié avec son enveloppe et sa corrélation ; `CancelOrder` et `CompleteOrder` appliqués ; `PaymentAuthorized`, `DeliveryCreated`, `DeliveryPickedUp` suivis jusqu'à la livraison, événement en retard ou après annulation ignoré, événement incomplet en DLQ ; doublon traité une fois ; message revu après un crash avant l'accusé, non réappliqué ; DLQ pour un message illisible, une commande inconnue, une version inconnue, une transition impossible ; DLQ après 3 nouveaux essais | Docker (PostgreSQL et `rabbitmq:4-management-alpine`) |
 
 ## Suite
 
 - À vérifier avec Keycloak (GF-30), la gateway (GF-28) et React : un vrai jeton du realm
   `goodfood` porte `sub` et ses rôles, et Catalog accepte le jeton qu'Order lui transmet.
-- Publier `OrderCancelled` et suivre les événements de Payment et Delivery (D-25, D-26).
+- Publier `OrderCancelled` (D-26).
 - Vérifier le déploiement dans Minikube avec `infra/minikube/deploy-goodfood.sh` (GF-65), qui crée les Secrets `order-db` et `order-rabbitmq`.
