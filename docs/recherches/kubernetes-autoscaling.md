@@ -46,11 +46,11 @@ de Catalog (500m) en demanderaient 6 000m. Une gateway ne dépasse 1 000m qu'à 
 320 à 380m lui suffisent au pic. Une copie de plus partagerait le même processeur : on montre le mécanisme, pas une puissance
 sans limite.
 
-| CPU demandé, tous services (calculé) | |
+| CPU demandé, tous services, Redis compris (calculé) | |
 |---|---|
-| Au repos | 2 850m |
-| Copies au maximum | 4 350m |
-| Avec Saga et Delivery | 4 750m |
+| Au repos | 2 875m |
+| Copies au maximum | 4 375m |
+| Avec Saga et Delivery | 4 775m |
 
 **La mémoire suit**, en Mio :
 
@@ -58,18 +58,20 @@ sans limite.
 |---|---|
 | Tout le nœud, mesuré dans la CD du 26/12/2026 (run 51940409926) | 2 240 |
 | 3 Catalog, 2 gateways et la base de Catalog portés à leurs limites, moins leur repos | 1 740 |
-| **Au pic, aujourd'hui** | **3 980** |
+| **Au pic, avant Redis** | **3 980** |
+| Redis, le cache de Catalog (GF-105), à sa limite | 128 |
 | Saga, Delivery et leurs bases, à leurs limites | 1 280 |
-| **Au pic, avec tous les services** | **5 260** |
-| Reste sur le cluster par défaut (6 144) | 884 |
+| **Au pic, avec tous les services** | **5 388** |
+| Reste sur le cluster par défaut (6 144) | 756 |
 
-Prometheus et Grafana (GF-78) tiennent dans ces 884 Mio : 832 à leurs limites, 334 mesurés au plus pendant le pic du
-27/12/2026, tableau ouvert. Ce jour-là, tout le nœud monte à 3 749 Mio, contre 3 343 au même pic, joué sans eux une demi-heure plus tôt
-([détail](prometheus-grafana-minikube.md)).
+Prometheus et Grafana (GF-78) dépassent de 76 Mio ces 756 Mio si chacun monte à sa limite (832), mais ils n'en prennent
+que 334 au plus, mesurés pendant le pic du 27/12/2026, tableau ouvert. Ce jour-là, tout le nœud monte à 3 749 Mio, contre
+3 343 au même pic, joué sans eux une demi-heure plus tôt ([détail](prometheus-grafana-minikube.md)).
 
-**Mesuré au pic** (essai 8 plus bas, sans Saga ni Delivery) : 3 323m de processeur et 2 769 Mio de mémoire sur tout le nœud,
-pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. **La base de
-Catalog, elle, est au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
+**Mesuré au pic** (essai 8 plus bas, sans Saga, Delivery ni Redis) : 3 323m de processeur et 2 769 Mio de mémoire sur tout
+le nœud, pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. Avec
+Redis à sa limite, ce pic monterait à 2 897 Mio, et il en resterait 3 247 sur 6 144 (calculé). **La base de Catalog, elle, est
+au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
 
 **Pendant le test de charge** du 26/12/2026 (GF-80), une seule gateway et un seul Catalog au départ : 3 015m et 2 890 Mio au plus
 sur tout le nœud, 420m pour la base de Catalog. Depuis que la limite de la gateway est à 2000m (27 et 28/12, supervision
@@ -258,7 +260,7 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 
 - **Les essais de cette note, sauf le 11, ne lisent qu'une adresse**, sans commande. Le [test de charge](../../tests/performance/README.md)
   (GF-80) y ajoute des commandes ; les paiements attendent la Saga (DL-52).
-- **La gateway part à 20 % de sa limite, pas à 80** : lui demander 2000m porterait le total à 7 350m, pour 4 CPU.
+- **La gateway part à 20 % de sa limite, pas à 80** : lui demander 2000m porterait le total à 7 375m, pour 4 CPU.
 - **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi
   500m : une mise à jour lancée quand les copies sont au maximum pourrait échouer après 5 minutes (`DÉDUIT`).
 - **À la descente**, un suivi de livraison ouvert est coupé si le pod de la gateway qui le porte s'arrête : le client doit se

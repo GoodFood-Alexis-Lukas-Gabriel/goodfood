@@ -30,9 +30,9 @@
 GOODFOOD_MINIKUBE_PROFILE=goodfood
 
 # Où GoodFood s'installe dans ce cluster : un namespace, et deux releases Helm, une
-# pour les services, une pour les bases et RabbitMQ. Le nom de la première entre
-# dans l'adresse de chaque service : infra/helm/values.yaml le répète (dette DL-32
-# de docs/livret-scrum.md).
+# pour les services, une pour les bases, RabbitMQ et Redis. Le nom de la première
+# entre dans l'adresse de chaque service : infra/helm/values.yaml le répète (dette
+# DL-32 de docs/livret-scrum.md).
 GOODFOOD_NAMESPACE=goodfood
 GOODFOOD_RELEASE=goodfood
 GOODFOOD_DATA_RELEASE=goodfood-data

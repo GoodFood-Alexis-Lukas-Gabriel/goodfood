@@ -1,9 +1,9 @@
-# Les bases et RabbitMQ dans le cluster
+# Les bases, RabbitMQ et Redis dans le cluster
 
 Ce chart installe ce qui doit répondre avant les services : une instance PostgreSQL par service, et
-RabbitMQ, par lequel les services s'envoient leurs messages.
+RabbitMQ, par lequel les services s'envoient leurs messages. Il installe aussi Redis, le cache de Catalog.
 [`deploy-goodfood.sh`](../minikube/README.md#déployer) l'installe donc en premier, dans sa propre release
-Helm (décisions D-35 et D-37 du [livret](../../docs/livret-scrum.md)).
+Helm (décisions D-35, D-37 et D-51 du [livret](../../docs/livret-scrum.md)).
 
 Les mots de passe sont tirés au hasard à la première installation, puis gardés. Les Secrets et les disques
 restent même après `helm uninstall` : réinstaller retrouve les données et les messages. Seul
@@ -68,6 +68,25 @@ Un service qui fait autre chose demande d'autres droits
 RabbitMQ redémarre pour lire le nouveau compte ; les files et les messages restent. Retirer une entrée ne
 retire pas le compte : le supprimer aussi [dans la console](#ouvrir-la-console-de-rabbitmq).
 
+## Redis, le cache de Catalog
+
+Redis garde en mémoire ce que Catalog a déjà lu dans sa base, et le partage entre ses copies. S'il manque ou
+s'arrête, Catalog marche sans lui. Les durées et le code sont dans le
+[README de Catalog](../../services/catalog-service/README.md#cache).
+
+| Objet | Ce qu'il apporte |
+|---|---|
+| Secret `catalog-redis` | Quatre clés : `username`, `password`, `connection-string`, l'adresse complète que reçoit Catalog, et `redis.conf`, le fichier que lit Redis |
+| Service `catalog-redis` | L'adresse dans le cluster : `catalog-redis`, port 6379 |
+| Deployment `catalog-redis` | Redis, dans un seul pod, sans disque : redémarré, il est vide |
+
+- **Le compte `catalog`** lit, écrit et efface des entrées, et lit les mesures. Il ne peut ni tout effacer
+  d'un coup, ni changer un réglage, ni lancer un script. Le compte par défaut, sans mot de passe, est coupé.
+- **Les délais du client .NET** sont dans l'adresse (`redis.clientOptions`, dans [`values.yaml`](values.yaml)).
+  Ils sont courts, parce qu'Order abandonne Catalog après 5 secondes.
+- **Changer le mot de passe ou un délai** :
+  [trois étapes](../minikube/README.md#changer-le-mot-de-passe-de-redis).
+
 ## Avant de lancer les commandes suivantes
 
 Coller ces lignes une fois dans le terminal, à la racine du dépôt :
@@ -95,6 +114,8 @@ bash infra/minikube/deploy-goodfood.sh
 
 La première commande efface les tables et les données du service ; la seconde relance sa migration, qui
 les recrée. Entre les deux, le service se dit encore « prêt », mais il n'a plus de tables.
+
+Pour la base de Catalog, [vider aussi le cache](#vider-le-cache) : il peut garder d'anciennes cartes.
 
 ## Redonner à une base le mot de passe de son Secret
 
@@ -124,6 +145,39 @@ cluster_kubectl exec statefulset/catalog-db -- \
 ```
 
 Attendu : un refus, « password authentication failed for user "catalog" ».
+
+## Vider le cache
+
+```bash
+cluster_kubectl rollout restart deployment/catalog-redis
+cluster_kubectl rollout status deployment/catalog-redis
+cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
+```
+
+Redis repart vide. Catalog redémarre aussi, parce qu'il peut garder sa propre copie en mémoire.
+
+## Mesurer le cache
+
+```bash
+cluster_kubectl get secret catalog-redis -o jsonpath='{.data.password}' | base64 -d |
+  cluster_kubectl exec -i deployment/catalog-redis -- \
+  sh -c 'read -r REDISCLI_AUTH; export REDISCLI_AUTH; redis-cli --user catalog info stats' | grep keyspace
+```
+
+`keyspace_hits` compte les lectures que Redis a servies, `keyspace_misses` celles qu'il n'avait pas. Les deux
+repartent de zéro quand il redémarre. Une réponse que Catalog tire de sa propre mémoire n'y est pas. Le mot de
+passe ne s'affiche pas.
+
+## Arrêter Redis pour essayer sans lui
+
+```bash
+cluster_kubectl scale deployment/catalog-redis --replicas=0
+# ici, l'essai
+cluster_kubectl scale deployment/catalog-redis --replicas=1
+```
+
+**Pendant l'essai, ne pas relancer `deploy-goodfood.sh`** : il remet Redis à une copie
+([recherche](../../docs/recherches/redis-cache-minikube.md#essais-dans-le-cluster)).
 
 ## Ouvrir la console de RabbitMQ
 

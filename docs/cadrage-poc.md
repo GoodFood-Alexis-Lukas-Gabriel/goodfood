@@ -50,7 +50,8 @@ La démonstration doit impérativement contenir :
 | Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Python (Django) | Lukas |
 | Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Python (Django) | Lukas |
 
-Les cinq services ci-dessus forment le cœur fonctionnel minimum.
+Les cinq services ci-dessus forment le cœur fonctionnel minimum. Catalog Service a en plus un cache Redis, dont il sait se
+passer ([livret Scrum](livret-scrum.md), D-51).
 
 La répartition entre les deux développeurs restants et leurs stacks, Python
 (Django) et ASP.NET Core/C#, est la décision D-01 du
@@ -85,7 +86,6 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 - Reservation Service ;
 - Integration Hub ;
 - service de comptabilité ;
-- Redis (A voir, si temps dispo, implementer redis);
 - ELK ;
 - aide à la décision ;
 - migration du legacy ;
@@ -443,4 +443,4 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 
 ### 7.18 Hors POC (label `hors-poc`)
 
-À créer en Jira uniquement pour tracer la cible et les écarts (§4) : Customer Service, Restaurant Service, Local Assortment Service, Preparation Service, Complaint Service, Supplier Service, Reservation Service, Integration Hub, comptabilité, Redis, ELK, aide à la décision, migration du legacy, fournisseur cloud, HA multi-cluster.
+À créer en Jira uniquement pour tracer la cible et les écarts (§4) : Customer Service, Restaurant Service, Local Assortment Service, Preparation Service, Complaint Service, Supplier Service, Reservation Service, Integration Hub, comptabilité, ELK, aide à la décision, migration du legacy, fournisseur cloud, HA multi-cluster.

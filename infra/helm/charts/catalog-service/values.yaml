@@ -48,6 +48,11 @@ database:
   # donc 40, et la base en accepte 100. Sans ce réglage, un seul pod pourrait les prendre toutes.
   maxPoolSize: 10
 
+redis:
+  # Secret de l'adresse du cache, créé avec Redis par infra/data. S'il n'existe pas, Catalog marche sans Redis.
+  existingSecret: catalog-redis
+  connectionStringKey: connection-string
+
 migration:
   # Job lancé avant chaque installation et mise à jour : migrations puis seed, une seule fois
   # pour tout le déploiement (et non par pod).
