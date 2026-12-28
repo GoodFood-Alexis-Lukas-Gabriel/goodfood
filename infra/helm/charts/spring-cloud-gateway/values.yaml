@@ -11,8 +11,8 @@ global: {}
 # docs/recherches/kubernetes-autoscaling.md.
 autoscaling:
   minReplicas: 1
-  # Ce que permettent les 4 CPU et la mémoire du cluster. Kubernetes ne refuse pas une copie de
-  # trop : ce maximum est la seule protection.
+  # Ce que permettent la mémoire du cluster et ses 4 CPU, une fois les copies chaudes. Kubernetes ne
+  # refuse pas une copie de trop : ce maximum est la seule protection.
   maxReplicas: 2
   # En pourcentage du CPU demandé (resources.requests.cpu), pas de la limite.
   targetCPUUtilizationPercentage: 80
@@ -51,12 +51,14 @@ shutdownDelaySeconds: 5
 # Mesuré hors du cluster : 207 Mio au repos (docs/recherches/gateway-and-keycloak.md, §8).
 resources:
   requests:
-    # La 2e copie part à 400m, soit 40 % de la limite et non 80 : demander 1000m porterait le total
-    # à 5 375m, pour 4 CPU.
+    # La 2e copie part à 400m, soit 20 % de la limite et non 80 : demander autant que la limite ne
+    # tiendrait pas dans les 4 CPU du cluster.
     cpu: 500m
     memory: 256Mi
   limits:
-    cpu: 1000m
+    # Java compile encore son code quand les premières requêtes arrivent. Avec 1000m, une copie neuve
+    # restait bridée une trentaine de secondes, et ralentissait la moitié des réponses (GF-113).
+    cpu: 2000m
     memory: 512Mi
 
 # Aucune ne dépend de Keycloak ni des services : l'un d'eux en panne ne doit pas couper toute l'API.

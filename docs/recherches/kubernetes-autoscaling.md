@@ -41,9 +41,10 @@ requêtes.
 
 ### Combien de copies
 
-**Le processeur donne le maximum.** Le cluster a 4 CPU. À leurs limites, 3 Catalog (1 500m), 2 gateways (2 000m) et la base
-de Catalog (500m) en prennent déjà 4 000m : une copie de plus partagerait le même processeur. On montre le mécanisme, pas une
-puissance sans limite.
+**Le processeur donne le maximum.** Le cluster a 4 CPU. À leurs limites, 3 Catalog (1 500m), 2 gateways (4 000m) et la base
+de Catalog (500m) en demanderaient 6 000m. Une gateway ne dépasse 1 000m qu'à son arrivée, pendant 10 à 25 secondes ; ensuite,
+320 à 380m lui suffisent au pic. Une copie de plus partagerait le même processeur : on montre le mécanisme, pas une puissance
+sans limite.
 
 | CPU demandé, tous services, Redis compris (calculé) | |
 |---|---|
@@ -73,15 +74,16 @@ Redis à sa limite, ce pic monterait à 2 897 Mio, et il en resterait 3 247 sur 
 au bout : 493m sur 500m.** Des copies de plus n'y changeraient rien, elles lisent toutes la même base.
 
 **Pendant le test de charge** du 26/12/2026 (GF-80), une seule gateway et un seul Catalog au départ : 3 015m et 2 890 Mio au plus
-sur tout le nœud, 420m pour la base de Catalog.
+sur tout le nœud, 420m pour la base de Catalog. Depuis que la limite de la gateway est à 2000m (27 et 28/12, supervision
+allumée) : 2 924 et 3 431m, 3 686 Mio au plus. Quand une gateway neuve arrive en plein pic, 3 911m : le cluster est au bout.
 
 **Les durées** dépendent du temps entre deux mesures de `metrics-server` : 60 s dans l'addon de minikube, 15 s depuis GF-80. Le
 tableau compte les copies prêtes, relevées toutes les 3 secondes environ dans la colonne de droite.
 
 | Mesuré le 26/12/2026 | Toutes les 60 s (essai 8) | Toutes les 15 s (test de charge) |
 |---|---|---|
-| 2e gateway, après le début de la pleine charge | 1 min | 10 s |
-| 3e Catalog, après le même moment | 2 min | 37 s |
+| 2e gateway, après le début de la pleine charge | 1 min | 10 s (de -3 à 30 s dans les essais suivants) |
+| 3e Catalog, après le même moment | 2 min | 37 s (de 31 à 78 s) |
 | Retour à une copie de chaque, après la fin de la charge | 3 min 45 s | 2 min 20 s |
 
 Les deux charges montent autrement, par paliers à gauche, en 40 s à droite : une partie de l'écart vient de là.
@@ -95,30 +97,38 @@ encore plus souvent (`DÉDUIT`).
 
 ### Le temps de réponse pendant que les copies arrivent
 
-Pendant le même test, 143 891 requêtes et aucune en échec, mais des réponses plus lentes au début du pic :
+Environ 143 900 requêtes par essai et aucune en échec, mais des réponses plus lentes au début du pic. Le 28/12, la limite de
+processeur de la gateway est passée de 1000m à 2000m (GF-113), et le cluster vient de démarrer :
 
-| | La carte | Une commande |
+| La carte, puis une commande | 26/12, limite de 1000m | 28/12, limite de 2000m |
 |---|---|---|
-| La moitié des réponses en moins de | 2 ms | 7 ms |
-| 95 % en moins de | 181 ms | 56 ms |
-| 99 % en moins de | 613 ms | 780 ms |
-| La plus lente | 1,9 s | 1,8 s |
+| La moitié des réponses en moins de | 2 et 7 ms | 2 et 7 ms |
+| 95 % en moins de | 181 et 56 ms | 161 et 89 ms |
+| 99 % en moins de | 613 et 780 ms | 352 et 252 ms |
+| La plus lente | 1,9 et 1,8 s | 0,7 et 0,7 s |
 
-- **Tout le retard tient dans une vingtaine de secondes**, au début du pic : 95 % des réponses y arrivent en 777, puis 606 ms
-  ([courbes](../captures/autoscaling/k6-lunch-peak-curves.png)). Une fois les trois Catalog au travail, c'est 61 ms, puis de moins
-  en moins : 2 ms à la fin du pic.
-- **Il arrive avec la 2e gateway, pas avant.** Dix secondes plus tôt, une seule gateway et un seul Catalog recevaient déjà 1 000
-  requêtes par seconde, et 95 % des réponses arrivaient en 44 ms. Un autre essai, avec Catalog limité exprès à une copie, le
-  confirme : 95 % en 3 ms avant la 2e gateway, 685 ms quand elle arrive.
-- **Pourquoi** (`DÉDUIT`) : Java est lent à ses premières requêtes, et Kubernetes donne aussitôt à la nouvelle gateway sa part des
-  connexions. Elle est alors à sa limite de processeur (1 001m sur 1 000m) pendant que la première descend à 330m. Pistes, pas
-  essayées (GF-113) : lui faire passer quelques requêtes avant qu'elle se dise prête, ou garder deux gateways aux heures de pointe.
+Sur un cluster qui a déjà servi un pic, avec 2000m : 95 % des réponses en 10 et 17 ms (27/12).
+
+- **Tout le retard tient dans une vingtaine de secondes**, au début du pic. Le 26/12, 95 % des réponses y arrivaient en 777, puis
+  606 ms ([courbes](../captures/autoscaling/k6-lunch-peak-curves.png)) ; à la fin du pic, en 2 ms.
+- **Première cause : une gateway neuve** (mesurée le 27/12). Kubernetes lui donne aussitôt sa part des connexions, alors que Java
+  compile encore son code. Avec 1000m, sa limite de processeur la freinait 97 % du temps : 137 à 542 ms par requête, contre 3 à
+  6 ms pour la première gateway. Avec 2000m, elle rattrape son retard en une dizaine de secondes. Dans les 10 secondes les plus
+  lentes après son arrivée, 95 % des réponses arrivent en :
+  - 685 à 1 001 ms avec 1000m (sept arrivées) ;
+  - 183, 192 et 279 ms avec 2000m (trois arrivées en plein pic).
+- **Seconde cause : un Catalog qui vient de démarrer.** Au début du pic, il est à sa limite (jusqu'à 497m sur 500m) et ralentit
+  tout, même sans 2e gateway : 295, 506 et 948 ms au pire, dans trois des cinq pics joués juste après un démarrage du cluster.
+  GF-113 n'y change rien ; un cache peut aider (GF-105 et GF-106, pas encore mesuré).
+- **Essayé et écarté** : Java sans son second compilateur (`-XX:TieredStopAtLevel=1`). La gateway répond plus vite à son arrivée,
+  mais prend ensuite 2,2 fois plus de processeur (731 à 811m au lieu de 317 à 375m).
+- **Pas essayé** : faire passer quelques requêtes à la gateway avant qu'elle se dise prête, ou en garder deux aux heures de pointe.
 
 **La limite du test de charge** est fixée à partir de ces mesures (D-52) : 95 % des réponses en une seconde au plus, la carte et
 les commandes comptées à part. Au-delà d'une seconde, une personne perd le fil de ce qu'elle faisait (Nielsen Norman Group, plus
 bas). La marge est large exprès : un essai presque pareil, le même soir, donnait 34 ms
 ([note](load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux)), et un PC déjà occupé fausse
-les temps. Ce qu'elle laisse passer : une carte qui irait de 181 à 900 ms. Le temps s'affiche donc à chaque essai.
+les temps. Ce qu'elle laisse passer : une carte qui irait de 161 à 900 ms. Le temps s'affiche donc à chaque essai.
 
 ### Autres mesures que le processeur
 
@@ -250,7 +260,7 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 
 - **Les essais de cette note, sauf le 11, ne lisent qu'une adresse**, sans commande. Le [test de charge](../../tests/performance/README.md)
   (GF-80) y ajoute des commandes ; les paiements attendent la Saga (DL-52).
-- **La gateway part à 40 % de sa limite, pas à 80** : lui demander 1000m porterait le total à 5 375m, pour 4 CPU.
+- **La gateway part à 20 % de sa limite, pas à 80** : lui demander 2000m porterait le total à 7 375m, pour 4 CPU.
 - **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi
   500m : une mise à jour lancée quand les copies sont au maximum pourrait échouer après 5 minutes (`DÉDUIT`).
 - **À la descente**, un suivi de livraison ouvert est coupé si le pod de la gateway qui le porte s'arrête : le client doit se

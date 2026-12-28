@@ -22,4 +22,11 @@ public sealed class SagaTimeouts
     /// <summary>Attente de la confirmation de la livraison, une fois la mission créée (livreur humain).</summary>
     [Range(typeof(TimeSpan), "00:00:01", "1.00:00:00")]
     public TimeSpan DeliveryTimeout { get; init; } = TimeSpan.FromHours(2);
+
+    /// <summary>
+    /// Intervalle entre deux relevés des délais dépassés. Un délai est donc traité au plus tard
+    /// cet intervalle après son échéance.
+    /// </summary>
+    [Range(typeof(TimeSpan), "00:00:00.050", "00:01:00")]
+    public TimeSpan DeadlineCheckInterval { get; init; } = TimeSpan.FromSeconds(5);
 }
