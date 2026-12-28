@@ -126,7 +126,8 @@ L'ordre que RabbitMQ peut perdre se règle dans le service. APP-15 le demande po
 - un événement arrivé trop tôt, comme dans `four-readers`, n'est pas jeté : « les mêmes messages envoyés dans
   l'ordre inverse donnent le même état final ».
 
-La Saga qui devra tenir cette règle n'est pas encore écrite.
+La Saga tient cette règle : voir « Rien ne recule » et « Désordre de Delivery » dans
+[ses règles](../../../docs/saga-state-machine.md#règles).
 
 **On prendrait Kafka** pour relire l'historique, tant que Kafka le garde, ou pour avoir l'ordre par commande sans
 montage de plus.
