@@ -20,7 +20,7 @@ Prometheus lit chaque pod qui porte les annotations `prometheus.io/*`, déjà da
 
 ### La mémoire : le cluster par défaut suffit
 
-Le même [pic de midi](../../tests/performance/README.md), joué deux fois le 27/12 sur 4 processeurs et 6 144 Mio, sans la Saga ni Delivery. La seconde fois, avec la supervision et son tableau ouvert dans un navigateur :
+Le même [pic de midi](../../tests/performance/README.md), joué deux fois le 27/12 sur 4 processeurs et 6 144 Mio, sans la Saga ni Delivery (gateway limitée à 1000m, avant GF-113). La seconde fois, avec la supervision et son tableau ouvert dans un navigateur :
 
 | Mesure | Sans supervision | Avec |
 |---|---|---|
