@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
@@ -148,11 +150,29 @@ public class SagaPod(
             builder.UseSetting(key, value);
         }
 
+        builder.ConfigureTestServices(collection => collection.AddSingleton<IStartupFilter, LocalPortFromHostHeader>());
         if (services is not null)
         {
             builder.ConfigureTestServices(services);
         }
     }
+}
+
+/// <summary>
+/// Le serveur de test n'ouvre pas de vrai port : la connexion n'a pas de port local.
+/// On le reprend de l'en-tête Host pour simuler les deux ports de Kestrel (sondes et gestion).
+/// </summary>
+public sealed class LocalPortFromHostHeader : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((HttpContext context, RequestDelegate nextMiddleware) =>
+        {
+            context.Connection.LocalPort = context.Request.Host.Port ?? 80;
+            return nextMiddleware(context);
+        });
+        next(app);
+    };
 }
 
 /// <summary>Messages des autres services, et attente d'un résultat.</summary>
