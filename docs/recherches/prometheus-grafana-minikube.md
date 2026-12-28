@@ -2,7 +2,7 @@
 
 ## Question
 
-Comment voir ce que fait GoodFood (requêtes, erreurs, temps de réponse, copies, commandes, paiements) et être prévenu d'un incident, dans un cluster de 6 144 Mio, avec Prometheus et Grafana, que demande le [cadrage](../cadrage-poc.md) ? Recherche et essais du 27/12/2026, pour GF-77, GF-78 et GF-79. Le choix est dans le [livret](../livret-scrum.md) (D-53), le mode d'emploi dans [`infra/monitoring/`](../../infra/monitoring/README.md).
+Comment voir ce que fait GoodFood (requêtes, erreurs, temps de réponse, copies, commandes, paiements) et être prévenu d'un incident, dans un cluster de 6 144 Mio, avec Prometheus et Grafana, que demande le [cadrage](../cadrage-poc.md) ? Recherche et essais des 27 et 28/12/2026, pour GF-77, GF-78 et GF-79. Le choix est dans le [livret](../livret-scrum.md) (D-53), le mode d'emploi dans [`infra/monitoring/`](../../infra/monitoring/README.md).
 
 ## Réponse
 
@@ -62,6 +62,8 @@ Nos images attendent d'habitude 14 jours après leur sortie. Grafana 13.4.1 n'en
 
 Et la supervision elle-même : avec une image de Grafana qui n'existe pas, son installation échoue au bout de 5 minutes en montrant la cause, pendant que GoodFood répond (307 demandes sur 307) et qu'Order se redéploie. Après un arrêt du cluster, tout revient en 59 s, anciennes mesures comprises.
 
+Le 28/12, avec la Saga et Redis, le tableau est resté ouvert une heure, un pic de midi au début : 3 840 demandes de mesures, aucun panneau en erreur. Grafana prend 304 Mio au plus (limite 512) et Prometheus 105 (limite 320), stables une fois le pic passé ; le nœud, 3 732 Mio au plus. « Commandes à reprendre à la main » est passée à ALERTE pendant le pic, avec de vraies mesures de la Saga, puis à OK toute seule, un quart d'heure après le dernier cas.
+
 Des règles écrites pour Prometheus plutôt que dans Grafana : `promtool` rejoue leurs cas d'essai sans cluster, à chaque PR.
 
 ## Sources
@@ -76,8 +78,8 @@ Lues le 27/12/2026.
 
 ## Limites
 
-- Essayé sur un seul PC, sous Linux, sans la Saga ni Delivery : leurs mesures et l'alerte « Commandes à reprendre à la main » ne sont essayées qu'avec des valeurs inventées.
-- Le tableau n'est pas resté ouvert plus de 15 minutes, et la mémoire est mesurée sur moins d'une heure. Prometheus garde en mémoire ses mesures les plus récentes avant de les ranger sur le disque : il montera encore un peu (`DÉDUIT` de sa documentation).
+- Essayé sur un seul PC, sous Linux, sans Delivery : ses mesures ne sont essayées qu'avec des valeurs inventées.
+- Le tableau n'est pas resté ouvert plus d'une heure (28/12). Prometheus garde en mémoire ses mesures les plus récentes, environ deux heures, avant de les ranger sur le disque : il peut monter encore un peu (`DÉDUIT` de sa documentation).
 - Les bases n'ont pas de mesures à elles : on ne voit que leur processeur et leur mémoire.
 - Les versions et les failles sont celles du 27/12/2026.
 

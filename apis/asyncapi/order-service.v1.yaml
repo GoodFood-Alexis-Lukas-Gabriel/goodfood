@@ -77,7 +77,7 @@ channels:
     description: |
       File d'Order Service, liée à l'exchange goodfood.commands par les routing keys
       order.cancel et order.complete. Erreur passagère : order-service.commands.retry (délai, puis
-      retour dans la file). Après 3 essais ou message non traitable : order-service.commands.dlq,
+      retour dans la file). Après 3 nouveaux essais ou message non traitable : order-service.commands.dlq,
       par l'exchange goodfood.dlx.
     messages:
       cancelOrder:
