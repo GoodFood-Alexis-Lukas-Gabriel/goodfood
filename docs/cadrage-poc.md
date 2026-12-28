@@ -149,7 +149,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-12 | Observabilité | SB | 8,5 | 3 → 4 |
 | EP-13 | Démonstration | Équipe | 5,5 | 4 |
 
-Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception : Notification (EP-09) n'attend pas GF-76, mais passe après les autres tickets du développeur Spring Boot (D-46). GF-100 attend les messages d'Order et de Delivery.
+Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception : Notification (EP-09) n'attend pas GF-76, mais passe après les autres tickets du développeur Spring Boot (D-46). GF-100 est écrit côté Notification ; ses e-mails partiront quand Order et Delivery publieront leurs messages.
 
 ### 7.3 EP-00 — Pilotage et Scrum
 

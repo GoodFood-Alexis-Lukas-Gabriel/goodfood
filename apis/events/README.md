@@ -21,7 +21,7 @@ conventions (exchanges, routing keys, retries, DLQ) et qui envoie quoi à qui so
 | [`delivery-created.v1.schema.json`](delivery-created.v1.schema.json) | `DeliveryCreated` | Delivery → Saga, Order | [exemple](examples/delivery-created.v1.json) |
 | [`delivery-failed.v1.schema.json`](delivery-failed.v1.schema.json) | `DeliveryFailed` | Delivery → Saga | [exemple](examples/delivery-failed.v1.json) |
 | [`delivery-picked-up.v1.schema.json`](delivery-picked-up.v1.schema.json) | `DeliveryPickedUp` | Delivery → Order | [exemple](examples/delivery-picked-up.v1.json) |
-| [`delivery-completed.v1.schema.json`](delivery-completed.v1.schema.json) | `DeliveryCompleted` | Delivery → Saga | [exemple](examples/delivery-completed.v1.json) |
+| [`delivery-completed.v1.schema.json`](delivery-completed.v1.schema.json) | `DeliveryCompleted` | Delivery → Saga, Notification | [exemple](examples/delivery-completed.v1.json) |
 
 Chaque schéma de message reprend l'enveloppe et décrit son `payload`.
 

@@ -28,6 +28,8 @@ public class RabbitMqConfiguration {
     public static final String DEAD_LETTER_QUEUE = EVENTS_QUEUE + ".dlq";
 
     public static final String ORDER_PLACED_ROUTING_KEY = "order.placed";
+    public static final String ORDER_CANCELLED_ROUTING_KEY = "order.cancelled";
+    public static final String DELIVERY_COMPLETED_ROUTING_KEY = "delivery.completed";
 
     public static final String RETRY_COUNT_HEADER = "x-retry-count";
     public static final String ERROR_HEADER = "x-error";
@@ -60,6 +62,8 @@ public class RabbitMqConfiguration {
                 retryQueue,
                 deadLetterQueue,
                 BindingBuilder.bind(eventsQueue).to(events).with(ORDER_PLACED_ROUTING_KEY),
+                BindingBuilder.bind(eventsQueue).to(events).with(ORDER_CANCELLED_ROUTING_KEY),
+                BindingBuilder.bind(eventsQueue).to(events).with(DELIVERY_COMPLETED_ROUTING_KEY),
                 BindingBuilder.bind(deadLetterQueue).to(deadLetters).with(DEAD_LETTER_QUEUE));
     }
 

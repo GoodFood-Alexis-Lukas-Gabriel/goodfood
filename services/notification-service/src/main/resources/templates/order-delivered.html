@@ -1,0 +1,13 @@
+<!doctype html>
+<!--/* Seulement les mots de cet e-mail : le logo, les couleurs et le cadre sont dans email-layout.html.
+       rows=~{} : rien à ajouter sous la date et le numéro. */-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email-layout :: layout(title='Votre commande est livrée', intro=~{::intro}, eventLabel='Livrée le', rows=~{}, note=~{::note})}">
+<body>
+
+<th:block th:fragment="intro">Votre commande a été livrée. Bon appétit !</th:block>
+
+<th:block th:fragment="note">Votre avis nous intéresse : répondez à cet e-mail pour nous dire ce que vous avez pensé de votre commande.</th:block>
+
+</body>
+</html>

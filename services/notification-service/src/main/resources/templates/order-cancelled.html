@@ -1,0 +1,19 @@
+<!doctype html>
+<!--/* Seulement le contenu de cet e-mail : le logo, le bandeau, le cadre et le pied sont dans email-layout.html.
+       La ligne ajoutée dans le cadre porte son propre style, couleur comprise. */-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email-layout :: layout(title='Votre commande est annulée', intro=~{::intro}, eventLabel='Annulée le', rows=~{::rows}, note=~{::note})}">
+<body>
+
+<th:block th:fragment="intro">Votre commande a été annulée : elle ne vous sera pas livrée.</th:block>
+
+<th:block th:fragment="rows">
+              <tr>
+                <td style="padding:0 18px 16px; color:#2d3436; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px;" th:text="${explanation}">Le paiement n'a pas pu être effectué.</td>
+              </tr>
+</th:block>
+
+<th:block th:fragment="note">Si un paiement apparaît quand même sur votre compte, nous vous rembourserons. Vous pouvez passer une nouvelle commande quand vous voulez.</th:block>
+
+</body>
+</html>
