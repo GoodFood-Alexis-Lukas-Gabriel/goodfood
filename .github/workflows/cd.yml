@@ -153,8 +153,9 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # No request may fail right after a deployment (docs/test-strategy.md). It does not
-      # wait for new replicas: this cluster has no room for them (infra/helm/values-cd.yaml).
+      # No request may fail right after a deployment, and every order must be paid exactly
+      # once (docs/test-strategy.md). It does not wait for new replicas: this cluster has no
+      # room for them (infra/helm/values-cd.yaml).
       - name: Play a small load
         run: bash tests/performance/run-lunch-peak.sh --short
 

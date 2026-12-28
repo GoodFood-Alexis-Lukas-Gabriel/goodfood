@@ -431,7 +431,7 @@ FodyWeavers.xsd
 # Modules Java : classes compilées, paquet et rapports de Maven
 target/
 
-# Test de charge : rapport, mesures et relevé des copies de l'essai (run-lunch-peak.sh)
+# Test de charge : fichiers de l'essai (run-lunch-peak.sh)
 tests/performance/results/
 
 # Claude Code : réglages et notes personnels d'un membre
