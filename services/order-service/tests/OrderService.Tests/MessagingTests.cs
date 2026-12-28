@@ -28,6 +28,9 @@ public enum Fault
 
     /// <summary>Erreur passagère à chaque essai (base injoignable…).</summary>
     AlwaysFail,
+
+    /// <summary>Le traitement dure jusqu'à ce que le test retire la panne (base lente…).</summary>
+    HeldUntilRemoved,
 }
 
 /// <summary>Enveloppe le vrai traitement pour y injecter des pannes, message par message.</summary>
@@ -37,6 +40,11 @@ public class FaultyHandler(OrderMessageHandler real, ConcurrentDictionary<Guid, 
     public async Task<HandlingOutcome> HandleAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
         calls.AddOrUpdate(envelope.EventId, 1, (_, n) => n + 1);
+        while (faults.TryGetValue(envelope.EventId, out var current) && current == Fault.HeldUntilRemoved)
+        {
+            await Task.Delay(50, cancellationToken);
+        }
+
         faults.TryGetValue(envelope.EventId, out var fault);
         if (faults.ContainsKey(envelope.EventId) && fault == Fault.AlwaysFail)
         {
@@ -107,6 +115,22 @@ public class MessagingFactory : OrderApiFactoryBase, IAsyncLifetime
 
     public OrderDbContext NewDbContext() => Services.CreateScope().ServiceProvider.GetRequiredService<OrderDbContext>();
 
+    /// <summary>Coupe RabbitMQ sans arrêter son conteneur, qui changerait de port en repartant.</summary>
+    public Task StopRabbitMqAsync() => RabbitMqCtlAsync("stop_app");
+
+    /// <summary>Relance RabbitMQ et attend la connexion du test, que le client rétablit seul.</summary>
+    public async Task StartRabbitMqAsync()
+    {
+        await RabbitMqCtlAsync("start_app");
+        await MessagingTests.EventuallyAsync(() => Task.FromResult(Channel.IsOpen ? "ouvert" : null), "canal du test rétabli");
+    }
+
+    private async Task RabbitMqCtlAsync(string command)
+    {
+        var result = await _rabbit.ExecAsync(["rabbitmqctl", command]);
+        Assert.True(result.ExitCode == 0, $"rabbitmqctl {command} : {result.Stderr}");
+    }
+
     async Task IAsyncLifetime.DisposeAsync()
     {
         await Channel.DisposeAsync();
@@ -122,7 +146,7 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    private static async Task<T> EventuallyAsync<T>(Func<Task<T?>> probe, string what)
+    internal static async Task<T> EventuallyAsync<T>(Func<Task<T?>> probe, string what)
     {
         var deadline = DateTime.UtcNow + Timeout;
         while (DateTime.UtcNow < deadline)
@@ -152,7 +176,7 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
         return (await response.Content.ReadFromJsonAsync<OrderResponse>())!;
     }
 
-    private static MessageEnvelope Command(string type, Guid orderId, object payload, Guid? eventId = null, int version = 1) => new(
+    internal static MessageEnvelope Command(string type, Guid orderId, object payload, Guid? eventId = null, int version = 1) => new(
         eventId ?? Guid.NewGuid(), type, version, "saga-parcours", orderId, DateTimeOffset.UtcNow,
         JsonSerializer.SerializeToElement(payload, MessageEnvelope.Json));
 
@@ -166,7 +190,7 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
     private Task PublishEventAsync(MessageEnvelope envelope, string routingKey) =>
         SendRawAsync(envelope.ToUtf8Bytes(), routingKey, RabbitMqTopology.Properties(envelope), RabbitMqTopology.EventsExchange);
 
-    private static MessageEnvelope PaymentAuthorized(Guid orderId) =>
+    internal static MessageEnvelope PaymentAuthorized(Guid orderId) =>
         Command("PaymentAuthorized", orderId, new { paymentId = Guid.NewGuid() });
 
     private static MessageEnvelope DeliveryCreated(Guid orderId) =>

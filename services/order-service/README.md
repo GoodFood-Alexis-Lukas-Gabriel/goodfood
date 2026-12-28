@@ -138,6 +138,10 @@ commande est annulée (pour Notification, D-26).
     `RabbitMq__MaxRetries` nouveaux essais (3 par défaut), il part en DLQ, avec `x-retry-count`.
 - **Accusés manuels** : un message n'est retiré de la file qu'une fois traité, recopié dans
   `.retry` ou recopié dans `.dlq` (copie confirmée par le broker).
+- **Coupure de RabbitMQ** : l'écoute des deux files et l'envoi réessaient toutes les
+  `RabbitMq__ReconnectDelayMilliseconds` (5 s par défaut) et reprennent au retour du broker, sans
+  redémarrer le service (GF-115). Le journal le dit : « Consommation de … interrompue », puis
+  « démarrée ».
 - Sans broker (`RabbitMq__Enabled=false`), le service démarre, et les messages restent dans
   l'outbox. `/health/ready` ne dépend pas de RabbitMQ.
 
@@ -288,6 +292,7 @@ L'adresse de Catalog (`catalog.baseUrl`) est celle du Service Kubernetes de Cata
 | Contrats des messages (`EventContractTests`) | Tous les exemples de `apis/events/` respectent leurs schémas, et chaque schéma de message a son exemple ; le `OrderPlaced` produit par Order aussi ; une enveloppe incomplète est refusée | — |
 | Intégration (`Category=Integration`) | Migrations sur base vierge, relecture d'une commande, de ses lignes et de ses adresses, contraintes de la base, suppression en cascade, API sur la vraie base, 8 requêtes simultanées avec la même clé qui ne créent qu'une commande | Docker (Testcontainers, `postgres:17-alpine`) |
 | Messages (`MessagingTests`, `Category=Integration`) | `OrderPlaced` publié avec son enveloppe et sa corrélation ; `CancelOrder` et `CompleteOrder` appliqués ; `PaymentAuthorized`, `DeliveryCreated`, `DeliveryPickedUp` suivis jusqu'à la livraison, événement en retard ou après annulation ignoré, événement incomplet en DLQ ; doublon traité une fois ; message revu après un crash avant l'accusé, non réappliqué ; DLQ pour un message illisible, une commande inconnue, une version inconnue, une transition impossible ; DLQ après 3 nouveaux essais | Docker (PostgreSQL et `rabbitmq:4-management-alpine`) |
+| Coupure (`ReconnectionTests`, `Category=Integration`) | RabbitMQ arrêté puis relancé, au repos ou pendant le traitement de messages : `OrderPlaced` resté dans l'outbox envoyé, les deux files écoutées de nouveau | Docker (PostgreSQL et `rabbitmq:4-management-alpine`) |
 
 ## Suite
 

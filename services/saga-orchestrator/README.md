@@ -59,8 +59,14 @@ Noms des files et routing keys : [`apis/asyncapi/saga-orchestrator.v1.yaml`](../
   puis va dans la DLQ.
 - **Envoi** : `OutboxPublisher` publie les lignes de `outbox_messages` avec confirmation du broker
   et l'option `mandatory`. Une commande qu'aucune file n'écoute (Payment ou Delivery pas encore
-  déployés) n'est pas perdue : le broker la renvoie, elle reste dans l'outbox et repart au tour
-  suivant.
+  déployés) n'est pas perdue : le broker la renvoie et elle reste dans l'outbox. Les autres
+  commandes de ce service attendent avec elle le passage suivant (`RabbitMq__OutboxPollMilliseconds`),
+  sans retenir celles des autres services.
+- **Coupure de RabbitMQ** : les commandes attendent dans l'outbox, les événements non acquittés
+  dans la file. L'écoute et l'envoi réessaient toutes les
+  `RabbitMq__ReconnectDelayMilliseconds` (5 s par défaut) et reprennent au retour du broker, sans
+  redémarrer le service (GF-115). Le journal le dit : « Consommation de … interrompue », puis
+  « démarrée ».
 - **Délais** : `DeadlineWatcher` relit toutes les `Saga__DeadlineCheckInterval` les sagas dont
   l'échéance est passée (`FOR UPDATE SKIP LOCKED`, par lots de 20), et renvoie la commande ou
   conclut (`OnDeadline`).
@@ -102,6 +108,7 @@ Voir [`env.example`](env.example) :
 | `RabbitMq__MaxRetries` | Nouveaux essais d'un message en échec passager, avant la DLQ | `3` |
 | `RabbitMq__RetryDelayMilliseconds` | Délai avant un nouvel essai (TTL de la file `.retry`) | `5000` |
 | `RabbitMq__OutboxPollMilliseconds` | Intervalle entre deux lectures de l'outbox | `1000` |
+| `RabbitMq__ReconnectDelayMilliseconds` | Attente avant de retenter une connexion au broker | `5000` |
 | `Metrics__Port` | Port de gestion, le seul qui sert `/metrics` | `8081` |
 
 Une valeur hors bornes (par exemple `Saga__MaxAttempts=0`) empêche le service de démarrer.
@@ -181,6 +188,7 @@ du service s'appliquent. Plusieurs répliques sont sûres (GF-43).
 | Codes et délais (`SagaCodesTests`) | Codes des états, longueur des raisons d'échec, délais par défaut et bornes | — |
 | PostgreSQL (`PostgresSagaTests`, `Category=Integration`) | Migrations sur base vierge ; état, échéance et adresses relus ; reprise après redémarrage depuis la base ; état stocké en clair ; état inconnu refusé ; recherche des délais dépassés | Docker (Testcontainers, `postgres:17-alpine`) |
 | Contrats (`MessageContractTests`) | Chaque commande envoyée respecte son schéma de `apis/events/` ; les exemples des schémas se lisent ; chaque routing key du code figure dans `saga-orchestrator.v1.yaml` | — |
-| Messagerie (`SagaMessagingTests`, `Category=Integration`) | Flux nominal, une commande par étape ; paiement refusé ; paiement muet relancé avec le même `eventId` puis annulation ; livraison impossible ; `PaymentAuthorized` et `OrderPlaced` reçus deux fois ; commande sans file d'écoute gardée dans l'outbox ; DLQ pour un message illisible, sans Saga, en version 2 ou sans adresse de livraison ; métriques comptées et servies sur le seul port de gestion | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
+| Messagerie (`SagaMessagingTests`, `Category=Integration`) | Flux nominal, une commande par étape ; paiement refusé ; paiement muet relancé avec le même `eventId` puis annulation ; livraison impossible ; `PaymentAuthorized` et `OrderPlaced` reçus deux fois ; commande sans file d'écoute gardée dans l'outbox ; plus d'un lot de commandes pour un service absent : celles des autres services partent, les siennes partent dès qu'il déclare sa file ; DLQ pour un message illisible, sans Saga, en version 2 ou sans adresse de livraison ; métriques comptées et servies sur le seul port de gestion | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
 | Inbox (`SagaInboxTests`, `Category=Integration`) | Même `eventId` traité deux fois, à la suite ou par deux consommateurs en même temps : une seule commande ; deux événements différents d'une même Saga en même temps : traités l'un après l'autre ; message refusé non gardé | Docker (`postgres:17-alpine`) |
 | Pods (`SagaPodTests`, `Category=Integration`) | Message redonné par RabbitMQ après l'arrêt d'un pod avant l'acquittement : ignoré, un seul paiement ; pod relancé qui envoie l'outbox et continue ; délai passé pendant l'arrêt traité au redémarrage ; deux pods sur les mêmes sagas : chaque commande une fois par essai | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
+| Coupure (`SagaReconnectionTests`, `Category=Integration`) | RabbitMQ arrêté puis relancé, au repos ou pendant le traitement d'un événement : commande restée dans l'outbox envoyée, événements écoutés de nouveau | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
