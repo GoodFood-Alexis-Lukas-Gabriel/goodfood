@@ -2,7 +2,7 @@
 
 ![Notre cluster Minikube, un seul nœud. En haut, le control plane : etcd, Controller Manager, Scheduler. Au milieu, l'API Server. En bas, le worker : metrics-server, kubelet, kube-proxy, puis les pods et le Service d'Order. Six étapes numérotées suivent une mise à jour ; des flèches rouges montrent un pod qui tombe et que Kubernetes remplace. À droite, ce qui changerait avec plusieurs nœuds.](kubernetes-components.png)
 
-Source du dessin : [schemas.html](schemas.html#kubernetes-components). État du dépôt au 27/12/2026.
+Source du dessin : [schemas.html](schemas.html#kubernetes-components). État du dépôt au 28/12/2026.
 
 **Le message :** on écrit l'état voulu, et Kubernetes y ramène la réalité tout seul.
 
@@ -75,20 +75,14 @@ Avec les réglages par défaut, au bout de cinq minutes environ : Kubernetes att
 
 ## Pour montrer ces deux cas en direct
 
-- **Le pod qui tombe :** `kubectl delete pod <nom>`, avec `kubectl get pods --watch` dans un autre terminal. L'ordre arrive alors directement à l'API Server, sans venir du kubelet ; la suite est la même.
+- **Le pod qui tombe :** `kubectl delete pod <nom>`, avec `kubectl get pods --watch` dans un autre terminal. L'ordre arrive alors directement à l'API Server, sans venir du kubelet ; la suite est la même. Pour montrer aussi qu'aucune commande n'est perdue : `bash tests/resilience/run-failures.sh order-pod` ([mode d'emploi](../../tests/resilience/README.md)).
 - **La mise à jour :** donner une étiquette d'image nouvelle, celle du commit, que la CD publie. Avec la même étiquette `dev`, le Deployment ne change pas et aucun pod n'est remplacé (`DÉDUIT` du chart d'Order et de la documentation des Deployments).
 - **Un pod de plus passera :** Helm lance d'abord un Job de migration de la base. S'il échoue, la mise à jour s'arrête et l'ancienne version reste.
-- **La montée en charge :** `bash tests/performance/run-lunch-peak.sh`, avec `kubectl get hpa -n <namespace> --watch` dans un autre terminal ([mode d'emploi](../../tests/performance/README.md)). Un pod de plus n'arrive pas tout de suite : metrics-server mesure toutes les 15 secondes, le HPA compare au même rythme, puis le pod doit démarrer. Au pic, le 3e Catalog est prêt après une quarantaine de secondes (mesuré le 26/12/2026).
+- **La montée en charge :** `bash tests/performance/run-lunch-peak.sh`, avec `kubectl get hpa -n <namespace> --watch` dans un autre terminal ([mode d'emploi](../../tests/performance/README.md)). Un pod de plus n'arrive pas tout de suite : metrics-server mesure toutes les 15 secondes, le HPA compare au même rythme, puis le pod doit démarrer. Aujourd'hui, seule la gateway passe à deux copies : depuis qu'il garde ses cartes en cache, Catalog n'en a plus besoin à ce pic ([limites](../../tests/performance/README.md#limites), GF-116).
 
-## Ce qui est « prévu », et ce qui lève la marque
+## Ce qui est « prévu »
 
-Tout ce qui est en trait plein a déjà tourné sur notre cluster. Un seul élément manque :
-
-| Élément | Ce qui manque au 27/12/2026 | La marque tombe quand |
-|---|---|---|
-| Un pod qui tombe et revient | À montrer (GF-81) | la démonstration a été jouée une fois |
-
-Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).
+Plus rien : tout ce qui est dans notre cluster a déjà tourné. Le panneau de droite, avec plusieurs nœuds, est une explication : le POC ne le fait pas.
 
 ## Preuves dans le dépôt
 
@@ -101,7 +95,7 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | Pods et Service d'Order, tests de santé, Job de migration | Chart `infra/helm/charts/order-service/` ; même run, étape « Cluster state » : Order à `1/1 Running` |
 | Client par la gateway | Pendant le test de charge du 26/12, 661 commandes sont passées par la gateway : [mesures](../recherches/load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux) |
 | metrics-server et HPA | Au même test, Catalog est passé de un à trois pods et la gateway de un à deux, puis tout est revenu à un : [sortie de `kubectl`](../captures/autoscaling/kubectl-hpa-and-pods.txt), [courbes](../captures/autoscaling/k6-lunch-peak-curves.png) |
-| Pod qui tombe et revient | « Démontrer la résilience » : [qualité et exploitation](../qualite-exploitation.md#tâche--démontrer-la-résilience) §3 |
+| Pod qui tombe et revient | [Run de la CD du 28/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52225966042), étape « Break services and check that they recover » : le pod d'Order est supprimé pendant que des commandes partent, le nouveau est prêt 5 secondes plus tard. Le script et ses autres pannes : [tests/resilience](../../tests/resilience/README.md) |
 
 ## Sources sur Kubernetes
 

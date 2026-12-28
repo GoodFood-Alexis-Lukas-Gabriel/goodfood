@@ -2,7 +2,7 @@
 
 ![Une boucle de huit phases : planifier, coder, construire, tester, publier, déployer, exploiter, surveiller. Chaque phase montre le métier qui agit et son contrôle de sécurité. Une alerte ou une faille ramène à la planification.](devsecops-lifecycle.png)
 
-Source du dessin : [schemas.html](schemas.html#devsecops-lifecycle). État du dépôt au 27/12/2026.
+Source du dessin : [schemas.html](schemas.html#devsecops-lifecycle). État du dépôt au 28/12/2026.
 
 **Le message :** la sécurité n'est pas une étape à la fin. Chaque phase a son contrôle, et ce qu'on apprend en exploitation ramène au début.
 
@@ -71,7 +71,7 @@ Dependabot lève une alerte et ouvre une pull request de correction, qui repasse
 Elle ne bloque pas : Trivy est réglé pour ignorer les failles sans correctif (`ignore-unfixed`). Bloquer arrêterait l'équipe sans rien réparer. La limite : la faille n'apparaît pas non plus dans le rapport complet.
 
 **« Qu'est-ce qui tourne vraiment aujourd'hui ? »**
-Les huit. À chaque fusion dans `dev`, l'image de chaque service est construite, scannée, puis installée sur un cluster Minikube neuf ([run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108)). Une limite connue : Sonar ne lit pas encore notre code C# (détail dans [tests-in-pipeline.md](tests-in-pipeline.md#questions-probables-du-jury)). Prometheus et Grafana s'installent à la suite, avec quatre alertes. Trois ont été provoquées exprès dans un cluster d'essai ([recherche](../recherches/prometheus-grafana-minikube.md#les-alertes-provoquées-dans-un-cluster-dessai)) ; la quatrième, sur les commandes que la Saga n'a pas su finir, n'est essayée qu'avec des mesures inventées. Elles s'allument sur un écran : personne n'est prévenu s'il ne le regarde pas. Reste une recette du parcours complet : il lui faut Delivery, pas encore déployé.
+Les huit. À chaque fusion dans `dev`, l'image de chaque service est construite, scannée, puis installée sur un cluster Minikube neuf ([run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108)). Une limite connue : Sonar ne lit pas encore notre code C# (détail dans [tests-in-pipeline.md](tests-in-pipeline.md#questions-probables-du-jury)). Prometheus et Grafana s'installent à la suite, avec quatre alertes. Trois ont été provoquées exprès dans un cluster d'essai ([recherche](../recherches/prometheus-grafana-minikube.md#les-alertes-provoquées-dans-un-cluster-dessai)) ; la quatrième, sur les commandes que la Saga n'a pas su finir, s'est allumée pendant un pic de midi le 28/12, car Delivery n'est pas encore installé. Elles s'allument sur un écran : personne n'est prévenu s'il ne le regarde pas. Reste une recette du parcours complet : il lui faut Delivery, pas encore déployé.
 
 **« Et en production ? »**
 Le POC s'arrête à la recette, sur un cluster local, sans cloud. En production, la boucle serait la même, avec un environnement de plus et un test d'intrusion, que notre stratégie de tests réserve à ce moment-là (§9).
