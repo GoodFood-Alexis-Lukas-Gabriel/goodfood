@@ -3,8 +3,9 @@ info:
   title: GoodFood Notification Service, messages RabbitMQ
   version: 1.0.0
   description: |
-    Ce que Notification Service consomme (GF-61, 23/12/2026). Il ne publie rien. Conventions
-    communes (exchanges, files, retries, DLQ, enveloppe) : apis/asyncapi/README.md.
+    Ce que Notification Service consomme (GF-61, 23/12/2026 ; GF-100, 28/12/2026). Il ne publie
+    rien. Conventions communes (exchanges, files, retries, DLQ, enveloppe) :
+    apis/asyncapi/README.md.
 
 defaultContentType: application/json
 
@@ -19,13 +20,17 @@ channels:
   notificationEvents:
     address: notification-service.events
     description: |
-      File de Notification Service, liée à l'exchange goodfood.events par la routing key
-      order.placed. Erreur passagère : notification-service.events.retry (délai, puis retour dans
-      la file). Après 3 nouveaux essais ou message non traitable : notification-service.events.dlq,
-      par l'exchange goodfood.dlx.
+      File de Notification Service, liée à l'exchange goodfood.events par les routing keys
+      order.placed, order.cancelled et delivery.completed. Erreur passagère :
+      notification-service.events.retry (délai, puis retour dans la file). Après 3 nouveaux essais
+      ou message non traitable : notification-service.events.dlq, par l'exchange goodfood.dlx.
     messages:
       orderPlaced:
         $ref: '#/components/messages/OrderPlaced'
+      orderCancelled:
+        $ref: '#/components/messages/OrderCancelled'
+      deliveryCompleted:
+        $ref: '#/components/messages/DeliveryCompleted'
     bindings:
       amqp:
         is: queue
@@ -44,6 +49,22 @@ operations:
     messages:
       - $ref: '#/channels/notificationEvents/messages/orderPlaced'
 
+  receiveOrderCancelled:
+    action: receive
+    channel:
+      $ref: '#/channels/notificationEvents'
+    summary: Commande annulée, publiée par Order Service (routing key order.cancelled).
+    messages:
+      - $ref: '#/channels/notificationEvents/messages/orderCancelled'
+
+  receiveDeliveryCompleted:
+    action: receive
+    channel:
+      $ref: '#/channels/notificationEvents'
+    summary: Commande livrée, publiée par Delivery Service (routing key delivery.completed).
+    messages:
+      - $ref: '#/channels/notificationEvents/messages/deliveryCompleted'
+
 components:
   messages:
     OrderPlaced:
@@ -55,3 +76,21 @@ components:
         - name: commande-lille
           payload:
             $ref: '../events/examples/order-placed.v1.json'
+    OrderCancelled:
+      name: OrderCancelled
+      title: Commande annulée
+      payload:
+        $ref: '../events/order-cancelled.v1.schema.json'
+      examples:
+        - name: paiement-refuse
+          payload:
+            $ref: '../events/examples/order-cancelled.v1.json'
+    DeliveryCompleted:
+      name: DeliveryCompleted
+      title: Livraison confirmée
+      payload:
+        $ref: '../events/delivery-completed.v1.schema.json'
+      examples:
+        - name: livree
+          payload:
+            $ref: '../events/examples/delivery-completed.v1.json'

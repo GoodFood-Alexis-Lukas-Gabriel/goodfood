@@ -225,7 +225,7 @@ plusieurs pods.
   cite son voisin par son nom de fichier.
   `com.networknt:json-schema-validator` 3.0.9 (Jackson 3) les valide, en portée
   `test`, sans réseau : il demande `order-placed`, `envelope` et `address` par leur
-  URL (essayé le 23/12). Le code : `OrderEventContractTest#orderPlacedSchema`. Sans
+  URL (essayé le 23/12). Le code : `OrderEventContractTest#eventSchema`. Sans
   `formatAssertionsEnabled`, une date invalide passe.
 - Les tests lisent `apis/events/` à la racine du dépôt. Le contexte de l'image
   est le dossier du service : construire l'image sans les tests.
