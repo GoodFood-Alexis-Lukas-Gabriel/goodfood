@@ -18,7 +18,8 @@ bash tests/performance/run-lunch-peak.sh
 
 **Avant une démonstration, jouer la charge d'abord, préparer les commandes à montrer ensuite.** Un essai complet passe
 environ 660 commandes avec le compte `demo-client`, et la liste de ses commandes n'en montre que 50 : une commande passée
-avant l'essai n'y est plus.
+avant l'essai n'y est plus. Ce premier essai met aussi Catalog en route : juste après un démarrage du cluster, le début du pic
+peut être plus lent. Ne plus arrêter le cluster ensuite. `--short` envoie trop peu de requêtes pour cela.
 
 L'essai complet dure 5 min 30, puis le script attend que Catalog et la gateway reviennent à une copie, 5 minutes au plus.
 Avec `--short`, il dure 20 secondes et passe une vingtaine de commandes : c'est ce que la CD joue après chaque déploiement.
@@ -64,8 +65,8 @@ La dernière ligne dit « Essai au vert » ou « Essai au rouge ».
 Un contrôle de départ peut aussi refuser, avec le code 3 : rien n'a alors été lancé.
 
 **Les temps de réponse s'affichent toujours**, au rouge comme au vert. Une ligne « TROP LENT » dit ce qui a dépassé la limite.
-Pour comparer : 95 % des réponses arrivent en 181 ms pour la carte, en 56 ms pour une commande
-([mesures du 26/12/2026](../../docs/recherches/kubernetes-autoscaling.md#le-temps-de-réponse-pendant-que-les-copies-arrivent)).
+Pour comparer : 95 % des réponses arrivent en 10 ms pour la carte et 17 ms pour une commande quand le cluster a déjà servi un
+pic, en 161 et 89 ms juste après son démarrage ([mesures des 27 et 28/12/2026](../../docs/recherches/kubernetes-autoscaling.md#le-temps-de-réponse-pendant-que-les-copies-arrivent)).
 
 **Les visites et commandes pas parties**, faute de visiteur libre, s'affichent sans mettre l'essai au rouge. Au-dessus de zéro,
 la charge a été un peu plus faible que prévu.

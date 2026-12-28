@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SagaOrchestrator.Data;
 using SagaOrchestrator.Domain;
 using SagaOrchestrator.Messaging;
+using SagaOrchestrator.Observability;
 
 var builder = WebApplication.CreateBuilder(args);
 var migrateOnly = args.Contains("migrate");
@@ -20,6 +21,7 @@ if (!migrateOnly)
 }
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSagaMetrics();
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<SagaDbContext>(tags: ["ready"]);
 
@@ -36,9 +38,11 @@ if (migrateOnly)
     return;
 }
 
-// La Saga n'a pas d'API : elle écoute RabbitMQ. Seules les sondes de santé sont exposées,
-// sans jeton : « live » dit que le processus répond, « ready » qu'il joint sa base.
-// « ready » ne dépend pas de RabbitMQ : sans lui, les commandes attendent dans l'outbox.
+// La Saga n'a pas d'API : elle écoute RabbitMQ. Seules les sondes de santé (port 8080) et les
+// métriques (port de gestion, 8081) sont exposées, sans jeton, à Kubernetes et à Prometheus.
+// « live » dit que le processus répond, « ready » qu'il joint sa base. « ready » ne dépend pas
+// de RabbitMQ : sans lui, les commandes attendent dans l'outbox.
+app.UseSagaMetricsEndpoint(SagaMetrics.Port(app.Configuration));
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") });
 

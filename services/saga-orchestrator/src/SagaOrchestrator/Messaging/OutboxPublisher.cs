@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using RabbitMQ.Client.Exceptions;
 using SagaOrchestrator.Data;
+using SagaOrchestrator.Observability;
 
 namespace SagaOrchestrator.Messaging;
 
@@ -23,6 +24,7 @@ public class OutboxPublisher(
     RabbitMqConnection broker,
     RabbitMqOptions options,
     TimeProvider clock,
+    SagaMetrics metrics,
     ILogger<OutboxPublisher> logger) : BackgroundService
 {
     public const int BatchSize = 20;
@@ -99,6 +101,7 @@ public class OutboxPublisher(
             }
 
             message.MarkPublished(clock.GetUtcNow());
+            metrics.MessagePublished(envelope.EventType);
             published++;
             logger.LogInformation(
                 "{EventType} envoyé : eventId {EventId}, commande {OrderId}, corrélation {CorrelationId}",

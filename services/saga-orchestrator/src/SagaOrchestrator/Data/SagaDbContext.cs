@@ -23,6 +23,8 @@ public class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbContext(
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Les noms de colonnes des contraintes ci-dessous viennent de la convention snake_case (SagaDatabase).
@@ -77,6 +79,15 @@ public class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbContext(
 
             // Les messages à publier, du plus ancien au plus récent (OutboxPublisher).
             message.HasIndex(m => m.OccurredAt).HasFilter("published_at IS NULL");
+        });
+
+        modelBuilder.Entity<ProcessedMessage>(processed =>
+        {
+            processed.ToTable("processed_messages");
+            // La clé primaire sur eventId empêche de traiter deux fois le même message, même en parallèle.
+            processed.HasKey(m => m.EventId);
+            processed.Property(m => m.EventId).ValueGeneratedNever();
+            processed.Property(m => m.EventType).HasMaxLength(50);
         });
     }
 }

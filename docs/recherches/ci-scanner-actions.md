@@ -80,7 +80,7 @@ Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusio
 - **`dotnet/sdk` 11.0 (#70, #71) : à refuser.** Le `global.json` des services demande .NET 10. Essayé sur Catalog : l'image ne se construit plus (« A compatible .NET SDK was not found. Requested SDK version: 10.0.100 »), et la CD de `dev` serait passée au rouge.
 - **`Microsoft.Bcl.Cryptography` 11.0.1 (#67, #77) : à refuser.** Ce paquet n'est là que pour corriger CVE-2026-128145, et la 10.0.16 la corrige déjà ([avis](https://github.com/advisories/GHSA-jhxf-6qff-p2jg)). La 11 accepte `net10.0`, mais elle mélangerait deux générations de .NET sans rien apporter.
 - **`uv` 0.14.0 (#72) : à attendre.** Publiée le 17/12, elle n'a pas 14 jours. Elle se change en même temps que `pipx install uv==…` dans `ci.yml`, que la PR ne touche pas.
-- **`coverlet.collector` dans la Saga (#78) : à attendre**, elle créerait un conflit avec la PR #53, encore ouverte.
+- **`coverlet.collector` dans la Saga (#78) : à attendre**, elle créerait un conflit avec la PR #53, alors encore ouverte (fusionnée le 28/12).
 
 **Réponse retenue pour .NET, et pour Java avant que le cas se présente** : une règle `ignore` limitée aux versions majeures (`update-types: ["version-update:semver-major"]`), pour les images `dotnet/*` et `eclipse-temurin` et pour les paquets NuGet qui portent le numéro de .NET (ligne « Montées de .NET et de Java » de [consignes-et-decisions.md](../consignes-et-decisions.md)). Lu dans le code de Dependabot (`b6ba589`, 23/12/2026), car la doc ne le dit pas :
 
@@ -228,7 +228,7 @@ PostgreSQL et RabbitMQ sont à la dernière version de leur branche (17 et 4.4) 
 
 ## Limites
 
-- 27/12/2026 : Dependabot n'a pas encore été vu sur l'écriture en deux lignes de Keycloak ; seul son code a été lu. Keycloak numérote aussi ses images refaites (`26.8.4-1`, `26.8.4-2`) : une PR pourrait proposer `26.8.5-1` au lieu de `26.8.5`, la même version de Keycloak (`DÉDUIT`).
+- 27/12/2026 : Dependabot lit aussi l'écriture en deux lignes de Keycloak (journal du run 52154663771 : « No update needed for keycloak/keycloak 26.8.4 »). Mais Keycloak numérote ses images refaites (`26.8.4-1`, `26.8.4-2`) : une PR pourrait proposer `26.8.5-1` au lieu de `26.8.5`, la même version de Keycloak (`DÉDUIT`).
 - Dans la CI, Gitleaks ne lit ni les commits remplacés par un push forcé ou d'une branche effacée, ni les fichiers binaires. Les premiers ont été lus à la main le 26/12/2026, une seule fois.
 - 27/12/2026 : une PR peut faire taire le contrôle elle-même (`.gitleaksignore`, un commentaire `gitleaks:allow`, le workflow). C'était déjà vrai avec l'action. Git ne refait pas les fusions à plus de deux parents ; le dépôt n'en a aucune.
 - 26/12/2026 : Gitleaks n'a pas de règle pour une clé Mailjet ni pour un `whsec_…`, seulement sa règle générale (`generic-api-key`), qui juge si la valeur a l'air tirée au hasard. Elle raterait environ 19 % des clés de 32 caractères hexadécimaux (`CALCULÉ` par simulation). Que les clés de Mailjet aient cette forme est `NON VÉRIFIÉ`.

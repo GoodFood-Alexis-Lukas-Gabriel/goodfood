@@ -290,7 +290,7 @@ panne comme pour un téléchargement trop long.
 
 #### RabbitMQ refuse un service
 
-Order et Payment se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
+Order, Payment et la Saga se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
 elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
 aussi avoir l'air saine. La raison est dans le
 journal de RabbitMQ, plus claire que dans celui du service. Le script la montre quand une file reste sans
@@ -367,8 +367,8 @@ bash tests/performance/run-lunch-peak.sh
 - **`TARGETS`** compare le processeur utilisé au seuil, tous les deux en pourcentage de ce que les pods
   demandent, et **`REPLICAS`** donne le nombre de copies. `<unknown>` : la première mesure n'est pas arrivée.
 - **Une copie n'arrive pas tout de suite** : le processeur est mesuré toutes les 15 secondes, puis la copie
-  doit démarrer. Au pic, la 2e gateway est prête après 10 secondes, le 3e Catalog après une quarantaine
-  (mesuré le 26/12/2026). Elles repartent après deux minutes de calme au moins.
+  doit démarrer. Au pic, la 2e gateway est prête dans les 30 premières secondes, parfois juste avant, le
+  3e Catalog après 30 à 80 secondes (essais du 26 au 28/12/2026). Elles repartent après deux minutes de calme au moins.
 - **À quoi cela ressemble** : la sortie de `kubectl` avant, pendant et après le pic, et les courbes, sont dans
   [`docs/captures/autoscaling/`](../../docs/captures/autoscaling).
 - **Une nouvelle copie ne reçoit que des connexions neuves** : un outil de charge doit rouvrir les siennes,
@@ -407,8 +407,8 @@ restent d'un lancement à l'autre.
 |---|---|---|---|
 | `ghcr-pull` | Le script, avec le jeton tapé | Tous les pods | [Le jeton GitHub](#le-jeton-github-au-premier-lancement) |
 | `keycloak-admin`, `keycloak-demo-users`, `keycloak-signing-key` | Le script, au hasard | Keycloak | [La clé et les mots de passe de Keycloak](../keycloak/README.md#la-clé-qui-signe-les-jetons) |
-| `catalog-db`, `order-db`, `payment-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
-| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
+| `catalog-db`, `order-db`, `payment-db`, `saga-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
+| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq`, `saga-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
 | `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
 | `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
 | `grafana-admin` | Le chart `infra/monitoring`, au hasard | Grafana, et une personne pour l'ouvrir | L'effacer, puis relancer [le script](../monitoring/README.md#installer) |
