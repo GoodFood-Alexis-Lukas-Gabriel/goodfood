@@ -1,5 +1,6 @@
 package com.goodfood.gateway.errors;
 
+import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.GATEWAY_TIMEOUT;
 import static org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
@@ -24,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.codec.ServerCodecConfigurer;
 import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.stereotype.Component;
@@ -96,6 +98,7 @@ public class ProblemDetailsErrorHandler extends AbstractErrorWebExceptionHandler
         return switch (error) {
             case AuthenticationCredentialsNotFoundException e -> problem(UNAUTHORIZED, "Authentification requise");
             case OAuth2AuthenticationException e -> problem(UNAUTHORIZED, "Jeton refusé");
+            case AccessDeniedException e -> problem(FORBIDDEN, "Accès refusé");
             case ResponseStatusException e when e.getStatusCode() == NOT_FOUND -> problem(NOT_FOUND, "Route inconnue");
             // Une faute de l'appelant : comptée comme une panne, elle laisserait n'importe qui remplir le journal.
             case ResponseStatusException e when e.getStatusCode().is4xxClientError() -> problem(e.getStatusCode(), "Requête refusée");

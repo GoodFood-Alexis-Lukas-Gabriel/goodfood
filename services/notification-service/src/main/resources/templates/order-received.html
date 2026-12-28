@@ -1,0 +1,95 @@
+<!doctype html>
+<!--/* Des tableaux, un style écrit sur chaque balise et la police Arial : Gmail et l'ancien Outlook ignorent le reste.
+       Pourquoi, et comment vérifier : docs/recherches/html-emails.md. Les textes entre les balises sont des exemples,
+       remplacés par th:text. */-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light only">
+  <meta name="supported-color-schemes" content="light only">
+  <title>Votre commande GoodFood est reçue</title>
+</head>
+<body style="margin:0; padding:0; background-color:#f5f6fa;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f6fa">
+  <tr>
+    <td align="center" style="padding:32px 12px;">
+      <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px; background-color:#ffffff; border-radius:16px;">
+
+        <tr>
+          <td align="center" style="padding:28px 24px 24px;">
+            <img src="cid:logo" width="160" alt="GoodFood" style="display:block; border:0; color:#5a3fd9; font-family:Arial, Helvetica, sans-serif; font-size:26px; font-weight:bold;">
+          </td>
+        </tr>
+
+        <tr>
+          <td align="center" bgcolor="#5a3fd9" style="padding:18px 24px; background-color:#5a3fd9; color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:21px; line-height:28px; font-weight:bold;">
+            Votre commande est reçue
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:28px 28px 8px; color:#2d3436; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:24px;">
+            Bonjour,<br><br>
+            Merci pour votre commande chez <strong th:text="${restaurantName}">GoodFood Lille Centre</strong>. En voici le détail.
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:16px 28px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #dcd6f7; border-radius:12px;">
+              <tr>
+                <td style="padding:16px 18px 12px; color:#2d3436; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:22px;">
+                  <strong>Commande du <span th:remove="tag" th:text="${orderDate}">18 décembre 2026, 13&nbsp;h&nbsp;30</span></strong><br>
+                  <span style="color:#636e72; font-size:12px; line-height:18px;">N° <span th:remove="tag" th:text="${orderId}">0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90</span></span>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0 18px;">
+                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color:#2d3436; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px;">
+                    <tr>
+                      <th align="left" style="padding:8px 0; border-bottom:1px solid #dcd6f7; color:#636e72; font-size:13px; font-weight:normal;">Plat</th>
+                      <th align="right" style="padding:8px 0; border-bottom:1px solid #dcd6f7; color:#636e72; font-size:13px; font-weight:normal;">Prix</th>
+                    </tr>
+                    <tr th:each="item : ${items}">
+                      <td style="padding:10px 12px 10px 0; border-bottom:1px solid #f0eeff;" th:text="|${item.quantity} × ${item.productName}|">2 × Burger classique</td>
+                      <td align="right" style="padding:10px 0; border-bottom:1px solid #f0eeff;" th:text="${#numbers.formatCurrency(item.quantity * item.unitPrice)}">23,80&nbsp;€</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:14px 12px 16px 0; font-size:17px; font-weight:bold;">Total</td>
+                      <td align="right" style="padding:14px 0 16px; color:#5a3fd9; font-size:19px; font-weight:bold;" th:text="${#numbers.formatCurrency(totalAmount)}">27,30&nbsp;€</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr>
+          <td style="padding:8px 28px 28px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td bgcolor="#f0eeff" style="padding:14px 18px; background-color:#f0eeff; border-left:4px solid #5a3fd9; color:#2d3436; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:21px;">
+                  Le paiement est en cours de traitement : cet e-mail confirme la réception de la commande, pas son paiement.
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+
+        <tr>
+          <td align="center" bgcolor="#f0eeff" style="padding:18px 24px; background-color:#f0eeff; border-radius:0 0 16px 16px; color:#636e72; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:20px;">
+            <strong style="color:#5a3fd9;">L'équipe GoodFood</strong><br>
+            E-mail envoyé automatiquement après votre commande.
+          </td>
+        </tr>
+
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td>
+  </tr>
+</table>
+</body>
+</html>

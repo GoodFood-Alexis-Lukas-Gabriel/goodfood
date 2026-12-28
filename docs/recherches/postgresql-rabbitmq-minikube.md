@@ -114,7 +114,7 @@ Pour un Secret dont la valeur change, écrire `data` et `b64enc` : « The `strin
 ### La place dans le cluster
 
 - **Mémoire au repos** (`kubectl top`) : PostgreSQL 28 Mio par instance, RabbitMQ 117, Catalog 58, Order 84, soit 315 Mio pour ces cinq pods. Le nœud entier : 1 259 Mio, donc 944 pour le cluster vide. Pic de RabbitMQ : 251 Mio sous 512 (essais de GF-95). Refait avec le chart d'`infra/data` sur un cluster neuf : 320 Mio pour les cinq pods, mais 1 047 pour le nœud. Ce total bouge d'un essai à l'autre ; les calculs qui suivent gardent la mesure la plus haute.
-- **La CD n'a que 3 072 Mio.** Sous ce plafond, posé dès la création du cluster, les cinq pods s'installent en 26 s (nos images déjà dans le nœud), sans processus tué. Si chaque pod allait à sa limite, il en resterait 592 ; avec Keycloak, la gateway et Notification en plus, il en manquerait 1 328 (`CALCULÉ` : 3 072 − 944, puis − 1 536 ou − 3 456 de limites).
+- **La CD n'a que 3 072 Mio** (5 120 depuis la supervision, GF-78). Sous ce plafond, posé dès la création du cluster, les cinq pods s'installent en 26 s (nos images déjà dans le nœud), sans processus tué. Si chaque pod allait à sa limite, il en resterait 592 ; avec Keycloak, la gateway et Notification en plus, il en manquerait 1 328 (`CALCULÉ` : 3 072 − 944, puis − 1 536 ou − 3 456 de limites).
 - **CPU** : les pods du système en demandent 950m. Des 2 CPU du runner, il reste donc 1 050m pour les nôtres, d'où les demandes plus basses des fichiers `values-cd.yaml` : 150m pour ces cinq pods, 200m avec Payment et sa base.
 
 ## Sources

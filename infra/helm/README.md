@@ -13,6 +13,7 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/payment-service`](charts/payment-service) | Payment Service (Django) | GF-49 |
 | [`charts/keycloak`](charts/keycloak) | Keycloak, le serveur de connexion ([infra/keycloak](../keycloak/README.md)) | GF-30 |
 | [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
+| [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
 `infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
@@ -20,7 +21,8 @@ Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-cha
 
 ### catalog-service
 
-Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé hors Git (GF-67).
+Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé avec la base par
+[`infra/data`](../data/README.md#les-bases).
 Son nom et sa clé sont dans `database.existingSecret` et `database.connectionStringKey`
 (par défaut `catalog-db` et `connection-string`). Sans valeur, le rendu échoue avec un message
 explicite.
@@ -30,6 +32,9 @@ Le chart déploie :
 - un `Deployment` : sondes `startup`, `liveness` (`/health/live`) et `readiness`
   (`/health/ready`), requêtes et limites de ressources (nécessaires au HPA), conteneur
   non-root en lecture seule ;
+- un `HorizontalPodAutoscaler`, qui règle seul le nombre de copies d'après le processeur (décision D-50
+  du [livret](../../docs/livret-scrum.md)). Ses valeurs sont sous `autoscaling` ; `replicaCount` n'existe
+  plus. Pour figer le nombre de copies : le même minimum et maximum ;
 - un `Service` qui n'expose que le port de l'API (8080) ; le port de gestion (8081, `/metrics`)
   n'est lu que par Prometheus, sur le pod (annotations `prometheus.io/*`) ;
 - un `Job` de migration (hook `pre-install,pre-upgrade`) qui lance `migrate` une seule fois
@@ -45,7 +50,7 @@ helm template catalog charts/catalog-service
 Même structure que `catalog-service` : `Deployment` (sondes, ressources, conteneur durci),
 `Service` limité au port de l'API, et `Job` de migration en hook `pre-install,pre-upgrade`.
 
-Prérequis, créés hors Git (GF-67) :
+Prérequis, créés par [`infra/data`](../data/README.md) :
 - le Secret `order-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
 - le Secret `order-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
   `rabbitmq.enabled: false` le rend inutile : le service démarre alors sans broker, et
@@ -64,8 +69,11 @@ helm template order charts/order-service
 Même structure qu'`order-service`, sans base, sans RabbitMQ et sans `Job` de migration. La gateway ne lit
 aucun Secret. Ce qui change :
 
-- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant : la
-  [commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) le nomme ainsi ;
+- le nombre de copies se règle seul, comme pour `catalog-service` ;
+- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant :
+  `deploy-goodfood.sh` le cherche sous ce nom. Il est du type `LoadBalancer`, le seul que
+  [la commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) sait ouvrir, et son port est
+  celui de l'adresse publique ;
 - l'adresse publique et celle du site web viennent de `global`, dans [`values.yaml`](values.yaml). Sans
   elles, le rendu s'arrête avec un message qui dit laquelle donner ;
 - les adresses des cinq services se déduisent du nom de la release. Un service pas encore installé ne
@@ -74,4 +82,28 @@ aucun Secret. Ce qui change :
 ```bash
 helm lint --strict charts/spring-cloud-gateway
 helm template goodfood .    # avec tous les autres : seul, il n'a pas les deux adresses
+```
+
+### notification-service
+
+Un seul `Deployment`, sans `Service`, base ni `Job` : personne n'appelle ce service, il lit ses messages dans
+RabbitMQ. Ce qui change par rapport aux autres :
+
+- **un seul pod**, écrit dans le template, l'ancien arrêté avant le nouveau : il retient en mémoire les
+  messages déjà traités (décision D-45 du [livret](../../docs/livret-scrum.md)) ;
+- un seul port, 8081, pour les sondes et les métriques ;
+- **on peut l'éteindre** : il est déclaré dans [`Chart.yaml`](Chart.yaml), avec `notification-service.enabled`
+  ([comment](../minikube/README.md#éteindre-notification)).
+
+Deux Secrets, créés hors Git :
+
+- `notification-rabbitmq` (`rabbitmq.existingSecret`), l'adresse de RabbitMQ. Le chart des bases le crée, avec le
+  compte du service ;
+- `notification-mailjet` (`email.existingSecret`), lu seulement quand `email.provider` vaut `mailjet`. Par défaut,
+  `mock` : aucun e-mail ne part. Comment le créer :
+  [Envoyer de vrais e-mails](../minikube/README.md#envoyer-de-vrais-e-mails).
+
+```bash
+helm lint --strict charts/notification-service
+helm template notification charts/notification-service
 ```

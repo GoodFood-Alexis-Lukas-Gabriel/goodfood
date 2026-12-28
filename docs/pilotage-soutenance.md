@@ -41,7 +41,7 @@ Les Epics minimales sont :
 | EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |
 | EP-10 Plateforme | Minikube, Helm et GitHub Actions | Développeur Spring Boot |
 | EP-11 Qualité et sécurité | Sonar, tests et scans | Responsabilité partagée |
-| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Au premier qui a fini ses tickets, après le mobile (D-07) |
+| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Développeur Spring Boot (D-07) |
 | EP-13 Démonstration | Scénarios, support et répétition | Responsabilité partagée |
 
 Sous-tâches :
@@ -51,7 +51,7 @@ Sous-tâches :
 3. relier les dépendances ;
 4. estimer les éléments ;
 5. prioriser les éléments indispensables avant les bonus ;
-6. placer Mailjet après validation du parcours obligatoire ;
+6. placer les bonus après validation du parcours obligatoire ; seule Notification ne l'attend pas, et passe après les autres tickets du développeur Spring Boot (D-46) ;
 7. identifier clairement les tâches hors POC.
 
 ### Tâche : désigner les rôles Scrum
@@ -279,8 +279,11 @@ Scénario nominal :
 7. montrer le GPS ;
 8. livrer la commande ;
 9. montrer la Saga terminée ;
-10. montrer Minikube, Grafana et la pipeline réussie ;
+10. montrer Minikube, [Grafana](../infra/monitoring/README.md) et la pipeline réussie ;
 11. montrer Mailjet si le bonus est disponible.
+
+Les étapes 3 et 4 se jouent aussi sans le site, dans un terminal :
+[montrer la connexion et la gateway](login-and-gateway-demo.md).
 
 Scénarios d'échec :
 

@@ -10,12 +10,20 @@
 
 22/12/2026 : est-ce que la CI voit vraiment les failles des paquets de nos services .NET, et verra-t-elle celles de nos modules Java ?
 
+26/12/2026 (GF-67) : l'historique du dépôt, public depuis le 25/12, contient-il un secret, et quels commits la CI ne lit-elle jamais ?
+
+27/12/2026 (GF-107) : comment faire lire à Gitleaks tous les commits d'une PR ?
+
+27/12/2026 (GF-114) : pourquoi Maven Central refuse-t-il des téléchargements à la CI, malgré le cache ?
+
+27/12/2026 (GF-110) : la CI peut-elle bloquer sur les failles des images que nous ne construisons pas, et Dependabot peut-il les suivre ?
+
 ## Réponse
 
 - **Les 5 PR Dependabot** mettent à jour une action GitHub chacune, d'une version majeure : `actions/download-artifact` v4 → v8 (`sonar.yml`), `actions/setup-dotnet` v4 → v6 et `actions/setup-java` v4 → v5 (`ci.yml`), `docker/setup-buildx-action` v3 → v4 (`cd.yml`), `gitleaks/gitleaks-action` v2 → v3 (`security.yml`). Elles partent du commit `b35f55f` (10/09/2026) et visent `main`, branche par défaut à cette date.
 - **`aquasecurity/trivy-action@0.36.0` n'existe pas.** Le dépôt de l'action n'a que le tag `v0.36.0` (vérifié avec `git ls-remote`). Les jobs qui l'utilisent (`dependencies` dans `security.yml`, scan d'image dans `cd.yml`) ne peuvent donc pas démarrer, sur toutes les branches (DÉDUIT : journaux non lus). Les PR Dependabot utilisent `0.28.0`, absent lui aussi (seul `v0.28.0` existe). Toutes les autres actions des workflows existent à la version indiquée (vérifié le 13/12/2026).
 - **Pourquoi ces tags ont disparu** : le 19/03/2026, un attaquant a déplacé 76 des 77 tags de `trivy-action` vers un code qui volait les secrets, pendant environ 12 heures (CVE-2026-33634). Les tags d'origine ont été supprimés puis republiés avec un préfixe `v`. Les versions `0.0.1` à `0.34.2` étaient touchées ; `0.35.0` et suivantes sont protégées par les releases immuables de GitHub. Le dépôt GoodFood a été créé le 10/09/2026, après cette fenêtre.
-- **Gitleaks** : le README de `gitleaks-action` dit que `GITLEAKS_LICENSE` est « required for organizations, not required for user accounts » (licence gratuite). Le dépôt appartient à une organisation (vérifié : type `Organization`) et `security.yml` ne passe pas cette variable. Observé sur la PR de GF-66 (13/12/2026) : le job `secrets` échoue (« is an organization. License key is required. Error: 🛑 missing gitleaks license »). Retenu le 13/12/2026 : la licence gratuite, rangée dans le secret `GITLEAKS_LICENSE` (voir `docs/ci-cd.md` §1). Gitleaks lui-même est sous licence MIT ; la clé n'est demandée que par l'action, et l'outil peut tourner seul (image `ghcr.io/gitleaks/gitleaks`, commande `gitleaks git`, code de sortie 1 si une fuite est trouvée). Une fois la licence passée, observé le 13/12/2026 : l'action télécharge gitleaks 8.24.3, puis échoue en 403 « Resource not accessible by integration » sur `GET /repos/{owner}/{repo}/pulls/8/commits`, avec l'en-tête `x-accepted-github-permissions: pull_requests=read`. Le jeton du workflow n'a que `contents: read`. Le code de l'action (`src/gitleaks.js`, tag `v2`) lit les commits de la PR pour choisir la plage à scanner, puis, si une fuite est trouvée et que `GITLEAKS_ENABLE_COMMENTS` ne vaut pas `false`, lit les commentaires de la PR et en écrit un (`createReviewComment`) ; un échec d'écriture n'est qu'un avertissement. Retenu : `pull-requests: read` sur le seul job `secrets`, et commentaires coupés (`.github/AGENTS.md` : « limiter les permissions »).
+- **Gitleaks** : le README de `gitleaks-action` dit que `GITLEAKS_LICENSE` est « required for organizations, not required for user accounts » (licence gratuite). Le dépôt appartient à une organisation (vérifié : type `Organization`) et `security.yml` ne passe pas cette variable. Observé sur la PR de GF-66 (13/12/2026) : le job `secrets` échoue (« is an organization. License key is required. Error: 🛑 missing gitleaks license »). Retenu le 13/12/2026 : la licence gratuite, rangée dans le secret `GITLEAKS_LICENSE`. Elle ne sert plus depuis GF-107 ([suite du 27/12/2026](#suite-du-27122026--gitleaks-sans-son-action)). Gitleaks lui-même est sous licence MIT ; la clé n'est demandée que par l'action, et l'outil peut tourner seul (image `ghcr.io/gitleaks/gitleaks`, commande `gitleaks git`, code de sortie 1 si une fuite est trouvée). Une fois la licence passée, observé le 13/12/2026 : l'action télécharge gitleaks 8.24.3, puis échoue en 403 « Resource not accessible by integration » sur `GET /repos/{owner}/{repo}/pulls/8/commits`, avec l'en-tête `x-accepted-github-permissions: pull_requests=read`. Le jeton du workflow n'a que `contents: read`. Le code de l'action (`src/gitleaks.js`, tag `v2`) lit les commits de la PR pour choisir la plage à scanner, puis, si une fuite est trouvée et que `GITLEAKS_ENABLE_COMMENTS` ne vaut pas `false`, lit les commentaires de la PR et en écrit un (`createReviewComment`) ; un échec d'écriture n'est qu'un avertissement. Retenu : `pull-requests: read` sur le seul job `secrets`, et commentaires coupés (`.github/AGENTS.md` : « limiter les permissions »).
 - **Dependency review** : observé sur la même PR, le job `dependency-review` échoue (« Dependency review is not supported on this repository. Please ensure that Dependency graph is enabled along with GitHub Advanced Security »). D'après la doc GitHub, la revue des dépendances, le code scanning et CodeQL sont gratuits pour un dépôt public, mais demandent le produit payant GitHub Code Security pour un dépôt privé. Le graphe des dépendances est activé sur le dépôt (capture des réglages, 13/12/2026). L'envoi du rapport SARIF de Trivy vers le code scanning (`upload-sarif`, job `dependencies`) relève de la même limite (observé le 20/12/2026 : voir le point suivant). Retenu le 13/12/2026 : job supprimé, Trivy (`dependencies`, contrôle obligatoire) suffit, à condition que chaque module ait un fichier que Trivy lit (voir ci-dessous).
 - **Envoi du rapport SARIF de Trivy au code scanning** : observé le 20/12/2026 (run 50637614680, PR Dependabot de `download-artifact`). L'étape `upload-sarif` échouait d'abord faute du droit `actions: read` (« Resource not accessible by integration » sur l'API des runs) ; le workflow de `codeql-action` demande ce droit « to read from the Actions API in private repositories ». `continue-on-error: true` cachait l'échec : le job restait vert. Même avec ce droit, l'envoi serait refusé : l'API du code scanning répond 403 « Advanced Security must be enabled for this repository to use code scanning. ». La doc GitHub réserve le code scanning aux dépôts publics et aux dépôts d'organisation en offre Team ou Enterprise avec GitHub Code Security ; notre organisation est en offre Free. Autre constat : le rapport SARIF gardait toutes les sévérités malgré `severity: CRITICAL,HIGH` (« Building SARIF report with all severities » dans le journal), car `limit-severities-for-sarif` n'était pas mis. Piste non retenue : importer le SARIF dans SonarQube Cloud (`sonar.sarifReportPaths`, possible quand l'analyse est lancée par la CI) ; son effet sur la Quality Gate et sur les fichiers exclus de l'analyse (`infra/**`) n'a pas été vérifié. Retenu le 20/12/2026 : envoi retiré ; le rapport complet de Trivy (toutes sévérités) s'affiche dans le résumé du job (tableau vu dans l'onglet *Summary* du run 50665203913 de la PR de GF-66, #20), et seules CRITICAL et HIGH bloquent. Trivy masque les secrets dans ses tableaux (exemples de sa doc). Un résumé de plus de 1 Mio n'est pas affiché, sans faire échouer le job.
 - **Depuis le 25/12/2026, le dépôt est public** : la revue des dépendances et le code scanning, décrits aux deux points précédents, lui sont maintenant ouverts. Ils n'ont pas été remis : Trivy bloque déjà les mêmes failles.
@@ -92,13 +100,109 @@ Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusio
 
 **Le délai de 14 jours ne protège pas toutes nos images.** Dependabot l'a sauté pour `uv` et pour .NET : « No verified registry publication date source for ghcr.io; skipping cooldown for astral-sh/uv:0.14.0 », et la même phrase pour `mcr.microsoft.com`. Il le respecte pour Docker Hub (« Skipping tag 3.13-slim due to cooldown period »). La doc dit seulement que Docker prend en charge `cooldown`. Pour une image de ces deux registres, regarder la date de publication avant de fusionner.
 
+### Suite du 26/12/2026 : ce que la recherche de secrets lit
+
+**Gitleaks, dans la CI, ne lisait pas tout à chaque passage** (tableau d'avant GF-107, corrigé dans la suite du 27/12) **:**
+
+| Quand | Ce qu'il lit |
+|---|---|
+| Push sur `dev` ou `main` | Les commits de ce push |
+| PR | Les 30 premiers commits de la PR, même une clé ajoutée puis retirée. Ni les suivants, ni ceux qu'une fusion amène dans la branche (GF-107) |
+| Le lundi, ou lancé à la main | Toutes les branches et toutes les étiquettes |
+| Jamais | Les commits remplacés par un push forcé, ou d'une branche effacée sans être fusionnée, avant qu'un de ces contrôles passe. GitHub les donne encore à qui connaît leur numéro |
+
+Exemple d'une PR trop longue : #48 a 37 commits. Son dernier contrôle s'est arrêté au 30e ; une clé ajoutée au 32e et retirée au 35e serait passée au vert.
+
+Exemple d'un commit remplacé : `8ff613c` (GF-38, le faux positif du 20/12). Le contrôle lancé à la main ce jour-là l'a lu, car sa branche le portait encore. Remplacé le 22/12, sept minutes avant l'ouverture de sa PR, #35, il n'est plus lu depuis.
+
+**L'historique complet, relu le 26/12/2026 à 14:32 : aucun secret.** Gitleaks 8.24.3 a cherché dans 423 commits : ceux des 20 branches et des 109 têtes de PR, plus 47 commits remplacés ou de branches effacées. Il a un seul constat, `8ff613c`. Pour le refaire :
+1. copier le dépôt avec `git clone --mirror`, qui prend aussi les têtes de PR, mais pas `.gitleaksignore` : les faux positifs connus ressortent ;
+2. lister les commits remplacés : `gh api --paginate repos/<dépôt>/activity`, types `force_push` et `branch_deletion`, champ `before` ;
+3. ajouter à la copie ceux qui manquent, un par un : `git fetch origin <commit>:refs/orphans/<commit>`. Sans cette référence, l'étape suivante ne les lirait pas ;
+4. lancer `gitleaks detect --redact --verbose --exit-code=2 --log-opts="--all"` sur la copie. Il lit 362 commits : il saute les 60 commits de fusion, et un commit qui n'ajoute que des fichiers binaires ;
+5. lire les fusions à part, avec `--log-opts="--all --merges --diff-merges=first-parent"`. Aucun constat.
+
+**Retirer la clé dans un nouveau commit ne suffit pas.** Essayé dans un dépôt jetable, avec une fausse clé Stripe : ajoutée puis retirée, Gitleaks la trouve encore (code 2). Commits réécrits, ou empreinte dans `.gitleaksignore` : plus de constat (code 0).
+
+**Protection de GitHub**, activée sur le dépôt le 26/12/2026 (ligne « Protection de GitHub contre les secrets » de [consignes-et-decisions.md](../consignes-et-decisions.md)). Elle est gratuite sur un dépôt public.
+
+| Secret | Push refusé | Alerte |
+|---|---|---|
+| Clé Stripe, de test ou réelle ; jeton GitHub classique | Oui | Oui |
+| Secret d'un webhook Stripe (`whsec_…`) | Non | Oui |
+| Clé Mailjet | Non | Non |
+
+- Elle lit tout l'historique des branches. Aucune alerte ouverte le 26/12/2026, jour de l'activation ; l'API ne dit pas si ce premier passage est fini. La preuve que l'historique est propre reste le passage de Gitleaks ci-dessus.
+- Avant, le compte de chaque membre avait déjà sa propre protection, active d'office. Mais chacun peut la couper, et passer outre n'y crée pas d'alerte pour l'équipe.
+- Un membre peut toujours passer outre, en donnant une raison : le push part, et une alerte reste.
+- Ce réglage mis à part, GitHub prévient directement le fournisseur, Stripe par exemple, d'une clé trouvée dans un dépôt public. On ne peut pas couper cet envoi.
+
+**Avant le push**, il n'y a que le hook de [`.githooks/`](../../.githooks/README.md). Essayé dans un clone jetable (prek 0.6.2) : après `prek install`, il refuse une clé de test Stripe, un `whsec_…`, une clé Mailjet écrite à côté de son nom et un jeton GitHub. Sans `prek install`, ou avec `git commit --no-verify`, la clé de test Stripe passe.
+
+### Suite du 27/12/2026 : Gitleaks sans son action
+
+**Le job `secrets` lance l'image de Gitleaks lui-même, sur tout l'historique du commit contrôlé** (`HEAD`), et non plus `gitleaks-action`. Le lundi et à la main, il lit toutes les branches (`--all`).
+
+- **Pourquoi pas l'action** : la v3.0.0 (30/05/2026) est la dernière, et aucune ne corrige la limite. La demande est ouverte ([#187](https://github.com/gitleaks/gitleaks-action/issues/187), 30 commits ; [#236](https://github.com/gitleaks/gitleaks-action/issues/236), branches fusionnées), et la correction proposée ([PR #230](https://github.com/gitleaks/gitleaks-action/pull/230)) garde `--no-merges --first-parent`. Avec ces options, un push qui fusionne `dev` dans `main` ne lisait aucun commit ; ils avaient été lus à leur arrivée dans `dev`.
+- **Pourquoi tout l'historique** : les 93 commits de `dev` se lisent en 0,3 s (image déjà téléchargée, sur un poste). Ne lire que les commits nouveaux demande de calculer une plage, avec un cas pour la branche neuve et un pour le push forcé.
+- **`--diff-merges=remerge`** : git refait chaque fusion et montre ce qui en diffère, donc ce qu'une personne a tapé dans le commit de fusion. Sans cette option, une clé tapée là ne se voit pas. Git doit pouvoir écrire la fusion refaite : elle va dans `/tmp` (`GIT_OBJECT_DIRECTORY`), et le dépôt reste en lecture seule.
+- **Gitleaks 8.30.1 finit au vert quand git échoue** (« 0 commits scanned », code 0) ; la 8.24.3 finit au rouge. L'étape refuse donc toute ligne `ERR` du journal, ici et dans Jenkins.
+- **Exception qui résiste à une fusion en squash** : `fichier:règle:ligne`, sans le commit, est acceptée dans `.gitleaksignore` par les deux versions. La ligne doit être celle du fichier à la fin de la PR. Essayé avec une ligne qui descend de deux dans un commit suivant : l'ancien numéro seul donne une PR verte, puis `dev` rouge après la fusion ; les deux numéros passent partout.
+
+Essayé le 27/12/2026 avec Gitleaks 8.24.3 et 8.30.1, sur des dépôts jetables et de fausses clés jamais poussées :
+
+| Cas | Avec l'action | Maintenant |
+|---|---|---|
+| PR de 35 commits, clé ajoutée au 32e et retirée au 33e | Vert, 30 lus | Rouge |
+| PR de 35 commits, sans clé | Vert, 30 lus | Vert, tous lus |
+| Clé dans une branche fusionnée, puis retirée | Vert, 1 lu | Rouge |
+| Clé tapée dans un commit de fusion, ou en réglant un conflit | Vert | Rouge |
+| Fusion de `dev` dans `main` qui apporte une clé | Vert, 0 lu | Rouge |
+| Git ne peut pas lire l'historique | Pas essayé | Rouge |
+
+### Suite du 27/12/2026 : un cache Maven par module
+
+- **Ce qui s'est passé** : juste après la fusion de #118, la CI de `dev` est passée au rouge sans rapport avec le code. Dans le job `sonar / sonar`, Maven Central a refusé un fichier de Spring Cloud (« status code: 429, reason phrase: Too Many Requests »), alors que le job venait de retrouver son cache.
+- **Pourquoi** : sans autre réglage, `setup-java` calcule la clé du cache sur tous les `pom.xml` du dépôt. Tous les jobs Java avaient donc la même. Le premier fini enregistre ses paquets, et `setup-java` n'enregistre plus rien sous une clé déjà prise. Notification finit avant la gateway et n'utilise pas Spring Cloud : la gateway et Sonar le téléchargeaient à chaque run, et chaque téléchargement pouvait être refusé.
+- **Retenu (GF-114)** : dans `ci.yml`, une clé par module, calculée sur son seul `pom.xml` ; dans `sonar.yml`, une clé à part, comme `security.yml`, car ce job compile tous les modules.
+- **Ce que ça laisse** : quand un `pom.xml` change, son cache repart de zéro et tout est téléchargé une fois. Un refus reste possible ce jour-là : relancer le job en échec.
+
+### Suite du 27/12/2026 : les images prises toutes faites
+
+**Un contrôle bloquant serait rouge tout de suite, et le resterait.** Trivy 0.70.0, failles `HIGH` et `CRITICAL`, le 27/12/2026. Une ligne du rapport compte pour une : la même faille dans deux paquets compte deux fois.
+
+| Image | Graves | Avec un correctif | Où |
+|---|---|---|---|
+| `postgres:17.12-alpine` | 33, dont 1 critique | 33 | `gosu`, qui change de compte au démarrage, et BusyBox |
+| `rabbitmq:4.4.2-management` | 10 | 10 | `pebble` et cinq paquets d'Ubuntu |
+| `quay.io/keycloak/keycloak:26.8.4` | 1 | 0 | |
+| `prom/prometheus:v3.17.0` | 12 | 12 | Programmes en Go |
+| `grafana/grafana:13.4.1` | 98 | 98 | Alpine, et le Go des extensions |
+| `grafana/k6:2.4.0`, hors du cluster | 22 | 22 | Alpine et Go |
+
+PostgreSQL et RabbitMQ sont à la dernière version de leur branche (17 et 4.4) : changer de version ne corrige rien, il faut que l'éditeur refasse son image. Nos propres images, elles, sont bloquées sur la même règle (`.github/trivy-blocking.yaml`), parce que nous pouvons les refaire.
+
+**Dependabot lit un `values.yaml`.** Vu dans son journal juste après la fusion de la supervision (run 52152109863) : « Checking if prom/prometheus v3.17.0 needs updating », puis « Latest version is v3.17.0 ». Son code reconnaît nos deux écritures, `image: postgres:17.12-alpine` et `image:` suivi de `repository` et `tag` (Keycloak).
+
+**Ce qu'il ne fait pas :**
+
+- **Voir une image refaite sous la même étiquette.** Il compare des numéros de version. Or les éditeurs refont souvent la leur : `postgres:17.12-alpine`, sortie le 12/11/2026, a été refaite le 17/12. Écrire l'empreinte à côté de l'étiquette (`@sha256:…`) lui ferait proposer aussi ces images-là, comme pour celles de Jenkins.
+- **Attendre 14 jours pour Keycloak.** Son code ne sait lire une date que sur Docker Hub, celle du dernier envoi de l'étiquette : une image refaite y fait repartir les 14 jours. Ailleurs, il saute le délai. C'est le cas de `quay.io`, comme de `ghcr.io` et de `mcr.microsoft.com` ([suite du 25/12](#suite-du-25122026--tri-de-17-pr-dependabot)).
+- **Lire un script.** L'image de k6 est écrite dans `tests/performance/run-lunch-peak.sh`.
+
+**Retenu (GF-110)** : `infra/data` et le chart de Keycloak ajoutés à l'entrée `docker` de `.github/dependabot.yml`, sans les versions majeures de PostgreSQL ; aucun contrôle des failles, la limite est écrite dans le [livret](../livret-scrum.md) (DL-54). Une image ajoutée plus tard dans `infra/data/values.yaml` sera suivie sans rien changer.
+
 ## Sources
 
+- Images prises toutes faites, 27/12/2026 : rapports de Trivy 0.70.0 sur un poste (`--severity HIGH,CRITICAL`), un par image ; date de sortie de PostgreSQL 17.12 sur [postgresql.org](https://www.postgresql.org/docs/release/17.12/), date de son image par l'API de Docker Hub. Code de `dependabot/dependabot-core` au commit `b6ba589` : `docker/lib/dependabot/docker/file_parser.rb` (`parse_helm`), `docker/lib/dependabot/shared/shared_file_fetcher.rb`, `docker/lib/dependabot/docker/update_checker.rb` (`registry_tag_release_date` : « No verified registry publication date source for … ; skipping cooldown »). Journal de la tâche Dependabot du run 52152109863.
+- Cache Maven, 27/12/2026 : journaux du job `sonar / sonar` du run 52150359824 (première tentative), et des jobs `build` du run 51825433518 (25/12) : « Cache saved with the key » pour Notification, « Unable to reserve cache » pour la gateway. Doc de `setup-java`, [« Ensuring the Maven cache is complete »](https://github.com/actions/setup-java/blob/main/docs/advanced-usage.md) (« It does **not** re-save the cache when the key already matches »), lue via Context7 (`/actions/setup-java`).
+- Recherche de secrets, 26/12/2026. Portée : code de `gitleaks-action` au tag `v3.0.0` (`src/gitleaks.js`, l.103 à 117), et journaux des jobs `secrets` des runs 51942047750 (push sur `dev`, 1 commit lu), 51801036414 (lancé à la main, 129 commits) et 50780504057 (planifié, 50 commits). Doc GitHub : [recherche de secrets](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning) (« scans your entire Git history on all branches »), [blocage du push](https://docs.github.com/en/code-security/concepts/secret-security/push-protection) (celui des comptes « Is enabled by default », « Stops you from pushing secrets to public repositories on GitHub », « Does not generate alerts when you bypass push protection unless push protection is also enabled at the repository level »), [réglage de chaque compte](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/manage-user-push-protection) (bouton « Disable »), [envoi aux fournisseurs](https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning-for-partners) (« You cannot change the configuration of secret scanning for partner patterns on public repositories »), [secrets reconnus](https://docs.github.com/en/code-security/reference/secret-security/supported-secret-scanning-patterns), dont le tableau vient de `src/secret-scanning/data/pattern-docs/fpt/public-docs.yml` du dépôt `github/docs`. Réglages et alertes du dépôt lus avec `gh api`.
 - PR Dependabot du 25/12/2026 : journaux des tâches Dependabot (runs 51796854642 et, après la règle, 51821792116) ; notes de version de chaque projet, lues par un sous-agent ; dates de publication par les API de GitHub et de NuGet ; image de Catalog construite sur un poste avec le `Dockerfile` de #70. Prise en charge de `cooldown` par registre : doc GitHub, [options de Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#cooldown-). Regroupement (`groups`) : même page ; journaux des jobs `build` de #87, #91 et #95. Règle `ignore` : même page, et code de `dependabot/dependabot-core` (`common/lib/dependabot/config/ignore_condition.rb`, `docker/lib/dependabot/docker/version.rb` et `tag.rb`, `updater/lib/dependabot/updater/operations/refresh_version_update_pull_request.rb`). Fin de suivi de .NET 10 et 11 : [releases-index.json](https://builds.dotnet.microsoft.com/dotnet/release-metadata/releases-index.json) de Microsoft.
 
 - Envoi du SARIF, 20/12/2026 : journal du run 50637614680 (job `dependencies`) et `gh api repos/…/code-scanning/analyses` (403), lus avec `gh`. Doc GitHub, source `github/docs` : `data/reusables/gated-features/code-scanning.md` (code scanning : dépôts publics, ou dépôts d'organisation en Team, Enterprise Cloud ou Enterprise Server avec GitHub Code Security) ; `content/actions/reference/workflows-and-actions/workflow-commands.md` (« each step is restricted to a maximum size of 1MiB » ; « Upload failures for job summaries do not affect the overall status of a step or a job »). Lus via Context7 : workflow `codeql.yml` de `github/codeql-action` (« We need `actions: read` to read from the Actions API in private repositories ») ; doc SonarQube Cloud, « Importing issues from SARIF reports » et « External analyzer reports » (« only available for CI-based analysis ») ; doc de Trivy, exemples de scan de secrets (correspondances remplacées par des `*`).
 - `git ls-remote --tags https://github.com/aquasecurity/trivy-action` et `git ls-remote` de chaque action citée dans `.github/workflows/` (13/12/2026).
 - GitHub Advisory GHSA-69fq-xp46-6x23 / CVE-2026-33634, « Trivy ecosystem supply chain was briefly compromised » (24/03/2026) : « force-push 76 of 77 version tags in aquasecurity/trivy-action to credential-stealing malware » ; fenêtre « 2026-03-19 ~17:43 » à « 2026-03-20 ~05:40 » UTC ; « 0.35.0 is protected by GitHub's immutable releases feature ». Lu par un sous-agent.
+- Gitleaks sans son action, 27/12/2026 : `src/gitleaks.js` et `src/index.js` de `gitleaks-action` au tag `v3.0.0`, ses versions et ses demandes ouvertes, lus avec `gh api` ; `man git-log` (« remerge ») ; essais locaux avec `podman`, réseau coupé.
 - README de https://github.com/gitleaks/gitleaks-action : « GITLEAKS_LICENSE (required for organizations, not required for user accounts) ». Lu par un sous-agent ; la page `v2.md` n'a pas été lue.
 - GitHub Docs, « Troubleshooting Dependabot on GitHub Actions » : « they receive a read-only GITHUB_TOKEN and do not have access to any secrets that are normally available ». Lu via Context7 (`/github/docs`).
 - `gh api users/GoodFood-Alexis-Lukas-Gabriel` : `type` = `Organization`.
@@ -124,13 +228,17 @@ Les 17 avaient tous leurs contrôles verts. **Vert ne veut pas dire bon à fusio
 
 ## Limites
 
+- 27/12/2026 : Dependabot n'a pas encore été vu sur l'écriture en deux lignes de Keycloak ; seul son code a été lu. Keycloak numérote aussi ses images refaites (`26.8.4-1`, `26.8.4-2`) : une PR pourrait proposer `26.8.5-1` au lieu de `26.8.5`, la même version de Keycloak (`DÉDUIT`).
+- Dans la CI, Gitleaks ne lit ni les commits remplacés par un push forcé ou d'une branche effacée, ni les fichiers binaires. Les premiers ont été lus à la main le 26/12/2026, une seule fois.
+- 27/12/2026 : une PR peut faire taire le contrôle elle-même (`.gitleaksignore`, un commentaire `gitleaks:allow`, le workflow). C'était déjà vrai avec l'action. Git ne refait pas les fusions à plus de deux parents ; le dépôt n'en a aucune.
+- 26/12/2026 : Gitleaks n'a pas de règle pour une clé Mailjet ni pour un `whsec_…`, seulement sa règle générale (`generic-api-key`), qui juge si la valeur a l'air tirée au hasard. Elle raterait environ 19 % des clés de 32 caractères hexadécimaux (`CALCULÉ` par simulation). Que les clés de Mailjet aient cette forme est `NON VÉRIFIÉ`.
+- 26/12/2026 : le blocage du push par GitHub n'a pas été essayé sur notre dépôt. Le tableau vient de sa doc, et l'API dit seulement que le réglage est actif.
 - 22/12/2026 : les essais sur les paquets .NET portaient sur Order seulement ; ceux du 23/12, sur Catalog seulement, car Order n'est pas encore dans `dev`. Les étapes du job ont été rejouées dans un conteneur, pas sur un runner GitHub : la preuve sur le runner est le journal du job `dependencies` de la PR de GF-99.
 - 22/12/2026 : avec Trivy 0.70.0, la réponse 429 est lue dans le code, pas observée. L'essai a coupé le réseau, ce qui mène au même endroit du code.
 - 22/12/2026 : un dépôt local incomplet ne se voit pas non plus. Dans l'essai aux 44 paquets, ceux de Kafka manquaient, sans aucun avertissement.
 - 23/12/2026 : l'étape Maven a été rejouée sur un poste, pas sur un runner GitHub : la preuve sur le runner est le journal du job `dependencies` de la PR de GF-28.
 - L'import du rapport de Trivy dans SonarQube Cloud n'a pas été essayé.
 - Seuls les journaux de `secrets` et de `dependency-review` ont été lus ; les autres causes d'échec restent déduites.
-- L'action demande les commits de la PR sans pagination : l'API en renvoie 30 par défaut, donc sur une PR de plus de 30 commits (par exemple `dev` → `main`), la plage scannée s'arrêterait au 30ᵉ (DÉDUIT du code, non observé).
 - Les tags `v0.36.0` et `v0.28.0` n'ont pas été comparés aux commits que l'avis de sécurité dit légitimes.
 - 20/12/2026 : la cause des commandes non prises sur #1, #2 et #3 reste INCONNUE.
 - Plusieurs montées fusionnées le 20/12/2026 n'ont pas encore vraiment tourné : `setup-java` v6 et `setup-dotnet` v6, parce que le job `build` ne part que si un module est reconnu et que `detect-modules.sh` n'en trouve aucun (`[]`) ; `setup-buildx-action` v4, dans le job `images` de `cd.yml`, sauté lui aussi tant qu'aucun module n'existe (`cd.yml` part aussi sur `dev` depuis GF-26). `download-artifact` v8 a tourné dans Sonar sur `dev`, mais sans artefact à récupérer (« Found 0 artifact(s) », run 50638707665).

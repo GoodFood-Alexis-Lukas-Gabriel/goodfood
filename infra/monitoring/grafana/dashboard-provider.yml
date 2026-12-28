@@ -1,0 +1,9 @@
+# Où Grafana trouve ses tableaux de bord. Un tableau modifié à l'écran ne s'enregistre pas : le
+# fichier du dépôt reste le seul (« Modifier le tableau », ../README.md).
+apiVersion: 1
+providers:
+  - name: goodfood
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

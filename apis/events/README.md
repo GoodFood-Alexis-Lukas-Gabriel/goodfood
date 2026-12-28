@@ -10,7 +10,7 @@ conventions (exchanges, routing keys, retries, DLQ) et qui envoie quoi à qui so
 |---|---|---|---|
 | [`envelope.v1.schema.json`](envelope.v1.schema.json) | Enveloppe commune | Tous | — |
 | [`address.v1.schema.json`](address.v1.schema.json) | Adresse postale (pas un message) | Reprise par `OrderPlaced` et `CreateDelivery` | — |
-| [`order-placed.v1.schema.json`](order-placed.v1.schema.json) | `OrderPlaced` | Order → Saga | [exemple](examples/order-placed.v1.json) |
+| [`order-placed.v1.schema.json`](order-placed.v1.schema.json) | `OrderPlaced` | Order → Saga, Notification | [exemple](examples/order-placed.v1.json) |
 | [`order-cancelled.v1.schema.json`](order-cancelled.v1.schema.json) | `OrderCancelled` | Order → Notification (GF-100) | [exemple](examples/order-cancelled.v1.json) |
 | [`cancel-order.v1.schema.json`](cancel-order.v1.schema.json) | `CancelOrder` | Saga → Order | [exemple](examples/cancel-order.v1.json) |
 | [`complete-order.v1.schema.json`](complete-order.v1.schema.json) | `CompleteOrder` | Saga → Order | [exemple](examples/complete-order.v1.json) |

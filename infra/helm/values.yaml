@@ -13,3 +13,7 @@ order-service:
   catalog:
     # Helm met le nom de la release, « goodfood », devant celui du service.
     baseUrl: http://goodfood-catalog-service:8080/
+
+notification-service:
+  # Un bonus : à false, il n'est pas installé, et le reste de GoodFood marche sans lui.
+  enabled: true
