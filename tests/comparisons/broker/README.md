@@ -142,7 +142,8 @@ Kafka un mode file, les *share groups*. Détails et sources :
   temps affichés servent à lire l'ordre des événements.
 - **Rien sur la mémoire :** celles de `results/` ne se comparent pas, car nous fixons celle de Kafka dans
   [`compose.yaml`](compose.yaml).
-- **Ni l'arrêt brutal ni les doublons :** GF-81 les montrera sur les vrais services.
+- **Ni l'arrêt brutal ni les doublons :** les [pannes provoquées](../../resilience/README.md) les montrent sur
+  les vrais services.
 
 ## La démonstration, en trois minutes
 

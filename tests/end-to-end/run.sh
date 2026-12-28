@@ -31,31 +31,7 @@ LOG_TIMEOUT_SECONDS=30
 # Les services dont le journal s'affiche au rouge. Aucun avant la première commande : ils
 # n'auraient rien à dire.
 logged_services=""
-
-# Seulement ce que le service a écrit depuis le début de cet essai.
-read_service_log() {
-  cluster_kubectl logs "deployment/$GOODFOOD_RELEASE-$1" --since="$((SECONDS + 1))s"
-}
-
-# Une entrée de journal .NET tient sur plusieurs lignes : l'en-tête, puis le texte en retrait.
-# Sont retirées : les entrées d'information de .NET, dont chaque requête SQL d'Order et chacun
-# de ses appels à Catalog, et les entrées répétées, comme celle que la Saga écrit chaque
-# seconde quand Delivery manque.
-print_service_logs() {
-  local service
-  cluster_kubectl get pods
-  for service in $logged_services; do
-    printf '\n--- %s, pendant ce test\n' "$service"
-    read_service_log "$service" | awk '
-      function show() {
-        if (entry !~ /^info: (Microsoft|System\.Net\.Http)\./ && !(entry in shown)) print entry
-        shown[entry] = 1
-      }
-      /^[^ ]/ { if (NR > 1) show(); entry = $0; next }
-      { entry = entry "\n" $0 }
-      END { if (NR > 0) show() }' || echo "Journal illisible."
-  done
-}
+log_start=0
 
 # Ne pas l'appeler dans un `$(…)` : exit n'y quitterait que le sous-shell.
 fail_test() {

@@ -7,8 +7,8 @@
 # Fichier chargé avec `source`, jamais lancé. Le chargent : start-cluster.sh et
 # deploy-goodfood.sh, dans infra/minikube/, start-jenkins.sh, dans infra/jenkins/,
 # print-demo-token.sh, dans infra/keycloak/, install-monitoring.sh et check-files.sh,
-# dans infra/monitoring/, run-lunch-peak.sh, dans tests/performance/, et run.sh, dans
-# tests/end-to-end/.
+# dans infra/monitoring/, run-lunch-peak.sh, dans tests/performance/, run.sh, dans
+# tests/end-to-end/, et run-failures.sh, dans tests/resilience/.
 #
 # Les fonctions qui visent le cluster, de cluster_kubectl à require_mock_provider, lisent
 # ses réglages : charger aussi infra/minikube/cluster-settings.sh avant de les appeler.
@@ -93,6 +93,15 @@ require_cluster_answering() {
   fi
 }
 
+# query_database <base> <requête SQL>
+# Depuis son propre pod, PostgreSQL ne demande pas de mot de passe (infra/data/README.md).
+query_database() {
+  # shellcheck disable=SC2016 # variables du pod, pas de ce script
+  cluster_kubectl exec "statefulset/$1" -- sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --field-separator=" " -c "$1"' \
+    sh "$2" || { echo "La base $1 ne se lit pas." >&2; return 1; }
+}
+
 # Les quatre fonctions qui suivent lisent deployments, que le script remplit avant de les
 # appeler : une seule lecture du cluster sert à tous ces contrôles.
 #   deployments="$(cluster_kubectl get deployments --output=json)"
@@ -127,7 +136,7 @@ require_ready_pods() {
   local chart
   for chart in "$@"; do
     if [ "$(read_deployment "$chart" '.status.readyReplicas // 0')" -eq 0 ]; then
-      refuse_start "$chart n'a aucun pod prêt : ses messages attendraient dans RabbitMQ, et partiraient à son retour."
+      refuse_start "$chart n'a aucun pod prêt. Attendre qu'il démarre, puis relancer."
     fi
   done
 }

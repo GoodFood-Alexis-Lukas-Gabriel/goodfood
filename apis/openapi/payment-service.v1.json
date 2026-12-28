@@ -1,0 +1,112 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "GoodFood Payment API",
+    "description": "Réception des webhooks de Stripe : la seule route du service, sondes de Kubernetes mises à part. Publiée par la gateway sous /payments. Les demandes de paiement passent par RabbitMQ : voir apis/asyncapi/payment-service.v1.yaml.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/webhooks/stripe": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Recevoir un événement de Stripe",
+        "description": "Débloque un paiement resté en attente parce que la réponse de Stripe s'est perdue. Sans jeton, car Stripe n'en envoie pas : la signature est sa seule protection.",
+        "operationId": "ReceiveStripeEvent",
+        "parameters": [
+          {
+            "name": "Stripe-Signature",
+            "in": "header",
+            "description": "Date d'envoi et signature du corps par le secret du webhook. Refusée après 5 minutes.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Événement de Stripe. Seuls les champs lus par le service sont décrits ; les autres sont ignorés.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "type",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "description": "payment_intent.succeeded (montant prélevé) et payment_intent.payment_failed (carte refusée) sont traités ; un autre type est ignoré."
+                  },
+                  "data": {
+                    "type": "object",
+                    "required": [
+                      "object"
+                    ],
+                    "properties": {
+                      "object": {
+                        "type": "object",
+                        "description": "Le PaymentIntent, pour les deux types traités.",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "metadata": {
+                            "type": "object",
+                            "properties": {
+                              "order_id": {
+                                "type": "string",
+                                "description": "UUID de la commande, noté par le service à la création du paiement. Une autre valeur est ignorée."
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "id": "evt_1",
+                "object": "event",
+                "type": "payment_intent.succeeded",
+                "data": {
+                  "object": {
+                    "id": "pi_1",
+                    "object": "payment_intent",
+                    "metadata": {
+                      "order_id": "4c0f2f3e-6c1b-4f0a-9d43-0c6f3a1b7e52"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Statut du paiement relu chez Stripe, ou rien à faire : paiement déjà clos ou inconnu, autre type d'événement. Ne dit pas si le paiement est débloqué."
+          },
+          "400": {
+            "description": "Signature absente, fausse ou trop vieille, ou contenu qui n'est pas du JSON."
+          },
+          "413": {
+            "description": "Corps d'un million d'octets ou plus, refusé avant d'être lu."
+          },
+          "503": {
+            "description": "Le statut du paiement n'a pas pu être relu chez Stripe : injoignable, en erreur, ou clé refusée. L'événement est à renvoyer."
+          }
+        },
+        "security": []
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Webhooks"
+    }
+  ]
+}
