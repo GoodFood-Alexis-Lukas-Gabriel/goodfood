@@ -29,8 +29,10 @@ public class RabbitMqOptions
 }
 
 /// <summary>
-/// Connexion unique au broker, ouverte à la première demande. Le client la rétablit seul
-/// après une coupure, avec les files et les consommateurs (récupération automatique).
+/// Connexion unique au broker, ouverte à la première demande. Après une coupure, le premier qui
+/// la redemande (consommateur ou publieur) en ouvre une autre, que les suivants reprennent.
+/// C'est la seule reconnexion : celle du client est coupée, car les deux se gênaient, et
+/// l'écoute ne revenait pas (GF-115).
 /// </summary>
 public sealed class RabbitMqConnection(RabbitMqOptions options) : IAsyncDisposable
 {
@@ -52,16 +54,16 @@ public sealed class RabbitMqConnection(RabbitMqOptions options) : IAsyncDisposab
                 return _connection;
             }
 
-            if (_connection is not null)
-            {
-                await _connection.DisposeAsync();
-            }
-
+            // Une connexion fermée n'est pas jetée : elle annonce encore la coupure à ses canaux, l'un après
+            // l'autre. La jeter arrêterait cette annonce, et une file resterait sans écoute, ou un envoi en
+            // attente, pour toujours. Elle ferme seule sa socket ensuite.
             var factory = new ConnectionFactory
             {
                 Uri = new Uri(options.Uri ?? throw new InvalidOperationException("RabbitMq__Uri absent (voir env.example).")),
-                AutomaticRecoveryEnabled = true,
-                TopologyRecoveryEnabled = true,
+                AutomaticRecoveryEnabled = false, // Activée par défaut dans le client.
+                // 30 s par défaut : un essai parti vers l'ancienne adresse d'un pod RabbitMQ recréé
+                // retenait la reprise de tout le service pendant ce temps.
+                RequestedConnectionTimeout = TimeSpan.FromSeconds(5),
                 ClientProvidedName = "saga-orchestrator",
             };
             _connection = await factory.CreateConnectionAsync(cancellationToken);

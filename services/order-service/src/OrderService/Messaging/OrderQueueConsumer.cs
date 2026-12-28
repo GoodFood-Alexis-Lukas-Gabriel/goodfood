@@ -14,6 +14,8 @@ namespace OrderService.Messaging;
 /// <item>non traitable (JSON illisible, type ou version inconnus, commande inconnue, transition impossible) : DLQ tout de suite ;</item>
 /// <item>erreur passagère : nouvel essai après un délai (file .retry), au plus MaxRetries fois, puis DLQ.</item>
 /// </list>
+/// Après une coupure du broker, l'écoute recommence sur une nouvelle connexion : RabbitMQ y
+/// redonne les messages qu'il n'a pas vu acquitter.
 /// </summary>
 public class OrderQueueConsumer(
     QueueRoute queue,
@@ -31,8 +33,10 @@ public class OrderQueueConsumer(
         {
             try
             {
-                await StartConsumingAsync(stoppingToken);
-                return; // La récupération automatique du client garde ensuite le consommateur actif.
+                var closeReason = await ConsumeUntilChannelClosesAsync(stoppingToken);
+                logger.LogWarning(
+                    "Consommation de {Queue} interrompue ({Reason}), reprise dans {Delay} ms",
+                    queue.Name, closeReason.ReplyText, options.ReconnectDelayMilliseconds);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -41,25 +45,40 @@ public class OrderQueueConsumer(
             catch (Exception error)
             {
                 logger.LogWarning(error, "Broker injoignable, nouvel essai dans {Delay} ms", options.ReconnectDelayMilliseconds);
-                await Task.Delay(options.ReconnectDelayMilliseconds, stoppingToken);
             }
+
+            await Task.Delay(options.ReconnectDelayMilliseconds, stoppingToken);
         }
     }
 
-    private async Task StartConsumingAsync(CancellationToken cancellationToken)
+    /// <summary>Écoute la file jusqu'à la fermeture du canal, le plus souvent une coupure du broker, et rend sa raison.</summary>
+    private async Task<ShutdownEventArgs> ConsumeUntilChannelClosesAsync(CancellationToken cancellationToken)
     {
+        await DropChannelAsync(); // Celui d'avant la coupure, ou d'un démarrage qui a échoué.
         var connection = await broker.GetAsync(cancellationToken);
         // Confirmations : un message recopié dans .retry ou .dlq n'est acquitté qu'une fois la copie confirmée.
-        _channel = await connection.CreateChannelAsync(
+        var channel = await connection.CreateChannelAsync(
             new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true),
             cancellationToken);
-        await RabbitMqTopology.DeclareAsync(_channel, options.RetryDelay, cancellationToken);
-        await _channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 10, global: false, cancellationToken);
+        _channel = channel;
 
-        var consumer = new AsyncEventingBasicConsumer(_channel);
-        consumer.ReceivedAsync += (_, delivery) => OnMessageAsync(_channel, delivery, cancellationToken);
-        await _channel.BasicConsumeAsync(queue.Name, autoAck: false, consumer, cancellationToken);
+        // Abonné avant les déclarations : si le canal s'est fermé plus tôt, ce sont elles qui échouent.
+        var channelClosed = new TaskCompletionSource<ShutdownEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        channel.ChannelShutdownAsync += (_, closeReason) =>
+        {
+            channelClosed.TrySetResult(closeReason);
+            return Task.CompletedTask;
+        };
+
+        await RabbitMqTopology.DeclareAsync(channel, options.RetryDelay, cancellationToken);
+        await channel.BasicQosAsync(prefetchSize: 0, prefetchCount: 10, global: false, cancellationToken);
+
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += (_, delivery) => OnMessageAsync(channel, delivery, cancellationToken);
+        await channel.BasicConsumeAsync(queue.Name, autoAck: false, consumer, cancellationToken);
         logger.LogInformation("Consommation de {Queue} démarrée", queue.Name);
+
+        return await channelClosed.Task.WaitAsync(cancellationToken);
     }
 
     private async Task OnMessageAsync(IChannel channel, BasicDeliverEventArgs delivery, CancellationToken cancellationToken)
@@ -157,12 +176,18 @@ public class OrderQueueConsumer(
             }
             : 0;
 
-    public override async Task StopAsync(CancellationToken cancellationToken)
+    private async Task DropChannelAsync()
     {
-        await base.StopAsync(cancellationToken);
         if (_channel is not null)
         {
             await _channel.DisposeAsync();
+            _channel = null;
         }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await base.StopAsync(cancellationToken);
+        await DropChannelAsync();
     }
 }

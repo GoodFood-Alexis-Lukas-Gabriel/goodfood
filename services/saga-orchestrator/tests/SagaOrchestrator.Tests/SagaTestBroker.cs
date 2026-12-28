@@ -88,6 +88,22 @@ public class SagaTestBroker : IAsyncLifetime
         await _postgres.DisposeAsync();
     }
 
+    /// <summary>Coupe RabbitMQ sans arrêter son conteneur, qui changerait de port en repartant.</summary>
+    public Task StopRabbitMqAsync() => RabbitMqCtlAsync("stop_app");
+
+    /// <summary>Relance RabbitMQ et attend la connexion du test, que le client rétablit seul.</summary>
+    public async Task StartRabbitMqAsync()
+    {
+        await RabbitMqCtlAsync("start_app");
+        await SagaScenario.EventuallyAsync(() => Task.FromResult(Channel.IsOpen ? "ouvert" : null), "canal du test rétabli");
+    }
+
+    private async Task RabbitMqCtlAsync(string command)
+    {
+        var result = await _rabbit.ExecAsync(["rabbitmqctl", command]);
+        Assert.True(result.ExitCode == 0, $"rabbitmqctl {command} : {result.Stderr}");
+    }
+
     public async Task PublishAsync(MessageEnvelope envelope, string routingKey) =>
         await Channel.BasicPublishAsync(RabbitMqTopology.EventsExchange, routingKey, mandatory: false,
             RabbitMqTopology.Properties(envelope), envelope.ToUtf8Bytes());

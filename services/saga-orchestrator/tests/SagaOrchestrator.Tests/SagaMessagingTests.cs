@@ -173,7 +173,7 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
                 await using var db = factory.NewDbContext();
                 return await db.OutboxMessages.AnyAsync(m => m.OrderId == orderId) ? "écrite" : null;
             }, "InitiatePayment dans l'outbox");
-            // Plusieurs tours du publieur (100 ms) : le message est rendu par le broker à chaque fois.
+            // Plusieurs passages du publieur (100 ms) : le message est rendu par le broker à chaque fois.
             await Task.Delay(TimeSpan.FromSeconds(1));
 
             await using (var db = factory.NewDbContext())
@@ -188,6 +188,69 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
 
         // Payment arrive : la commande part.
         await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
+    }
+
+    [Fact]
+    public async Task Commands_waiting_for_an_absent_service_do_not_hold_back_the_others()
+    {
+        await WithoutDeliveryAsync(async () =>
+        {
+            await PaidOrdersWaitingForDeliveryAsync();
+            var newOrder = Guid.NewGuid();
+
+            await factory.PublishAsync(OrderPlaced(newOrder), "order.placed");
+
+            await factory.CommandAsync(newOrder, SagaMessages.InitiatePayment);
+        });
+    }
+
+    [Fact]
+    public async Task Commands_waiting_for_an_absent_service_are_sent_once_it_declares_its_queue()
+    {
+        List<Guid> paidOrders = [];
+        await WithoutDeliveryAsync(async () => paidOrders = await PaidOrdersWaitingForDeliveryAsync());
+
+        foreach (var orderId in paidOrders)
+        {
+            await factory.CommandAsync(orderId, SagaMessages.CreateDelivery);
+        }
+    }
+
+    /// <summary>Joue un scénario pendant que Delivery n'est pas installé : personne n'écoute delivery.create.</summary>
+    private async Task WithoutDeliveryAsync(Func<Task> scenario)
+    {
+        await factory.Channel.QueueUnbindAsync(factory.CommandsQueue, RabbitMqTopology.CommandsExchange, "delivery.create");
+        try
+        {
+            await scenario();
+        }
+        finally
+        {
+            await factory.Channel.QueueBindAsync(factory.CommandsQueue, RabbitMqTopology.CommandsExchange, "delivery.create");
+        }
+    }
+
+    /// <summary>Assez de commandes payées pour remplir plus d'un lot du publieur avec leurs CreateDelivery.</summary>
+    private async Task<List<Guid>> PaidOrdersWaitingForDeliveryAsync()
+    {
+        var paidOrders = Enumerable.Range(0, OutboxPublisher.BatchSize + 1).Select(_ => Guid.NewGuid()).ToList();
+        foreach (var orderId in paidOrders)
+        {
+            await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
+            await factory.PublishAsync(PaymentAuthorized(orderId), "payment.authorized");
+        }
+
+        await EventuallyAsync(async () =>
+        {
+            await using var db = factory.NewDbContext();
+            var waitingOrders = await db.OutboxMessages
+                .Where(m => paidOrders.Contains(m.OrderId) && m.EventType == SagaMessages.CreateDelivery && m.PublishedAt == null)
+                .Select(m => m.OrderId)
+                .Distinct()
+                .CountAsync();
+            return waitingOrders == paidOrders.Count ? "en attente" : null;
+        }, "CreateDelivery de chaque commande dans l'outbox");
+        return paidOrders;
     }
 
     // --- Métriques ---------------------------------------------------------------------
