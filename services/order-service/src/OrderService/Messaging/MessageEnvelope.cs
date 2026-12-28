@@ -55,6 +55,11 @@ public static class OrderMessages
     public const string CancelOrder = "CancelOrder";
     public const string CompleteOrder = "CompleteOrder";
 
+    // Événements de Payment et de Delivery, suivis par Order (D-25).
+    public const string PaymentAuthorized = "PaymentAuthorized";
+    public const string DeliveryCreated = "DeliveryCreated";
+    public const string DeliveryPickedUp = "DeliveryPickedUp";
+
     public const int Version = 1;
 
     /// <summary>Devise de tous les montants : France, Belgique et Luxembourg utilisent l'euro.</summary>
@@ -74,3 +79,9 @@ public record OrderPlacedPayload(
 public record OrderPlacedItem(Guid MenuItemId, string ProductName, decimal UnitPrice, int Quantity);
 
 public record CancelOrderPayload(string Reason);
+
+public record PaymentAuthorizedPayload(Guid PaymentId);
+
+public record DeliveryCreatedPayload(Guid DeliveryId);
+
+public record DeliveryPickedUpPayload(Guid DeliveryId, string CourierId);
