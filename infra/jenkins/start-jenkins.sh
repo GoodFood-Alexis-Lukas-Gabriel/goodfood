@@ -59,9 +59,8 @@ require_jenkins_memory() {
     echo "Mémoire libre non vérifiée : Jenkins tourne déjà."
     return
   fi
-  # tr : sous Git Bash, un jq.exe natif finit ses lignes par CRLF.
   memory_limits_mib="$(jq '[.services[].mem_limit | tonumber] | add / 1024 / 1024' \
-    <<<"$compose_config" | tr -d '\r')"
+    <<<"$compose_config")"
   require_free_memory "$memory_limits_mib"
 }
 
@@ -76,7 +75,7 @@ export REPO_GIT_DIR
 compose_config="$(docker compose -f "$compose_file" config --format json)"
 require_jenkins_memory
 
-project_name="$(jq -r .name <<<"$compose_config" | tr -d '\r')"
+project_name="$(jq -r .name <<<"$compose_config")"
 stop_command="docker compose -p $project_name down"
 
 JENKINS_ADMIN_PASSWORD="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')"

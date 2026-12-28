@@ -95,7 +95,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur et aucun double paiement sous charge (bloquant) ; latence suivie, seuil fixé après une première mesure ; démonstration du HPA | Après déploiement ; charge complète à la demande |
+| APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur, aucun double paiement et 95 % des réponses en une seconde au plus (bloquant) ; démonstration du HPA | Après déploiement ; charge complète à la demande |
 | APP-7 | Parcours complet cassé alors que chaque service est vert | 2×3 | Bout en bout sur Minikube : parcours nominal (commande, paiement, livraison, clôture) et parcours d'échec critiques (paiement refusé, double clic sur « Valider »). Parcours de commande sur les moteurs de Chrome et de Safari. Côté livreur, le même parcours passe par l'appli mobile, sur un émulateur : connexion, acceptation, récupération, positions, confirmation de livraison | Après déploiement |
 | APP-10 | Un client ne peut pas commander au clavier ou avec un lecteur d'écran | 2×2 | Contrôle automatique de l'accessibilité des composants et des pages du parcours de commande (critère de GF-57) | PR |
 | APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les actions faites hors réseau sont gardées puis envoyées au retour, chacune avec sa clé d'idempotence. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR, après déploiement |
@@ -137,8 +137,8 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI (la vraie barrière) : les nouveaux commits à chaque PR et à chaque push, tout l'historique le lundi et à la main. En cas de fuite : [le secret est changé](../infra/minikube/README.md#si-un-secret-a-fuité) | Avant le commit, PR |
-| DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de chaque image après sa construction, mises à jour de Dependabot | PR, après déploiement, chaque semaine |
+| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI (la vraie barrière) : tout l'historique du commit contrôlé à chaque PR et à chaque push, celui de toutes les branches le lundi et à la main. En cas de fuite : [le secret est changé](../infra/minikube/README.md#si-un-secret-a-fuité) | Avant le commit, PR |
+| DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de l'image de chaque module, mises à jour de Dependabot. Les [images prises toutes faites](ci-cd.md#images-prises-toutes-faites) ne sont pas scannées : DL-54 du [livret](livret-scrum.md) | PR, après déploiement, chaque semaine |
 | DEV-3 | Une action de CI tierce modifiée par son auteur | 1×3 | Chaque action, et celles qu'elle appelle, est figée sur un commit par le fichier de verrouillage, que GitHub applique au lancement. Vérifié avant le commit (hook, pour le confort, contournable) et à chaque PR, en ligne, par `verify-actions-lockfile.yml` (la vraie barrière) | Avant le commit, PR |
 | DEV-4 | Réglages du dépôt affaiblis sur la recette : branche `dev` non protégée, `ci-gate` non obligatoire sur `dev` | 1×1 | Contrôle des réglages par l'API GitHub ; un écart ouvre une alerte | Chaque semaine |
 | DEV-5 | Une mise à jour casse la recette, qui garde ses données (migration de base) | 2×1 | Après déploiement : mise à jour depuis la version précédente, sur une base qui contient déjà ses données, en plus du déploiement sur un Minikube vierge | Après déploiement |
@@ -322,7 +322,7 @@ sont listés à part, dans le second tableau.
 | Trafic non chiffré entre les pods | Le cluster tourne sur un poste local ; l'entrée par la gateway reste le seul point exposé (RES-1) | Un déploiement hors poste local |
 | Pas de test d'intrusion complet, seulement le scan d'API ZAP, qui ne voit que les routes et les paramètres déclarés dans les contrats OpenAPI (RES-4) | Les risques de §3.2 à §3.4 sont déjà testés un par un | Une mise en production |
 | Textes des messages d'erreur et mise en page | Fragiles, ils ne protègent aucune règle métier | — |
-| Latence non bloquante tant qu'il n'y a pas de mesure de départ (APP-6) | Un seuil inventé ne prouve rien | La première mesure sur Minikube |
+| Pas de limite de temps de réponse pour la charge réduite, après un déploiement (APP-6) | Une seule mesure existe sur les machines de GitHub (27/12), et une limite inventée ne prouve rien. L'essai complet, lui, a la sienne depuis sa première mesure (D-52 du [livret](livret-scrum.md)) | Les temps affichés par les premiers runs de la CD |
 | Stripe en production : aucun test avec un compte réel | Le sandbox Stripe suffit pour le POC et il est testé (APP-17) ; un test court avec le compte réel suffira au passage en production (risque accepté le 17/12) | Passage en production |
 | Litiges, remboursements hors Saga | Hors du périmètre du POC ([cadrage](cadrage-poc.md)) | Passage en production |
 
@@ -371,8 +371,9 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   - APP-14 : un délai par étape de la Saga ;
   - ISOL-5 : un HPA sur la gateway, qui démarre avec un pod et en ajoute quand
     la charge monte (décision du 18/12) ; le cadrage ne vise le HPA que sur
-    Catalog ou Order (GF-80) ;
-  - OBS-1 : des alertes, que la conception ne prévoit pas encore ;
+    Catalog (GF-80, choisi le 26/12 : D-50) ;
+  - OBS-1 : des alertes, faites depuis : quatre, sur le tableau de Grafana
+    ([livret](livret-scrum.md#5-décisions-déquipe), D-53) ;
   - DEV-5 : la recette garde ses données d'une version à l'autre, pour y jouer
     chaque migration sur une base remplie ;
   - APP-17 (décision du 18/12) : des webhooks Stripe, testés contre un sandbox
@@ -394,10 +395,12 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   encore : cette partie de la CI n'a pas encore tourné sur GitHub.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
-- `tests/integration`, `tests/end-to-end` et `tests/performance` ne contiennent
-  encore qu'un README, et seul Catalog a du code. Ses tests couvrent pour lui
-  AUTH-1 et la partie « rôle » d'AUTH-2 ; aucun autre test de service de ce
-  document n'existe encore.
+- `tests/integration` et `tests/end-to-end` ne contiennent encore qu'un README.
+  Chaque service qui a du code a ses tests, mais seuls ceux de Catalog sont
+  rattachés aux cas de ce document : AUTH-1 et la partie « rôle » d'AUTH-2.
+- Le [test de charge](../tests/performance/README.md) (APP-6) contrôle les
+  commandes, pas encore les paiements : c'est la Saga qui les demandera
+  (GF-112 ; DL-52 du [livret](livret-scrum.md)).
 
 ## Annexe : justification des cotes
 
@@ -619,16 +622,17 @@ les 17 et 18/12, du score le plus haut au plus bas.
 **DEV-3, action de CI tierce modifiée par son auteur : 1×3**
 - Cas : une action de `ci.yml` est piratée chez son auteur, qui déplace le tag
   `v4` vers du code malveillant ; au run suivant, ce code lit les secrets du
-  job (`SONAR_TOKEN`, licence Gitleaks, clé du sandbox Stripe de la CI).
+  job (`SONAR_TOKEN`, clé du sandbox Stripe de la CI).
 - Probabilité 1 : c'est déjà arrivé à des actions connues, mais il faudrait que
   ça tombe sur une des quelques actions utilisées, pendant le mois du projet.
 - Impact 3 : secrets fuités, et code étranger qui tourne avec les droits du
   dépôt.
 
 **APP-6, pic de charge : 3×2**
-- Cas : un vendredi à 12 h, le HPA d'Order est mal réglé (limites de processeur
-  trop hautes) et ne passe jamais à deux pods ; la page de commande répond en
-  8 secondes et quelques commandes échouent sur un délai dépassé.
+- Cas : un vendredi à 12 h, le HPA de Catalog est mal réglé (limites de
+  processeur trop hautes) et ne passe jamais à deux pods ; la carte s'affiche en
+  8 secondes, et quelques commandes échouent sur un délai dépassé, car Order
+  demande les prix à Catalog (D-17).
 - Probabilité 3 : le pic revient chaque jour, midi et soir ; le cas d'étude dit
   que l'ancienne appli ne les tient pas. Un HPA jamais essayé sous charge sera
   probablement mal réglé dès le premier mois.
@@ -896,7 +900,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
   bloqué mais vivant arrivera quelques fois.
 - Impact 2 : la commande n'est pas créée, personne n'est débité ; le client
   réessaie et tombe souvent sur l'autre pod. On répare en relançant le pod. Un
-  service à un seul pod (le HPA ne vise que la gateway et Catalog ou Order) donnerait 3 :
+  service à un seul pod (le HPA ne vise que la gateway et Catalog) donnerait 3 :
   sans sonde de vie, son étape s'arrête jusqu'à ce que quelqu'un le voie.
 - Métriques absentes pendant la démonstration : 2×1 si on les cotait seules.
   Chacun des cinq services expose ses métriques lui-même, et leur absence gêne

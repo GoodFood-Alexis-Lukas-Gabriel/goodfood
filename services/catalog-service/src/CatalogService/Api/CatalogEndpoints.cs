@@ -1,6 +1,7 @@
 using CatalogService.Auth;
 using CatalogService.Data;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.EntityFrameworkCore;
 
 namespace CatalogService.Api;
@@ -36,46 +37,63 @@ public static class CatalogEndpoints
         return app;
     }
 
-    private static async Task<Ok<List<RestaurantResponse>>> ListRestaurants(
-        CatalogDbContext db, CancellationToken cancellationToken)
+    // Le CancellationToken de la requête n'est pas transmis au cache, ni à la lecture : les requêtes
+    // qui demandent la même entrée en même temps attendent la lecture de la première, faite avec son
+    // DbContext. Si la première était annulée, les autres recevraient l'erreur à sa place.
+
+    private static async Task<Ok<List<RestaurantResponse>>> ListRestaurants(CatalogDbContext db, HybridCache cache)
     {
-        var restaurants = await db.Restaurants.AsNoTracking()
-            .OrderBy(r => r.Name)
-            .Select(r => new RestaurantResponse(r.Id, r.Name, r.Address, r.City))
-            .ToListAsync(cancellationToken);
+        var restaurants = await cache.GetOrCreateAsync(CatalogCache.RestaurantsKey, async _ => await ReadRestaurants(db));
 
         return TypedResults.Ok(restaurants);
     }
 
     private static async Task<Results<Ok<RestaurantResponse>, ProblemHttpResult>> GetRestaurant(
-        Guid restaurantId, CatalogDbContext db, CancellationToken cancellationToken)
+        Guid restaurantId, CatalogDbContext db, HybridCache cache)
     {
-        var restaurant = await db.Restaurants.AsNoTracking()
-            .Where(r => r.Id == restaurantId)
-            .Select(r => new RestaurantResponse(r.Id, r.Name, r.Address, r.City))
-            .FirstOrDefaultAsync(cancellationToken);
+        var restaurant = await cache.GetOrCreateAsync(
+            CatalogCache.RestaurantKey(restaurantId), async _ => await ReadRestaurant(restaurantId, db));
 
         return restaurant is null ? RestaurantNotFound(restaurantId) : TypedResults.Ok(restaurant);
     }
 
     private static async Task<Results<Ok<List<MenuItemResponse>>, ProblemHttpResult>> GetMenu(
-        Guid restaurantId, CatalogDbContext db, CancellationToken cancellationToken)
+        Guid restaurantId, CatalogDbContext db, HybridCache cache)
     {
-        if (!await db.Restaurants.AnyAsync(r => r.Id == restaurantId, cancellationToken))
+        var menu = await cache.GetOrCreateAsync(CatalogCache.MenuKey(restaurantId), async _ => await ReadMenu(restaurantId, db));
+
+        return menu is null ? RestaurantNotFound(restaurantId) : TypedResults.Ok(menu);
+    }
+
+    private static Task<List<RestaurantResponse>> ReadRestaurants(CatalogDbContext db) =>
+        db.Restaurants.AsNoTracking()
+            .OrderBy(r => r.Name)
+            .Select(r => new RestaurantResponse(r.Id, r.Name, r.Address, r.City))
+            .ToListAsync();
+
+    /// <returns><c>null</c> si le restaurant n'existe pas.</returns>
+    private static Task<RestaurantResponse?> ReadRestaurant(Guid restaurantId, CatalogDbContext db) =>
+        db.Restaurants.AsNoTracking()
+            .Where(r => r.Id == restaurantId)
+            .Select(r => new RestaurantResponse(r.Id, r.Name, r.Address, r.City))
+            .FirstOrDefaultAsync();
+
+    /// <returns><c>null</c> si le restaurant n'existe pas.</returns>
+    private static async Task<List<MenuItemResponse>?> ReadMenu(Guid restaurantId, CatalogDbContext db)
+    {
+        if (!await db.Restaurants.AnyAsync(r => r.Id == restaurantId))
         {
-            return RestaurantNotFound(restaurantId);
+            return null;
         }
 
         // Les produits indisponibles restent dans la carte, avec IsAvailable = false :
         // le client voit qu'ils existent mais ne peut pas les commander.
-        var menu = await db.MenuItems.AsNoTracking()
+        return await db.MenuItems.AsNoTracking()
             .Where(m => m.RestaurantId == restaurantId)
             .OrderBy(m => m.Product!.Category).ThenBy(m => m.Product!.Name)
             .Select(m => new MenuItemResponse(
                 m.Id, m.ProductId, m.Product!.Name, m.Product.Description, m.Product.Category, m.Price, m.IsAvailable))
-            .ToListAsync(cancellationToken);
-
-        return TypedResults.Ok(menu);
+            .ToListAsync();
     }
 
     private static ProblemHttpResult RestaurantNotFound(Guid restaurantId) =>

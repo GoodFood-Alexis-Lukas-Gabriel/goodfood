@@ -1,0 +1,9 @@
+# La source de données de Grafana. goodfood-dashboard.json la désigne par son uid.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
