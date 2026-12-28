@@ -120,8 +120,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          # Listing this workflow gives the job its own cache: the one of ci.yml
-          # holds what "mvn verify" downloads, not what the next step needs.
+          # Listing this workflow gives the job its own cache: the ones of ci.yml
+          # hold what "mvn verify" downloads, not what the next step needs.
           cache-dependency-path: |
             **/pom.xml
             .github/workflows/security.yml

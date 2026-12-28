@@ -22,6 +22,12 @@ updates:
       - "/gateway/*"
       - "/apps/*"
       - "/infra/jenkins"
+      - "/infra/monitoring"
+      # Images we take ready-made, read in values.yaml. Name each chart: with
+      # "/infra/helm/charts/*", our own images would be included.
+      # Decision: docs/consignes-et-decisions.md, "Images prises toutes faites".
+      - "/infra/data"
+      - "/infra/helm/charts/keycloak"
     # Jenkins uses the version that trivy-action chooses for the workflows: change it
     # by hand with the action (docs/livret-scrum.md, DL-28).
     ignore:
@@ -36,6 +42,10 @@ updates:
       # Its tag also holds a Java version, 3.9-eclipse-temurin-21, and Dependabot
       # moves that one with Maven's: every version is left out, not only the majors.
       - dependency-name: maven
+      # A new major version of PostgreSQL cannot read the data of the previous one:
+      # they have to be converted first.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     schedule:
       interval: weekly
     cooldown:

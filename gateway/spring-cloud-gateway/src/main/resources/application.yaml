@@ -96,6 +96,12 @@ management:
       probes:
         # /livez et /readyz répondent sur le port 8080, celui qui sert les requêtes.
         add-additional-paths: true
+  metrics:
+    distribution:
+      slo:
+        # Tranches de durée des requêtes relayées : Prometheus en tire le temps de réponse de 95 % d'entre elles. Ce sont
+        # celles qu'ASP.NET Core donne à Catalog et Order, dont 1 s, la limite du test de charge.
+        "[spring.cloud.gateway.requests]": 5ms,10ms,25ms,50ms,75ms,100ms,250ms,500ms,750ms,1s,2500ms,5s,7500ms,10s
 
 logging:
   structured:

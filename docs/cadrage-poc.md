@@ -126,7 +126,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 - **Clés** : celles du projet Jira `GF`, reportées ici le 13/12/2026 à la place des clés indicatives d'origine, groupées par Epic (`GF-2xx` = EP-02…).
 - **Types** : `Story` (valeur démontrable), `Task` (travail technique sans démo directe), `Spike` (décision à instruire, boîte de temps).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
-- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Premier libre` = au premier qui a fini ses tickets (livret Scrum, D-03 et D-07) · `Équipe` = responsabilité partagée.
+- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Premier libre` = au premier qui a fini ses tickets (livret Scrum, D-03) · `Équipe` = responsabilité partagée.
 - **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`.
 - **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service ne passe à `Terminé` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
@@ -146,7 +146,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-09 | Notification bonus | SB | 4,5 | 3 |
 | EP-10 | Plateforme | SB | 9 | 0 → 4 |
 | EP-11 | Qualité et sécurité | Équipe | 12,5 | 0 → 4 |
-| EP-12 | Observabilité | Premier libre | 8,5 | 3 → 4 |
+| EP-12 | Observabilité | SB | 8,5 | 3 → 4 |
 | EP-13 | Démonstration | Équipe | 5,5 | 4 |
 
 Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception : Notification (EP-09) n'attend pas GF-76, mais passe après les autres tickets du développeur Spring Boot (D-46). GF-100 attend les messages d'Order et de Delivery.
@@ -394,7 +394,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 ### 7.15 EP-12 — Observabilité
 
 - **Objectif** : métriques par stack, dashboards Grafana lisibles en soutenance, démonstration du scaling (HPA) et de la résilience.
-- **Resp.** : Premier libre, après le mobile (§5.7) ; développeur Spring Boot pour le test de charge (GF-80) · **Dépend de** : EP-10, EP-02/EP-03.
+- **Resp.** : développeur Spring Boot (D-07) · **Dépend de** : EP-10, EP-02/EP-03.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|

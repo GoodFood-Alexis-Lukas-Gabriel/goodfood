@@ -17,6 +17,7 @@ Les valeurs (versions, CPU, mémoire, noms) ne sont écrites que dans
 - `jq` ;
 - `openssl`, pour déployer : il tire au hasard les mots de passe et la clé de Keycloak. Git pour Windows
   l'apporte, macOS a LibreSSL sous le même nom, et sous Linux il vient avec les paquets du système ;
+- `curl`, pour appeler GoodFood depuis un terminal : Git pour Windows et macOS l'ont déjà ;
 - minikube, à la version exacte de `cluster-settings.sh` : le script refuse les autres ;
 - pour déployer ensuite, Helm, à la version exacte du même fichier. `kubectl` n'est pas nécessaire :
   les scripts prennent celui de minikube (« Se servir du cluster »).
@@ -104,8 +105,8 @@ GOODFOOD_MINIKUBE_CPUS=2 GOODFOOD_MINIKUBE_MEMORY_MIB=4096 bash infra/minikube/s
 
 Dans PowerShell, les écrire avant la commande, une par ligne : `$env:GOODFOOD_MINIKUBE_MEMORY_MIB = 4096`.
 
-Pour la démo, avec tous les services et la supervision en même temps, demander au contraire plus de
-mémoire, par exemple 8192.
+La mémoire par défaut suffit aussi avec la [supervision](../monitoring/README.md) : pendant le pic de midi,
+le cluster monte à 3 750 Mio, sans la Saga ni Delivery, qui en prendraient 1 280 de plus avec leurs bases.
 
 Un cluster garde les CPU et la mémoire de sa création : redonner les mêmes valeurs à chaque
 démarrage, ou les écrire avec `export` dans son `~/.bashrc`.
@@ -127,6 +128,9 @@ jour : les données, les messages et les mots de passe restent.
 Au premier lancement, il tire aussi au hasard les trois Secrets de Keycloak, le serveur de connexion : le
 compte de sa console, le mot de passe des comptes de démonstration et la clé qui signe les jetons. Les
 lire, s'en servir, les changer : [`infra/keycloak/`](../keycloak/README.md).
+
+Pour voir ce que fait GoodFood, installer ensuite Prometheus et Grafana :
+[`infra/monitoring/`](../monitoring/README.md).
 
 ### Le jeton GitHub, au premier lancement
 
@@ -396,8 +400,8 @@ bash tests/performance/run-lunch-peak.sh
 
 ## Les Secrets du cluster
 
-Aucun n'est dans Git : `deploy-goodfood.sh` ou le chart des bases les crée dans le cluster, et ils y restent d'un
-lancement à l'autre.
+Aucun n'est dans Git : `deploy-goodfood.sh`, « le script » ci-dessous, ou un chart les crée dans le cluster. Ils y
+restent d'un lancement à l'autre.
 
 | Secret | Créé par | Lu par | Le changer |
 |---|---|---|---|
@@ -407,6 +411,7 @@ lancement à l'autre.
 | `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
 | `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
 | `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
+| `grafana-admin` | Le chart `infra/monitoring`, au hasard | Grafana, et une personne pour l'ouvrir | L'effacer, puis relancer [le script](../monitoring/README.md#installer) |
 | `notification-mailjet`, facultatif | Le script, avec les quatre valeurs données | Notification Service, avec `mailjet` | [Envoyer de vrais e-mails](#envoyer-de-vrais-e-mails) |
 | `payment-stripe`, facultatif | Le script, avec les deux valeurs données | Payment, avec `stripe` | [Payer avec Stripe](#payer-avec-stripe) |
 

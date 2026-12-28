@@ -1,0 +1,24 @@
+# Valeurs par défaut du chart de la supervision.
+
+prometheus:
+  # check-files.sh prend promtool dans cette même image.
+  image: prom/prometheus:v3.17.0
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 320Mi
+
+grafana:
+  # Après une montée de version, ouvrir une fois le tableau : la CI ne le montre à personne.
+  image: grafana/grafana:13.4.1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      # Le minimum que conseille la doc de Grafana. À 400 Mio, trois panneaux en prenaient déjà 294.
+      memory: 512Mi
