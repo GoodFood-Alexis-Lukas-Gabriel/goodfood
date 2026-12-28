@@ -4,10 +4,11 @@ Pilote chaque commande de bout en bout : paiement, livraison, clôture, et compe
 d'échec. ASP.NET Core (.NET 10), comme Order (décision D-01) ; état dans sa propre base
 PostgreSQL. La Saga ne lit aucune base d'un autre service.
 
-> **Statut : GF-43.** La machine d'état, sa persistance et sa messagerie sont faites et testées :
+> **Statut : GF-44.** La machine d'état, sa persistance et sa messagerie sont faites et testées :
 > la Saga écoute RabbitMQ, envoie ses commandes par une outbox, relève les délais dépassés,
 > reconnaît un message déjà traité (inbox), et tient le redémarrage d'un pod et deux pods en même
-> temps. L'image et le chart Helm arrivent avec GF-44.
+> temps. Elle a son image, ses métriques et son sous-chart Helm, que l'umbrella (GF-65) installe
+> dans Minikube avec les autres services.
 
 ## Organisation
 
@@ -17,11 +18,13 @@ saga-orchestrator/
 ├── global.json            version du SDK .NET, lue par la CI
 ├── dotnet-tools.json      dotnet-ef, à la même version qu'EF Core
 ├── env.example            variables à définir en local
+├── Dockerfile, .dockerignore  image du service (contexte de build : ce dossier)
 ├── src/SagaOrchestrator/
 │   ├── Domain/            machine d'état (OrderSaga), états, commandes, délais
 │   ├── Data/              EF Core, PostgreSQL, migrations
-│   ├── Messaging/         RabbitMQ : écoute, outbox, relevé des délais
-│   └── Program.cs         sondes de santé et commande « migrate »
+│   ├── Messaging/         RabbitMQ : écoute, outbox, inbox, relevé des délais
+│   ├── Observability/     métriques OpenTelemetry au format Prometheus
+│   └── Program.cs         sondes de santé, métriques et commande « migrate »
 └── tests/SagaOrchestrator.Tests/
 ```
 
@@ -99,6 +102,7 @@ Voir [`env.example`](env.example) :
 | `RabbitMq__MaxRetries` | Nouveaux essais d'un message en échec passager, avant la DLQ | `3` |
 | `RabbitMq__RetryDelayMilliseconds` | Délai avant un nouvel essai (TTL de la file `.retry`) | `5000` |
 | `RabbitMq__OutboxPollMilliseconds` | Intervalle entre deux lectures de l'outbox | `1000` |
+| `Metrics__Port` | Port de gestion, le seul qui sert `/metrics` | `8081` |
 
 Une valeur hors bornes (par exemple `Saga__MaxAttempts=0`) empêche le service de démarrer.
 
@@ -121,6 +125,53 @@ dotnet ef migrations add <Nom> --project src/SagaOrchestrator --output-dir Data/
 ```
 
 Les migrations ne se lancent pas au démarrage : avec plusieurs pods, chaque réplique le ferait.
+Le Job de migration du chart lance `migrate` une seule fois. Sur une base vierge, le premier
+`migrate` journalise un `fail:` d'EF Core sur `SELECT … FROM "__EFMigrationsHistory"`, parce que
+la table n'existe pas encore ; EF Core la crée ensuite. Catalog et Order font de même.
+
+## Métriques
+
+Comme Catalog et Order (décision D-15) : OpenTelemetry au format Prometheus, sur `/metrics`,
+**seulement sur le port de gestion** (8081, `Metrics__Port`). Sur le port des sondes (8080),
+`/metrics` répond `404`. En plus des compteurs HTTP, Kestrel et runtime de .NET :
+
+| Métrique Prometheus | Sens |
+|---|---|
+| `goodfood_saga_transitions_total{state}` | Sagas arrivées dans un état (`PAYMENT_PENDING`… `COMPLETED`, `CANCELLED`, `MANUAL_INTERVENTION`) |
+| `goodfood_saga_retries_total{state}` | Commandes renvoyées après un délai dépassé |
+| `goodfood_messages_published_total{event_type}` | Commandes publiées par l'outbox |
+| `goodfood_messages_handled_total{event_type, outcome}` | Événements reçus, par issue : `applied`, `already_done`, `retried`, `dead_lettered` (mêmes valeurs qu'Order) |
+
+Les requêtes SQL d'EF Core ne sont journalisées qu'en avertissement (`appsettings.json`) : le
+relevé des délais et la lecture de l'outbox tournent toutes les quelques secondes.
+
+## Conteneur
+
+```bash
+docker build -t saga-orchestrator .
+docker run --rm -e ConnectionStrings__Sagas=... saga-orchestrator migrate     # migrations
+docker run -p 8080:8080 -p 8081:8081 -e ConnectionStrings__Sagas=... \
+  -e RabbitMq__Uri=... saga-orchestrator                                       # Saga
+```
+
+Même image que Catalog et Order : `aspnet:10.0-noble-chiseled`, utilisateur non-root (UID 1654),
+runtime 10.0.16 ou plus, système de fichiers en lecture seule avec `/tmp` inscriptible.
+
+## Déploiement
+
+Le sous-chart [`infra/helm/charts/saga-orchestrator`](../../infra/helm/charts/saga-orchestrator)
+déploie la Saga :
+- un `Deployment` : sondes `startup`, `liveness` (`/health/live`) et `readiness`
+  (`/health/ready`), ressources nécessaires au HPA, conteneur durci ;
+- un **Job de migration** avant chaque installation ou mise à jour ;
+- pas de `Service` : la Saga n'a pas d'API. Kubelet et Prometheus joignent le pod directement.
+
+Il demande deux Secrets créés hors Git : `saga-db`, avec la chaîne de connexion
+PostgreSQL, et `saga-rabbitmq`, avec l'adresse `amqp://` du broker. Le chart
+[`infra/data`](../../infra/data/README.md) les crée, avec la base `sagas` et le compte RabbitMQ
+`saga-orchestrator`. Les délais (`saga.*`) et les
+essais (`rabbitmq.*`) ne sont transmis que s'ils sont renseignés : sinon, les valeurs par défaut
+du service s'appliquent. Plusieurs répliques sont sûres (GF-43).
 
 ## Tests
 
@@ -130,6 +181,6 @@ Les migrations ne se lancent pas au démarrage : avec plusieurs pods, chaque ré
 | Codes et délais (`SagaCodesTests`) | Codes des états, longueur des raisons d'échec, délais par défaut et bornes | — |
 | PostgreSQL (`PostgresSagaTests`, `Category=Integration`) | Migrations sur base vierge ; état, échéance et adresses relus ; reprise après redémarrage depuis la base ; état stocké en clair ; état inconnu refusé ; recherche des délais dépassés | Docker (Testcontainers, `postgres:17-alpine`) |
 | Contrats (`MessageContractTests`) | Chaque commande envoyée respecte son schéma de `apis/events/` ; les exemples des schémas se lisent ; chaque routing key du code figure dans `saga-orchestrator.v1.yaml` | — |
-| Messagerie (`SagaMessagingTests`, `Category=Integration`) | Flux nominal, une commande par étape ; paiement refusé ; paiement muet relancé avec le même `eventId` puis annulation ; livraison impossible ; `PaymentAuthorized` et `OrderPlaced` reçus deux fois ; commande sans file d'écoute gardée dans l'outbox ; DLQ pour un message illisible, sans Saga, en version 2 ou sans adresse de livraison | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
+| Messagerie (`SagaMessagingTests`, `Category=Integration`) | Flux nominal, une commande par étape ; paiement refusé ; paiement muet relancé avec le même `eventId` puis annulation ; livraison impossible ; `PaymentAuthorized` et `OrderPlaced` reçus deux fois ; commande sans file d'écoute gardée dans l'outbox ; DLQ pour un message illisible, sans Saga, en version 2 ou sans adresse de livraison ; métriques comptées et servies sur le seul port de gestion | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
 | Inbox (`SagaInboxTests`, `Category=Integration`) | Même `eventId` traité deux fois, à la suite ou par deux consommateurs en même temps : une seule commande ; deux événements différents d'une même Saga en même temps : traités l'un après l'autre ; message refusé non gardé | Docker (`postgres:17-alpine`) |
 | Pods (`SagaPodTests`, `Category=Integration`) | Message redonné par RabbitMQ après l'arrêt d'un pod avant l'acquittement : ignoré, un seul paiement ; pod relancé qui envoie l'outbox et continue ; délai passé pendant l'arrêt traité au redémarrage ; deux pods sur les mêmes sagas : chaque commande une fois par essai | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |

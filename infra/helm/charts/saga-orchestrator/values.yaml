@@ -1,0 +1,80 @@
+# Valeurs par défaut du sous-chart de la Saga.
+# Le chart parent (GF-65) pourra les surcharger sous la clé « saga-orchestrator ».
+
+# Plusieurs répliques sont sûres : verrou de la ligne de chaque Saga, SKIP LOCKED pour les délais
+# et l'outbox, inbox (GF-43). Le HPA viendra avec GF-68.
+replicaCount: 1
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/saga-orchestrator
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Ports du conteneur, transmis au service par variables d'environnement : changer une valeur
+# ici suffit, sans toucher à l'image. La Saga n'a pas d'API, donc pas de Service Kubernetes :
+# kubelet et Prometheus joignent le pod directement.
+ports:
+  # Sondes de santé.
+  http: 8080
+  # Gestion : /metrics, lu par Prometheus.
+  management: 8081
+
+database:
+  # Secret Kubernetes créé hors Git (GF-67), qui porte la chaîne de connexion PostgreSQL.
+  # Exemple : kubectl create secret generic saga-db --from-literal=connection-string='Host=...;Password=...'
+  existingSecret: saga-db
+  connectionStringKey: connection-string
+
+migration:
+  # Job lancé avant chaque installation et mise à jour : migrations, une seule fois
+  # pour tout le déploiement (et non par pod).
+  enabled: true
+  backoffLimit: 3
+
+rabbitmq:
+  # false : la Saga n'écoute ni n'envoie rien ; ses commandes attendent dans l'outbox.
+  enabled: true
+  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
+  # Exemple : kubectl create secret generic saga-rabbitmq --from-literal=uri='amqp://saga-orchestrator:...@rabbitmq:5672/'
+  existingSecret: saga-rabbitmq
+  uriKey: uri
+  # Vides : valeurs par défaut du service (RabbitMqOptions, 5000 ms et 3 essais, apis/asyncapi/README.md).
+  # retryDelayMilliseconds: 5000
+  # maxRetries: 3
+
+# Délais des étapes (décision D-28). Vides : valeurs par défaut du service (SagaTimeouts),
+# qui font foi. Format hh:mm:ss, par exemple :
+#   stepTimeout: "00:00:30"
+#   maxAttempts: 3
+#   deliveryTimeout: "02:00:00"
+#   deadlineCheckInterval: "00:00:05"
+saga: {}
+
+metrics:
+  # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
+  prometheusAnnotations: true
+
+# Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+probes:
+  liveness:
+    path: /health/live
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /health/ready
+    periodSeconds: 5
+    failureThreshold: 3
+  startup:
+    path: /health/live
+    periodSeconds: 2
+    failureThreshold: 30

@@ -1,9 +1,12 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using RabbitMQ.Client;
 using SagaOrchestrator.Domain;
 using SagaOrchestrator.Messaging;
+using SagaOrchestrator.Observability;
 
 using static SagaOrchestrator.Tests.SagaScenario;
 
@@ -14,17 +17,17 @@ namespace SagaOrchestrator.Tests;
 /// </summary>
 public class SagaMessagingFactory : SagaTestBroker
 {
-    private SagaPod _pod = null!;
+    public SagaPod Pod { get; private set; } = null!;
 
     public override async Task InitializeAsync()
     {
         await base.InitializeAsync();
-        _pod = new SagaPod(this).Start();
+        Pod = new SagaPod(this).Start();
     }
 
     public override async Task DisposeAsync()
     {
-        await _pod.DisposeAsync();
+        await Pod.DisposeAsync();
         await base.DisposeAsync();
     }
 }
@@ -185,6 +188,39 @@ public class SagaMessagingTests(SagaMessagingFactory factory) : IClassFixture<Sa
 
         // Payment arrive : la commande part.
         await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
+    }
+
+    // --- Métriques ---------------------------------------------------------------------
+
+    [Fact]
+    public async Task Metrics_count_transitions_and_messages_on_the_management_port()
+    {
+        var orderId = Guid.NewGuid();
+        await factory.PublishAsync(OrderPlaced(orderId), "order.placed");
+        await factory.CommandAsync(orderId, SagaMessages.InitiatePayment);
+        await factory.PublishAsync(Event(SagaMessages.PaymentFailed, orderId, new { paymentId = Guid.NewGuid(), failure = "DECLINED", reason = "card_declined" }), "payment.failed");
+        await factory.CommandAsync(orderId, SagaMessages.CancelOrder);
+
+        var managementClient = factory.Pod.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri($"http://localhost:{SagaMetrics.DefaultPort}") });
+        var response = await managementClient.GetAsync(SagaMetrics.Path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/plain", response.Content.Headers.ContentType?.MediaType);
+        var metrics = await response.Content.ReadAsStringAsync();
+        Assert.Contains("goodfood_saga_transitions", metrics);
+        Assert.Contains("state=\"CANCELLED\"", metrics);
+        Assert.Contains("goodfood_messages_handled", metrics);
+        Assert.Contains("goodfood_messages_published", metrics);
+        Assert.Contains("event_type=\"CancelOrder\"", metrics);
+    }
+
+    [Fact]
+    public async Task Metrics_are_not_served_on_the_health_port()
+    {
+        // Le client par défaut joint le port 80 du serveur de test : c'est le port des sondes.
+        var response = await factory.Pod.CreateClient().GetAsync(SagaMetrics.Path);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     // --- Messages non traitables --------------------------------------------------------
