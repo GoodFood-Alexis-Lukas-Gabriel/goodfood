@@ -42,7 +42,7 @@ public sealed class OrderMetrics : IDisposable
 
     public void MessagePublished(string eventType) => _messagesPublished.Add(1, new KeyValuePair<string, object?>("event_type", eventType));
 
-    /// <summary>Issue : applied, already_done, retried, dead_lettered.</summary>
+    /// <summary>Issue : applied, already_done, ignored (événement en retard, D-25), retried, dead_lettered.</summary>
     public void MessageHandled(string eventType, string outcome) =>
         _messagesHandled.Add(1, new("event_type", eventType), new("outcome", outcome));
 

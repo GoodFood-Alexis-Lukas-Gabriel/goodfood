@@ -2,7 +2,10 @@ namespace OrderService.Domain;
 
 /// <summary>
 /// Statut global d'une commande, vu par le client. Les changements de statut sont
-/// décidés par la Saga (GF-41) et appliqués par Order Service (GF-39).
+/// décidés par la Saga (GF-41) et appliqués par Order Service (GF-39), ou suivis par Order à partir
+/// des événements de Payment et de Delivery (D-25).
+/// L'ordre des valeurs est celui du parcours : <see cref="Order.AdvanceTo"/> s'en sert pour ne
+/// jamais faire reculer une commande. La base stocke les codes, pas ces nombres.
 /// </summary>
 public enum OrderStatus
 {
