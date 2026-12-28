@@ -186,6 +186,7 @@ tests/
 ├── integration/
 ├── end-to-end/
 ├── performance/
+├── resilience/
 └── demo-orders.sh
 
 .github/

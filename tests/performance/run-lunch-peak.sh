@@ -153,15 +153,6 @@ read_summary() {
   jq -r "$1" "$results_dir/summary.json" 2>/dev/null | tr -d '\r' || true
 }
 
-# read_database <base> <requête SQL>
-# Depuis son propre pod, PostgreSQL ne demande pas de mot de passe (infra/data/README.md).
-read_database() {
-  # shellcheck disable=SC2016 # variables du pod, pas de ce script
-  cluster_kubectl exec "statefulset/$1" -- sh -c \
-    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --field-separator=" " -c "$1"' \
-    sh "$2" || { echo "La base $1 ne se lit pas." >&2; return 1; }
-}
-
 # Une lecture manquée ne vaut pas zéro. Son erreur ne s'affiche pas ici : save_payments relit
 # la même base, et la montre si elle dure.
 # « En attente », pas « fini » : quand Payment ne répond pas, la Saga annule les commandes,
@@ -170,7 +161,7 @@ wait_for_payments() {
   local wait_started_at="$SECONDS" waited_seconds pending_orders
   echo "Attente de la fin des paiements, $PAYMENT_TIMEOUT_SECONDS secondes au plus..."
   while true; do
-    pending_orders="$(read_database order-db "
+    pending_orders="$(query_database order-db "
       SELECT count(*) FROM orders
       WHERE status = 'PENDING_PAYMENT' AND created_at >= '$load_started_at'" 2>/dev/null)" ||
       pending_orders="?"
@@ -194,12 +185,12 @@ wait_for_payments() {
 # n'est pas dans la liste, est ignoré.
 save_payments() {
   local attempt=1 orders payments
-  until orders="$(read_database order-db "
+  until orders="$(query_database order-db "
       SELECT 'order', id, status
       FROM orders
       WHERE created_at >= '$load_started_at'
       ORDER BY created_at")" &&
-    payments="$(read_database payment-db "
+    payments="$(query_database payment-db "
       SELECT 'payment', order_id, count(*) FILTER (WHERE status = 'AUTHORIZED'), string_agg(DISTINCT provider, '+')
       FROM payments
       WHERE created_at >= '$load_started_at'

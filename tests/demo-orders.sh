@@ -2,12 +2,14 @@
 #
 # Lire la carte et commander dans le GoodFood installé, par la gateway, comme le site.
 #
-# Fichier chargé avec `source`, jamais lancé. Le charge : run.sh, dans tests/end-to-end/.
-# Charger infra/startup-checks.sh avant lui.
+# Fichier chargé avec `source`, jamais lancé. Le chargent : run.sh, dans tests/end-to-end/, et
+# run-failures.sh, dans tests/resilience/. Charger infra/startup-checks.sh avant lui.
 #
 # Remplies par le script qui le charge :
-#   public_url    adresse de GoodFood, sans « / » à la fin
-#   client_token  jeton d'un client (infra/keycloak/print-demo-token.sh)
+#   public_url       adresse de GoodFood, sans « / » à la fin
+#   client_token     jeton d'un client (infra/keycloak/print-demo-token.sh)
+#   logged_services  les services dont print_service_logs montre le journal
+#   log_start        la valeur de $SECONDS d'où partent ces journaux
 
 OPENING_TIMEOUT_SECONDS=15
 OPENING_CHECK_SECONDS=3
@@ -85,4 +87,30 @@ send_order() {
   }' | tr -d '\r')"
   call_gateway POST /orders --header "Content-Type: application/json" \
     --header "Idempotency-Key: $idempotency_key" --data "$basket"
+}
+
+# read_service_log <chart>
+# Seulement ce que le service a écrit depuis log_start.
+read_service_log() {
+  cluster_kubectl logs "deployment/$GOODFOOD_RELEASE-$1" --since="$((SECONDS - log_start + 1))s"
+}
+
+# Une entrée de journal .NET tient sur plusieurs lignes : l'en-tête, puis le texte en retrait.
+# Sont retirées : les entrées d'information de .NET, dont chaque requête SQL d'Order et chacun
+# de ses appels à Catalog, et les entrées répétées, comme celle que la Saga écrit chaque
+# seconde quand Delivery manque.
+print_service_logs() {
+  local service
+  cluster_kubectl get pods
+  for service in $logged_services; do
+    printf '\n--- %s, pendant ce test\n' "$service"
+    read_service_log "$service" | awk '
+      function show() {
+        if (entry !~ /^info: (Microsoft|System\.Net\.Http)\./ && !(entry in shown)) print entry
+        shown[entry] = 1
+      }
+      /^[^ ]/ { if (NR > 1) show(); entry = $0; next }
+      { entry = entry "\n" $0 }
+      END { if (NR > 0) show() }' || echo "Journal illisible."
+  done
 }

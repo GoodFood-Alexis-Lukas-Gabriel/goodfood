@@ -5,7 +5,8 @@ name: CD
 #   1. build a container image per module that has a Dockerfile, push to GHCR
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
 #   3. deploy to a throwaway Minikube via Helm, play a small load on it, then the
-#      end-to-end test, install the monitoring, and show the cluster state
+#      end-to-end test, break services and check that they recover, install the
+#      monitoring, and show the cluster state
 #
 # Runs only after code lands on dev or main (or a tag, or manual dispatch).
 # Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
@@ -181,13 +182,18 @@ jobs:
           bash tests/end-to-end/run.sh
           echo "::warning title=Delivery not tested::The end-to-end test stops at the payment (GF-76)."
 
-      # After everything that tests GoodFood itself: if the monitoring fails, the load report
-      # and the end-to-end test are already there. Red when a service does not publish its
-      # metrics.
+      # After the small load, which must find the pods as the deployment left them: this step
+      # recreates them.
+      - name: Break services and check that they recover
+        run: bash tests/resilience/run-failures.sh
+
+      # After everything that tests GoodFood itself: if the monitoring fails, those results are
+      # already there. Red when a service does not publish its metrics.
       - name: Install the monitoring
         run: bash infra/monitoring/install-monitoring.sh
 
-      # Last, so that it also shows what the load left behind and what the monitoring takes.
+      # Last, so that it also shows what the load and the failures left behind, and what the
+      # monitoring takes.
       # The node's CPU requests tell how much room is left for the next service
       # (infra/helm/values-cd.yaml).
       # Same question for the node's memory (top) and for the runner's disk (df).
