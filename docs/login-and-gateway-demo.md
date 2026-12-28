@@ -132,4 +132,7 @@ doublé. C'est ainsi qu'on cherche une panne : la réponse d'une requête en éc
 | `503` | Le service demandé ne répond pas, ou n'est pas dans la branche installée. Les pods : [Si le déploiement échoue](../infra/minikube/README.md#si-le-déploiement-échoue) |
 | Une autre erreur | [Les erreurs de la gateway](../gateway/spring-cloud-gateway/README.md#erreurs), et comment en trouver la cause |
 
-Le parcours ne va pas plus loin que la commande créée. Le paiement et la livraison s'y ajouteront avec la Saga et Delivery.
+Le parcours s'arrête à la commande créée, mais la commande, elle, continue. La Saga demande son paiement, et le Mock, notre
+simulateur, répond : accepté, la commande passe à `PAID` ; refusé, elle passe à `CANCELLED`. Relire la commande, comme à la
+fin de l'étape 4, montre ce statut. Le [test de parcours complet](../tests/end-to-end/README.md) contrôle les deux cas. La
+livraison s'ajoutera avec Delivery.

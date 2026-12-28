@@ -91,9 +91,9 @@ On écrit d'abord un test qui le reproduit et qui échoue, puis la correction. L
 
 ## Ce qui est « prévu », et ce qui lève la marque
 
-| Élément | Ce qui manque au 27/12/2026 | La marque tombe quand |
+| Élément | Ce qui manque au 28/12/2026 | La marque tombe quand |
 |---|---|---|
-| Six cases d'« Après déploiement » | Les tests : pannes (GF-81), isolation (ISOL-1) et scan de l'API (RES-4), parcours complet (GF-76), Stripe de test (APP-17), web et mobile réseau coupé, mise à jour et alertes (DEV-5, OBS-1) | une case à la fois, au premier run du test dans `cd.yml` ; baisser aussi le « 6 prévus » du titre |
+| Six cases d'« Après déploiement » | Les tests : pannes (GF-81), isolation (ISOL-1) et scan de l'API (RES-4), parcours complet (GF-76 : joué jusqu'au paiement, il manque la livraison), Stripe de test (APP-17), web et mobile réseau coupé, mise à jour et alertes (DEV-5, OBS-1) | une case à la fois, au premier run du test dans `cd.yml` ; celle du parcours complet, quand il va jusqu'à la livraison ; baisser aussi le « 6 prévus » du titre |
 | Accessibilité | Le contrôle : l'appli web a ses premiers tests (PR #68), aucun sur l'accessibilité (GF-57) | le contrôle tourne dans la CI de l'appli web |
 | Mutation chaque nuit | Le workflow est à créer (stratégie de tests, §10) | un premier score est sorti |
 
@@ -112,7 +112,7 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | Pull request refusée, puis acceptée | PR #33, job `dependencies` : [refus](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51016080933), [accord](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51017505803) |
 | Pull request : analyse du code, seuil de qualité | [sonar.yml](../../.github/workflows/sonar.yml) ; PR #31 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51016066982), qui dit « PASSED » et prévient que le C# n'est pas analysé |
 | Image : scan | Job `images` de [cd.yml](../../.github/workflows/cd.yml), étape « Scan image (Trivy) » ; cinq images scannées le 26/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108) |
-| Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui avec un seul test : la charge réduite de [tests/performance](../../tests/performance/README.md), jouée pour la première fois le 27/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089690086) |
+| Après déploiement | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), aujourd'hui avec deux tests : la charge réduite de [tests/performance](../../tests/performance/README.md), jouée pour la première fois le 27/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089690086) ; et le parcours jusqu'au paiement de [tests/end-to-end](../../tests/end-to-end/README.md), joué pour la première fois le 28/12 : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52210915133) |
 | En continu : pic, HPA | Test de charge complet, joué le 26/12 : [sortie de `kubectl`](../captures/autoscaling/kubectl-hpa-and-pods.txt), [courbes](../captures/autoscaling/k6-lunch-peak-curves.png) |
 | En continu : scans de la semaine | `schedule` de [security.yml](../../.github/workflows/security.yml) ; scan du 21/12, vert : [run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/50780504057) |
 | « Imposé par GitHub » | [ci-cd](../ci-cd.md#3-protection-de-dev-et-main) §3 |

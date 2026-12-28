@@ -68,57 +68,6 @@ payments_file="$results_dir/payments.txt"
 
 copies_recorder_pid=""
 
-# read_deployment <chart> <expression jq>
-# Lit la réponse gardée dans deployments : une seule lecture du cluster sert à tous les
-# contrôles des Deployments. Le `tr` : sous Git Bash, un jq.exe natif finit ses lignes par CRLF.
-read_deployment() {
-  jq -r --arg name "$GOODFOOD_RELEASE-$1" \
-    ".items[] | select(.metadata.name == \$name) | $2" <<<"$deployments" | tr -d '\r'
-}
-
-# read_deployment_variable <chart> <variable d'environnement>
-read_deployment_variable() {
-  read_deployment "$1" ".spec.template.spec.containers[].env[]? | select(.name == \"$2\") | .value"
-}
-
-require_deployments() {
-  local chart
-  for chart in "$@"; do
-    if [ -z "$(read_deployment "$chart" .metadata.name)" ]; then
-      refuse_start "$chart n'est pas installé dans le cluster $GOODFOOD_MINIKUBE_PROFILE. L'installer : bash infra/minikube/deploy-goodfood.sh"
-    fi
-  done
-}
-
-# require_ready_pods <chart>...
-# Arrêtée, Notification laisserait ses messages dans RabbitMQ, et enverrait tout à son
-# retour, peut-être avec Mailjet. Sans Payment ou la Saga, aucune commande ne serait payée.
-require_ready_pods() {
-  local chart
-  for chart in "$@"; do
-    if [ "$(read_deployment "$chart" '.status.readyReplicas // 0')" -eq 0 ]; then
-      refuse_start "$chart n'a aucun pod prêt : ses messages attendraient dans RabbitMQ, et partiraient à son retour."
-    fi
-  done
-}
-
-# require_mock_provider <chart> <variable d'environnement>
-# Lit chaque pod, pas le Deployment : après un retour au simulateur raté, l'ancien pod tourne
-# encore avec le vrai fournisseur. Seul le mot exact est accepté, dans tous les pods : une
-# autre écriture pourrait choisir un vrai fournisseur.
-require_mock_provider() {
-  local chart="$1" variable="$2" pods providers
-  pods="$(cluster_kubectl get pods --selector="app.kubernetes.io/name=$chart" --output=json)"
-  providers="$(jq -r --arg variable "$variable" '
-    [.items[] | select(.status.phase != "Succeeded" and .status.phase != "Failed")
-      | .spec.containers[].env[]? | select(.name == $variable) | .value]
-    | unique | join(", ")' <<<"$pods" | tr -d '\r')"
-  if [ "$providers" != mock ]; then
-    refuse_start "$chart tourne avec $variable=$providers. La charge n'accepte que « mock » : elle passe des centaines de commandes, qui appelleraient un vrai fournisseur.
-Revenir au simulateur : bash infra/minikube/deploy-goodfood.sh, sans option"
-  fi
-}
-
 # Avec plusieurs copies au départ, l'essai ne montrerait pas qu'elles viennent de la charge.
 require_single_catalog_copy() {
   local ready_copies
@@ -340,8 +289,9 @@ require_cluster_answering
 deployments="$(cluster_kubectl get deployments --output=json)"
 require_deployments "$CATALOG" order-service payment-service saga-orchestrator notification-service "$GATEWAY" keycloak
 require_ready_pods notification-service payment-service saga-orchestrator
-require_mock_provider notification-service NOTIFICATION_PROVIDER
-require_mock_provider payment-service PAYMENT_PROVIDER
+mock_only_reason="La charge n'accepte que « mock » : elle passe des centaines de commandes, qui appelleraient un vrai fournisseur."
+require_mock_provider notification-service NOTIFICATION_PROVIDER "$mock_only_reason"
+require_mock_provider payment-service PAYMENT_PROVIDER "$mock_only_reason"
 if [ "$is_short_load" = false ]; then
   require_single_catalog_copy
 fi

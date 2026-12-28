@@ -394,7 +394,19 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     Mock de paiement, jamais avec le sandbox Stripe.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
-- `tests/integration` et `tests/end-to-end` ne contiennent encore qu'un README.
+- Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) s'arrête au
+  paiement. Il joue le début du parcours nominal (connexion, carte, commande,
+  paiement accepté) et le parcours du paiement refusé, qui annule la commande.
+  Le double clic est joué par la charge réduite. Il manque la livraison et la
+  clôture de la Saga, car Delivery n'est pas encore dans `dev` (DL-56 du
+  [livret](livret-scrum.md)), le passage par les écrans du site, sur les moteurs de
+  Chrome et de Safari, et l'appli mobile du livreur. Sa preuve est le journal de
+  l'étape : sans écran, il n'y a ni capture ni vidéo d'un échec.
+- **L'ordre des tests après le déploiement** n'est pas celui du schéma du §7, où la
+  charge réduite vient en dernier. `cd.yml` joue la charge d'abord, puis le
+  parcours : elle contrôle qu'aucune requête n'échoue juste après un déploiement,
+  elle doit donc passer la première.
+- `tests/integration` ne contient encore qu'un README.
   Chaque service qui a du code a ses tests, mais seuls ceux de Catalog sont
   rattachés aux cas de ce document : AUTH-1 et la partie « rôle » d'AUTH-2.
 
