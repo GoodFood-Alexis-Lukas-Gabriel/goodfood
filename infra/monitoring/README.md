@@ -116,8 +116,11 @@ GoodFood ne bouge pas. Les mesures sont perdues ; le mot de passe de Grafana res
 - **« Lu » ne veut pas dire « prêt »** : un service dont la base est coupée donne encore ses mesures. Son état se
   voit avec `cluster_kubectl get pods`.
 - **Une copie que Kubernetes n'arrive pas à placer** (`Pending`) ne se voit pas sur le tableau.
+- **Tant que Delivery n'est pas installé, chaque commande payée allume « Commandes à reprendre à la main »** :
+  personne ne répond à la Saga, qui abandonne après trois demandes, au bout d'une minute et demie environ
+  (décision D-28). Lu dans le code de la Saga, pas essayé.
 - **Ne pas jouer le [pic de midi](../../tests/performance/README.md) deux heures avant une démonstration**, une
-  fois la Saga et Delivery installées : ses commandes n'ont pas de livreur, et deux heures plus tard la Saga les
+  fois Delivery installé : ses commandes n'ont pas de livreur, et deux heures plus tard la Saga les
   donne toutes à reprendre à la main. La tuile devient rouge (lu dans le code de la Saga, pas essayé).
 - **Un service dont Prometheus ne trouve plus aucun pod n'est signalé que 30 minutes** : c'est le temps qu'il
   s'en souvient. Retirer un service exprès allume donc aussi « Service perdu », pour ces 30 minutes.
