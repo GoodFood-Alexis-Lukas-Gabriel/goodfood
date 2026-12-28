@@ -2,7 +2,7 @@
 # Le chart parent (GF-65) pourra les surcharger sous la clé « saga-orchestrator ».
 
 # Plusieurs répliques sont sûres : verrou de la ligne de chaque Saga, SKIP LOCKED pour les délais
-# et l'outbox, inbox (GF-43). Le HPA viendra avec GF-68.
+# et l'outbox, inbox (GF-43). Pas de HPA : seuls Catalog et la gateway en ont un (D-50).
 replicaCount: 1
 
 image:
@@ -22,8 +22,7 @@ ports:
   management: 8081
 
 database:
-  # Secret Kubernetes créé hors Git (GF-67), qui porte la chaîne de connexion PostgreSQL.
-  # Exemple : kubectl create secret generic saga-db --from-literal=connection-string='Host=...;Password=...'
+  # Secret de la chaîne de connexion PostgreSQL, créé avec la base par infra/data.
   existingSecret: saga-db
   connectionStringKey: connection-string
 
@@ -36,8 +35,7 @@ migration:
 rabbitmq:
   # false : la Saga n'écoute ni n'envoie rien ; ses commandes attendent dans l'outbox.
   enabled: true
-  # Secret Kubernetes créé hors Git (GF-67), qui porte l'adresse amqp:// avec son mot de passe.
-  # Exemple : kubectl create secret generic saga-rabbitmq --from-literal=uri='amqp://saga-orchestrator:...@rabbitmq:5672/'
+  # Secret de l'adresse amqp:// avec son mot de passe, créé avec le compte par infra/data.
   existingSecret: saga-rabbitmq
   uriKey: uri
   # Vides : valeurs par défaut du service (RabbitMqOptions, 5000 ms et 3 essais, apis/asyncapi/README.md).
@@ -56,7 +54,7 @@ metrics:
   # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
   prometheusAnnotations: true
 
-# Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
+# Ressources par pod.
 resources:
   requests:
     cpu: 100m
