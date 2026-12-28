@@ -6,7 +6,8 @@
 # une fois les pods du système servis, il en reste 1 050m, et à 100m par pod, tous les
 # services du POC n'y tiendraient pas. Le dépôt est public depuis le 25/12/2026, et son
 # runner a 4 CPU : elles y tiennent aussi.
-# La limite reste celle du chart : un pod peut prendre plus que sa part réservée.
+# La limite reste celle du chart : un pod peut prendre plus que sa part réservée. La gateway et
+# Keycloak peuvent même prendre les 2 CPU de ce cluster, le temps de démarrer.
 #
 # Une seule copie pour Catalog et la gateway (maxReplicas) : à 25m demandés, leur seuil tombe à
 # 20m, et le moindre appel ajouterait des copies, que la mémoire de ce cluster ne prévoit pas
@@ -27,6 +28,11 @@ order-service:
       cpu: 25m
 
 payment-service:
+  resources:
+    requests:
+      cpu: 25m
+
+saga-orchestrator:
   resources:
     requests:
       cpu: 25m
