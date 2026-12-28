@@ -119,7 +119,8 @@ Sur un cluster qui a déjà servi un pic, avec 2000m : 95 % des réponses en 10 
   - 183, 192 et 279 ms avec 2000m (trois arrivées en plein pic).
 - **Seconde cause : un Catalog qui vient de démarrer.** Au début du pic, il est à sa limite (jusqu'à 497m sur 500m) et ralentit
   tout, même sans 2e gateway : 295, 506 et 948 ms au pire, dans trois des cinq pics joués juste après un démarrage du cluster.
-  GF-113 n'y change rien ; un cache peut aider (GF-105 et GF-106, pas encore mesuré).
+  GF-113 n'y change rien. Avec le cache (GF-105 et GF-106), Catalog ne prend plus que 324m au même pic, et la réponse la plus
+  longue est de 241 ms ([mesure du 28/12](load-testing-tools.md#avec-la-saga-et-le-cache-de-catalog-28122026)).
 - **Essayé et écarté** : Java sans son second compilateur (`-XX:TieredStopAtLevel=1`). La gateway répond plus vite à son arrivée,
   mais prend ensuite 2,2 fois plus de processeur (731 à 811m au lieu de 317 à 375m).
 - **Pas essayé** : faire passer quelques requêtes à la gateway avant qu'elle se dise prête, ou en garder deux aux heures de pointe.
@@ -195,8 +196,8 @@ exception : il passe aussi des commandes, et joint le nœud sans tunnel.
   `http_server_request_duration_seconds_count` sur `/metrics` (port 8081) de chaque pod.
 - **Obtenir deux copies sans charge** : passer le minimum à 2 (`autoscaling.minReplicas`). Le HPA annulerait un
   `kubectl scale`.
-- **La charge est mesurée sans cache.** Les mêmes débits seront rejoués avec Redis (GF-105 et GF-106), pour comparer à
-  charge égale : un palier fixé en processeur enverrait plus de requêtes à un Catalog plus rapide.
+- **La charge est mesurée sans cache.** Avec Redis (GF-105 et GF-106), le pic de midi ne demande plus de copie à Catalog :
+  324m au plus, pour un seuil à 400m (GF-116). Les réglages de cette note ont donc été choisis pour un Catalog sans cache.
 
 ### Les réponses de plusieurs secondes sous charge
 
@@ -259,7 +260,8 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 ## Limites
 
 - **Les essais de cette note, sauf le 11, ne lisent qu'une adresse**, sans commande. Le [test de charge](../../tests/performance/README.md)
-  (GF-80) y ajoute des commandes ; les paiements attendent la Saga (DL-52).
+  (GF-80) y ajoute des commandes. Aucune n'était payée pendant ces mesures, du 26 au 28/12 : la Saga, qui demande les paiements,
+  n'était pas encore installée.
 - **La gateway part à 20 % de sa limite, pas à 80** : lui demander 2000m porterait le total à 7 375m, pour 4 CPU.
 - **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi
   500m : une mise à jour lancée quand les copies sont au maximum pourrait échouer après 5 minutes (`DÉDUIT`).

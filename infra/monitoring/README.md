@@ -118,7 +118,8 @@ GoodFood ne bouge pas. Les mesures sont perdues ; le mot de passe de Grafana res
 - **Une copie que Kubernetes n'arrive pas à placer** (`Pending`) ne se voit pas sur le tableau.
 - **Tant que Delivery n'est pas installé, chaque commande payée allume « Commandes à reprendre à la main »** :
   personne ne répond à la Saga, qui abandonne après trois demandes, au bout d'une minute et demie environ
-  (décision D-28). Lu dans le code de la Saga, pas essayé.
+  (décision D-28). La tuile devient donc rouge pendant le [pic de midi](../../tests/performance/README.md)
+  lui-même, et le reste jusqu'à 15 minutes après le dernier cas (vue rouge le 28/12/2026).
 - **Ne pas jouer le [pic de midi](../../tests/performance/README.md) deux heures avant une démonstration**, une
   fois Delivery installé : ses commandes n'ont pas de livreur, et deux heures plus tard la Saga les
   donne toutes à reprendre à la main. La tuile devient rouge (lu dans le code de la Saga, pas essayé).

@@ -269,7 +269,7 @@ instable se corrige en priorité, il ne passe pas en non bloquant.
 |---|---|---|
 | PR | Rapports des tests unitaires, d'intégration et de contrat ; résultat du Quality Gate ; résultats des scans | Joints au run de la CI ; Quality Gate sur SonarQube Cloud |
 | Après déploiement | Rapport du bout en bout (capture ou vidéo de chaque échec) ; état final de chaque commande après chaque panne provoquée ; alertes reçues ; rapport du scan d'API ZAP | Joints au run de `cd.yml` |
-| Charge et HPA | Rapport de charge ; nombre de pods avant, pendant et après le pic ; tableau de bord | Joints au run, captures gardées pour la soutenance |
+| Charge et HPA | Rapport de charge ; paiement de chaque commande ; nombre de pods avant, pendant et après le pic ; tableau de bord | Joints au run, captures gardées pour la soutenance |
 | Chaîne bloquée | Un run rouge pour chaque scénario de `demo-failure.yml` : test qui échoue, Quality Gate, dépendance vulnérable, secret détecté, déploiement raté | Historique des runs |
 | Chaque nuit, chaque semaine | Score de mutation ; résultat du contrôle des réglages | Joints au run |
 
@@ -323,7 +323,7 @@ sont listés à part, dans le second tableau.
 | Trafic non chiffré entre les pods | Le cluster tourne sur un poste local ; l'entrée par la gateway reste le seul point exposé (RES-1) | Un déploiement hors poste local |
 | Pas de test d'intrusion complet, seulement le scan d'API ZAP, qui ne voit que les routes et les paramètres déclarés dans les contrats OpenAPI (RES-4) | Les risques de §3.2 à §3.4 sont déjà testés un par un | Une mise en production |
 | Textes des messages d'erreur et mise en page | Fragiles, ils ne protègent aucune règle métier | — |
-| Pas de limite de temps de réponse pour la charge réduite, après un déploiement (APP-6) | Une seule mesure existe sur les machines de GitHub (27/12), et une limite inventée ne prouve rien. L'essai complet, lui, a la sienne depuis sa première mesure (D-52 du [livret](livret-scrum.md)) | Les temps affichés par les premiers runs de la CD |
+| Pas de limite de temps de réponse pour la charge réduite, après un déploiement (APP-6) | Quand cette charge a été écrite, une seule mesure existait sur les machines de GitHub, et une limite inventée ne prouve rien. Il y en a 29 au 28/12 : 95 % des réponses en 389 ms au plus ([mesures](recherches/load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux)). L'essai complet, lui, a la sienne depuis sa première mesure (D-52 du [livret](livret-scrum.md)) | La limite se choisit maintenant : elle est à décider |
 | Stripe en production : aucun test avec un compte réel | Le sandbox Stripe suffit pour le POC et il est testé (APP-17) ; un test court avec le compte réel suffira au passage en production (risque accepté le 17/12) | Passage en production |
 | Litiges, remboursements hors Saga | Hors du périmètre du POC ([cadrage](cadrage-poc.md)) | Passage en production |
 
@@ -397,9 +397,6 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 - `tests/integration` et `tests/end-to-end` ne contiennent encore qu'un README.
   Chaque service qui a du code a ses tests, mais seuls ceux de Catalog sont
   rattachés aux cas de ce document : AUTH-1 et la partie « rôle » d'AUTH-2.
-- Le [test de charge](../tests/performance/README.md) (APP-6) contrôle les
-  commandes, pas encore les paiements : c'est la Saga qui les demandera
-  (GF-112 ; DL-52 du [livret](livret-scrum.md)).
 
 ## Annexe : justification des cotes
 

@@ -67,11 +67,26 @@ Comment s'en servir : [`tests/performance/`](../../tests/performance/README.md).
 | k6 lui-même | Un cinquième de processeur et 133 Mio, hors du cluster |
 | **Le lanceur du dépôt**, essai complet, 500 visiteurs prêts | Au vert, en 6 minutes : 143 891 requêtes, aucune en échec, aucune visite perdue. 661 commandes créées pour 661 doubles clics. Copies et temps de réponse : [note](kubernetes-autoscaling.md#combien-de-copies) |
 
-La petite charge, sur une machine de GitHub, le 27/12/2026
+**La petite charge, sur les machines de GitHub.** La première fois, le 27/12/2026
 ([run](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52089690086)) : au vert, 472 requêtes sans échec, 21
 commandes pour 21 doubles clics. L'étape dure 30 secondes, téléchargement de k6 compris. 95 % des réponses en 56 ms pour la carte
 et en 107 ms pour une commande ; la plus longue, 144 ms. Aucune copie en plus n'y est attendue : ce cluster n'a pas la place
 (`infra/helm/values-cd.yaml`).
+
+En comptant celle-là, 29 runs de la CD l'ont jouée les 27 et 28/12, sans une requête en échec. 95 % des réponses arrivent en 14 à
+105 ms pour la carte, et en 74 à 389 ms pour une commande ; la plus longue, 411 ms ([le run le plus lent](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52196428900)).
+
+### Avec la Saga et le cache de Catalog (28/12/2026)
+
+Le lanceur lit maintenant les bases d'Order et de Payment après la charge (GF-112). Même cluster jetable, Delivery pas installé :
+
+| Essai | Résultat |
+|---|---|
+| La petite charge, deux fois | Au vert : 20 et 21 commandes, toutes payées une seule fois. Plus rien à attendre 0 et 3 s après la charge |
+| Le grand pic | 143 911 requêtes, aucune en échec. **661 commandes sur 661 payées une seule fois**, 4 s après la charge. 95 % des réponses en 1 ms pour la carte et 10 ms pour une commande. Code 4 quand même : Catalog, avec son cache, n'a pas eu besoin d'une copie de plus (GF-116) |
+| Payment arrêté pendant la charge | Au rouge, code 5. Les 15 commandes sans paiement sont annulées par la Saga ; l'attente s'arrête alors d'elle-même, après 93 s |
+| Un paiement copié à la main, contrainte unique retirée | Au rouge, code 5, avec le numéro de la commande payée deux fois |
+| Un second pod de Payment, réglé sur Stripe | L'essai refuse de partir, code 3 : « PAYMENT_PROVIDER=mock, stripe » |
 
 ## Sources
 
@@ -101,5 +116,4 @@ Lues le 26/12/2026.
 
 ## Pourra resservir pour
 
-GF-77 à GF-79 (supervision), GF-81 (résilience), GF-85 (répétition générale), GF-106 (la même charge, avec Redis) et GF-112
-(le contrôle des paiements).
+GF-77 à GF-79 (supervision), GF-81 (résilience), GF-85 (répétition générale) et GF-106 (la même charge, avec Redis).
