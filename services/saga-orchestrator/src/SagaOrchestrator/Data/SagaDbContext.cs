@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SagaOrchestrator.Domain;
+using SagaOrchestrator.Messaging;
 
 namespace SagaOrchestrator.Data;
 
@@ -19,6 +20,8 @@ public class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbContext(
     public const int MaxCorrelationIdLength = 100;
 
     public DbSet<OrderSaga> Sagas => Set<OrderSaga>();
+
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -62,6 +65,18 @@ public class SagaDbContext(DbContextOptions<SagaDbContext> options) : DbContext(
                 t.HasCheckConstraint("ck_order_sagas_amount_positive", "amount > 0");
                 t.HasCheckConstraint("ck_order_sagas_attempt_not_negative", "attempt >= 0");
             });
+        });
+
+        modelBuilder.Entity<OutboxMessage>(message =>
+        {
+            message.ToTable("outbox_messages");
+            message.Property(m => m.Id).ValueGeneratedNever();
+            message.Property(m => m.Exchange).HasMaxLength(100);
+            message.Property(m => m.RoutingKey).HasMaxLength(100);
+            message.Property(m => m.EventType).HasMaxLength(50);
+
+            // Les messages à publier, du plus ancien au plus récent (OutboxPublisher).
+            message.HasIndex(m => m.OccurredAt).HasFilter("published_at IS NULL");
         });
     }
 }
