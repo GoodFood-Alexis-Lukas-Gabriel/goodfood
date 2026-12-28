@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using CatalogService.Observability;
 using Microsoft.AspNetCore.Hosting;
@@ -57,29 +56,5 @@ public class LogsTests(CatalogApiFactory factory) : IClassFixture<CatalogApiFact
         // La signature est la partie secrète du jeton ; on cherche aussi le jeton entier.
         var signature = token.Split('.')[2];
         Assert.DoesNotContain(logs.Messages, m => m.Contains(token) || m.Contains(signature));
-    }
-
-    private sealed class CollectingLoggerProvider : ILoggerProvider
-    {
-        private readonly ConcurrentQueue<string> _messages = new();
-
-        public IReadOnlyCollection<string> Messages => _messages;
-
-        public ILogger CreateLogger(string categoryName) => new CollectingLogger(_messages);
-
-        public void Dispose()
-        {
-        }
-
-        private sealed class CollectingLogger(ConcurrentQueue<string> messages) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter) =>
-                messages.Enqueue($"{formatter(state, exception)} {exception}");
-        }
     }
 }
