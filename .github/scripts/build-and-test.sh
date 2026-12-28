@@ -8,8 +8,8 @@
 # both run this script, so a module is tested the same way on the two platforms.
 # Each of them provides the tools first: JDK, .NET SDK, Node or uv.
 #
-# Jenkins publishes the test results it finds in TestResults/*.trx: change this
-# folder or this format in the Jenkinsfile too.
+# Both read the .NET test results in TestResults/*.trx: change this folder or this
+# format in ci.yml and in the Jenkinsfile too.
 set -euxo pipefail
 
 module_path="$1"

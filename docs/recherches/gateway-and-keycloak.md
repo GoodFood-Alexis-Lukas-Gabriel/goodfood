@@ -786,7 +786,9 @@ Distroless est l'autre bon choix (non essayé avec la gateway).
 **Essayé le 25/12/2026** (GF-29) : cluster jetable, chart installé par
 `infra/minikube/deploy-goodfood.sh`, avec Keycloak, Catalog, Order et Payment
 construits depuis la branche. Tout passe par `http://localhost:8080`, avec la
-commande `port-forward` que le script affiche.
+commande `port-forward` que le script affichait alors. Depuis GF-68, il affiche
+`minikube tunnel`, et le Service de la gateway est un `LoadBalancer`
+([recherche](kubernetes-autoscaling.md)).
 
 | Essai | Résultat |
 |---|---|
@@ -801,7 +803,7 @@ commande `port-forward` que le script affiche.
 | le site web de la PR #68 (`b0b2905`), sans une ligne changée, dans Chromium | connexion, panier, commande affichée, aucune erreur dans la console |
 | Keycloak arrêté | un jeton déjà donné passe ; la page de connexion rend `503` ; la gateway reste prête |
 | Keycloak recréé deux fois de suite, un appel par seconde vers Catalog avec le même jeton | 40 appels, 40 fois `200`, en 41 s |
-| pod de la gateway supprimé | la commande `port-forward` ne sert plus (DL-43) ; relancée, le même jeton passe, 8 s en tout |
+| pod de la gateway supprimé | la commande `port-forward` ne sert plus ; relancée, le même jeton passe, 8 s en tout |
 
 Mémoire au repos (`kubectl top pod`) : 165 à 187 Mio pour la gateway, 522 à
 552 Mio pour Keycloak.

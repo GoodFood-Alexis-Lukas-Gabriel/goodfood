@@ -171,6 +171,32 @@ public class Order
         return true;
     }
 
+    /// <summary>
+    /// Fait suivre à la commande le paiement et la livraison (D-25) : <c>PAID</c>, puis
+    /// <c>DELIVERY_PENDING</c>, puis <c>IN_DELIVERY</c>. Le statut ne fait qu'avancer : les
+    /// événements de Payment et de Delivery n'arrivent pas forcément dans l'ordre, et un événement
+    /// en retard ne doit pas faire reculer la commande. Une commande annulée ou livrée ne bouge plus.
+    /// </summary>
+    /// <returns>Faux si la commande est déjà à ce stade, plus loin, annulée ou livrée : rien ne change.</returns>
+    public bool AdvanceTo(OrderStatus reached)
+    {
+        if (reached is not (OrderStatus.Paid or OrderStatus.DeliveryPending or OrderStatus.InDelivery))
+        {
+            throw new ArgumentOutOfRangeException(nameof(reached), reached, "Seuls PAID, DELIVERY_PENDING et IN_DELIVERY suivent un événement.");
+        }
+
+        var orderIsClosed = Status is OrderStatus.Cancelled or OrderStatus.Delivered;
+        // L'ordre de l'enum est celui du parcours, de PENDING_PAYMENT à IN_DELIVERY.
+        var wouldMoveForward = reached > Status;
+        if (orderIsClosed || !wouldMoveForward)
+        {
+            return false;
+        }
+
+        Status = reached;
+        return true;
+    }
+
     /// <summary>Somme des lignes : prix unitaire × quantité.</summary>
     public decimal ComputeTotal() => _items.Sum(item => item.LineTotal);
 

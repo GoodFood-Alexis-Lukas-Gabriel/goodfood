@@ -52,9 +52,11 @@ rabbitmq:
       read: '.*'
     order-service:
       secret: order-rabbitmq
-      configure: '^(goodfood\.(events|commands|dlx)|order-service\.commands(\.retry|\.dlq)?)$'
-      write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.commands(\.dlq)?)$'
-      read: '^(goodfood\.(commands|dlx)|order-service\.commands(\.retry)?)$'
+      # Deux files : les commandes de la Saga, et les événements de Payment et Delivery (D-25),
+      # d'où la lecture de goodfood.events, nécessaire pour y lier order-service.events.
+      configure: '^(goodfood\.(events|commands|dlx)|order-service\.(commands|events)(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.(commands|events)(\.dlq)?)$'
+      read: '^(goodfood\.(events|commands|dlx)|order-service\.(commands|events)(\.retry)?)$'
     payment-service:
       secret: payment-rabbitmq
       configure: '^(goodfood\.(events|commands|dlx)|payment-service\.commands(\.retry|\.dlq)?)$'

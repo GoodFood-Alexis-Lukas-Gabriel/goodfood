@@ -60,7 +60,11 @@ metrics:
   # Annotations lues par Prometheus pour trouver /metrics sur le pod (GF-78).
   prometheusAnnotations: true
 
-# Temps laissé à l'arrêt : au pire, un paiement en cours fait 7 appels de 7 s à Stripe.
+# Pause avant d'arrêter une copie : Kubernetes lui envoie encore des requêtes à cet instant, et elles
+# seraient refusées (docs/recherches/kubernetes-autoscaling.md).
+shutdownDelaySeconds: 5
+
+# Temps laissé à l'arrêt, pause comprise : au pire, un paiement en cours fait 7 appels de 7 s à Stripe.
 terminationGracePeriodSeconds: 60
 
 # Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
