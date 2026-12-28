@@ -49,7 +49,7 @@ database:
   maxPoolSize: 10
 
 redis:
-  # Secret de l'adresse du cache, créé avec Redis par infra/data. S'il n'existe pas, Catalog marche sans cache.
+  # Secret de l'adresse du cache, créé avec Redis par infra/data. S'il n'existe pas, Catalog marche sans Redis.
   existingSecret: catalog-redis
   connectionStringKey: connection-string
 

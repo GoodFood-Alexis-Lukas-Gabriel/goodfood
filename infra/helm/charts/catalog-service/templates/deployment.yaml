@@ -48,7 +48,7 @@ spec:
                 secretKeyRef:
                   name: {{ required "redis.existingSecret est obligatoire (Secret créé par infra/data)" .Values.redis.existingSecret }}
                   key: {{ .Values.redis.connectionStringKey }}
-                  # Sans ce Secret, Catalog démarre et marche sans cache.
+                  # Sans ce Secret, Catalog démarre et marche sans Redis.
                   optional: true
           lifecycle:
             preStop:

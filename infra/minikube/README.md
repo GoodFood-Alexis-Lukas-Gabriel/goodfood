@@ -473,8 +473,8 @@ Avec la base de Catalog pour exemple, et les mêmes options que d'habitude à ch
    ```
 
 2. Relancer le script, avec les mêmes options que d'habitude : `bash infra/minikube/deploy-goodfood.sh`. Il finit bien,
-   et Redis redémarre avec le nouveau mot de passe. Catalog garde l'ancien et répond sans cache. Le script ne le signale
-   pas ; une fois le cache écrit (GF-106), le journal de Catalog le dira : « Cache backend read failure ».
+   et Redis redémarre avec le nouveau mot de passe. Catalog garde l'ancien et répond sans Redis. Le script ne le signale
+   pas, mais le journal de Catalog le dit : « Cache backend read failure ».
 3. Recréer les pods de Catalog :
 
    ```bash

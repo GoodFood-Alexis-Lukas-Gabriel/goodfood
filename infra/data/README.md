@@ -70,8 +70,9 @@ retire pas le compte : le supprimer aussi [dans la console](#ouvrir-la-console-d
 
 ## Redis, le cache de Catalog
 
-Redis garde en mémoire ce que Catalog a déjà lu dans sa base. Catalog ne s'en sert pas encore : le code du
-cache est dans GF-106. S'il manque ou s'arrête, Catalog marche sans lui.
+Redis garde en mémoire ce que Catalog a déjà lu dans sa base, et le partage entre ses copies. S'il manque ou
+s'arrête, Catalog marche sans lui. Les durées et le code sont dans le
+[README de Catalog](../../services/catalog-service/README.md#cache).
 
 | Objet | Ce qu'il apporte |
 |---|---|

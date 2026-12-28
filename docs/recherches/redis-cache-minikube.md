@@ -6,7 +6,7 @@ Ce qui a été retenu est la décision D-51 du [livret](../livret-scrum.md), et 
 
 26/12/2026, pour GF-105 : comment installer un Redis d'un seul pod qui sert seulement de cache à Catalog (.NET 10) ? Et
 comment Catalog doit-il s'y connecter pour répondre quand même si Redis manque, dans les 5 secondes qu'Order lui laisse ?
-Le code du cache est dans GF-106.
+Le code du cache est celui de GF-106, décrit dans le [README de Catalog](../../services/catalog-service/README.md#cache).
 
 ## Réponse
 
@@ -15,7 +15,7 @@ Le code du cache est dans GF-106.
 - **Catalog a son propre compte**, qui ne peut rien administrer. Le compte par défaut, qui a tous les droits, est coupé.
 - **Les délais par défaut du client .NET sont trop longs** : Redis absent, la première lecture attend 7 à 15 secondes
   (mesuré). Avec les délais courts de l'adresse, elle attend 0,5 seconde.
-- **`HybridCache` avale les erreurs de lecture et d'écriture**, pas celles d'un effacement : c'est à savoir pour GF-106.
+- **`HybridCache` avale les erreurs de lecture et d'écriture**, pas celles d'un effacement.
 
 ### L'image
 
@@ -98,7 +98,7 @@ Ils se règlent dans l'adresse : `redis.clientOptions`, dans [`infra/data/values
 - **Une erreur de Redis à la lecture compte comme « pas en cache »** : Catalog lit alors sa base. Une erreur à l'écriture ne
   change pas la réponse.
 - **Chaque échec est écrit dans le journal de Catalog**, au niveau `Error` : « Cache backend read failure. » ou « write
-  failure ». C'est la seule trace d'un mauvais mot de passe (`DÉDUIT` du code, pas essayé).
+  failure ». C'est la seule trace d'un mauvais mot de passe (essai 11).
 - **`RemoveAsync` laisse passer l'erreur** : à entourer d'un `try`.
 - **Ne pas lui donner le jeton d'annulation de la requête.** Plusieurs requêtes attendent la même lecture : si la première
   s'en va, celles qui attendent reçoivent une erreur (`ObjectDisposedException`, essayé).
@@ -136,18 +136,20 @@ chart rendu par Helm. L'essai 3 est fait dans une copie de Catalog, avec un vrai
 
 ### Essais dans le cluster
 
-Faits le 26/12/2026. Les essais 6 à 9 tournent sur un cluster jetable de 4 CPU et 6 144 Mio, avec Catalog, Order, Payment,
-Notification, la gateway et Keycloak.
+Faits le 26/12/2026, puis refaits le 28 avec l'image Debian et le vrai cache de Catalog (GF-106), sauf l'essai 10. Ils
+tournent sur un cluster jetable de 4 CPU et 6 144 Mio, avec Catalog, Order, Payment, Notification, la gateway et Keycloak.
 
 | # | Essai | Résultat |
 |---|---|---|
 | 6 | Installer, relancer le script, effacer le Secret et relancer | Même mot de passe et même pod à la relance. Après l'effacement, les deux changent et le script finit bien |
 | 7 | [Mesurer le cache](../../infra/data/README.md#mesurer-le-cache), puis [le vider](../../infra/data/README.md#vider-le-cache) | Les deux compteurs s'affichent. Redémarré, Redis est vide et ils repartent de zéro |
 | 8 | Joindre le port 6379 du PC et celui de l'adresse du cluster, tunnel ouvert | Refusé pour les deux |
-| 9 | Catalog sans le Secret, Redis arrêté, puis Catalog redémarré sans Redis | La carte répond et la commande est créée, à chaque fois |
+| 9 | Catalog sans le Secret, Redis arrêté, puis Catalog redémarré sans Redis | La carte répond et la commande est créée, à chaque fois. Redis arrêté : 20 lectures sur 20 en 0,2 s au plus |
 | 10 | La CD sur la branche | Verte ([run 52004904083](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52004904083)) : Redis prêt, comme les dix autres pods, sans redémarrage |
+| 11 | Le vrai cache de Catalog : Redis en marche, puis avec un mot de passe que Catalog n'a pas encore, puis figé 40 s. Une lecture par seconde | Redis sert des lectures, et aucune n'échoue dans les trois cas. Redis figé : 503 ms pour la première, 57 ms au plus pour les 40 suivantes |
 
-- **L'essai 9 prouve peu de choses** : Catalog ne lit pas encore Redis. Il est à refaire avec GF-106.
+- **Changer le mot de passe de Redis demande de redémarrer Catalog.** D'ici là, il répond sans Redis, et son journal le dit
+  (« Cache backend read failure »).
 - **Au repos, Redis prend 6m de processeur et 4 Mio.**
 - **Mis à 0 copie à la main, Redis revient à une copie quand on relance le script** (vu deux fois). Kubernetes n'inscrit
   personne comme propriétaire du nombre de copies quand il vaut 0, donc Helm le reprend. À 2 copies, il inscrit `kubectl` et
@@ -184,14 +186,15 @@ Lues le 26/12/2026.
   [le cache Redis d'ASP.NET Core](https://github.com/dotnet/aspnetcore/tree/v10.0.16/src/Caching/StackExchangeRedis/src).
 - `HybridCache` :
   [son code](https://github.com/dotnet/extensions/tree/4ce23635cd1397ca82f7bc4e1acaa5eb4a79fb53/src/Libraries/Microsoft.Extensions.Caching.Hybrid).
-- Trivy 0.70.0, la version de la CI, lancé sur les deux images le 26/12/2026.
+- Trivy 0.70.0, la version de la CI, lancé sur les deux images le 26/12/2026, puis le 28.
 
 ## Limites
 
 - **Trivy ne lit que les paquets du système** : il ne dit rien des failles de Redis lui-même.
-- **L'essai 3 n'est pas le code de GF-106** : une copie de Catalog, avec une base en mémoire, sur un PC et sans charge. Au pic,
-  Catalog est à sa limite de processeur : une lecture de Redis pourrait dépasser 250 ms et compter comme « pas en cache »
-  (`DÉDUIT`).
+- **L'essai 3 n'est pas le code de GF-106** : une copie de Catalog, avec une base en mémoire, sur un PC. Le vrai code est dans
+  l'essai 11.
+- **Une panne de Redis n'est essayée que sans charge.** Au pic, Catalog est à sa limite de processeur : une lecture de Redis
+  pourrait dépasser 250 ms et compter comme « pas en cache » (`DÉDUIT`).
 - **La sonde regarde seulement si le port est ouvert**, comme celle de RabbitMQ : un Redis figé peut rester « prêt ». Catalog
   attend alors son délai.
 - **Les versions bougent** : relire la liste des images avant de monter Redis. Une autre version du client .NET peut envoyer
@@ -199,5 +202,5 @@ Lues le 26/12/2026.
 
 ## Pourra resservir pour
 
-GF-106 (le cache dans Catalog), GF-78 (mesures de Redis dans Prometheus), GF-80 (test de charge), GF-110 (contrôle des images
+Changer le cache de Catalog, mettre les mesures de Redis dans Prometheus, GF-80 (test de charge), GF-110 (contrôle des images
 prises toutes faites) et la panne de Redis de la [stratégie de tests](../test-strategy.md).

@@ -29,7 +29,7 @@ explicite.
 
 Facultatif : le Secret `catalog-redis` (`redis.existingSecret`), avec l'adresse du cache, créé avec Redis par
 [`infra/data`](../data/README.md#redis-le-cache-de-catalog). S'il n'existe pas, Catalog démarre et marche sans
-cache. Pour couper le cache, donner le nom d'un Secret qui n'existe pas : ajouter
+Redis. Pour s'en passer exprès, donner le nom d'un Secret qui n'existe pas : ajouter
 `--set catalog-service.redis.existingSecret=aucun` à la commande du [déploiement](../minikube/README.md#déployer).
 
 Le chart déploie :
