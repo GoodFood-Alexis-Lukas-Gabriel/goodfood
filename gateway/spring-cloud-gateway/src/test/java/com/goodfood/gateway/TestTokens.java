@@ -12,6 +12,8 @@ import com.nimbusds.jwt.SignedJWT;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
+import java.util.Map;
 
 /** Signe des jetons à la place de Keycloak, avec une clé tirée au hasard à chaque lancement des tests. */
 final class TestTokens {
@@ -25,6 +27,11 @@ final class TestTokens {
 
     static String valid() {
         return sign(validClaims(), SIGNING_KEY);
+    }
+
+    /** Le rôle au même endroit que dans un jeton de Keycloak, ce que vérifie LoginThroughGatewayTest. */
+    static String withRole(String role) {
+        return sign(validClaims().claim("realm_access", Map.of("roles", List.of(role))), SIGNING_KEY);
     }
 
     /** Expiré depuis deux minutes : la gateway tolère une minute d'écart entre son horloge et celle de Keycloak. */

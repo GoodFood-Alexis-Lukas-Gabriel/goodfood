@@ -48,7 +48,7 @@ ralentit l'équipe.
 Cotes : probabilité × impact, de 1 à 3 chacun. Ce sont des estimations de
 l'équipe, pas des mesures. Chaque risque est coté en risque brut, comme si aucun test
 ni contrôle n'existait ; les choix de conception (par exemple le `.gitignore` ou
-la capture à l'acceptation du livreur) comptent, sauf le mécanisme que le
+le catalogue en lecture seule) comptent, sauf le mécanisme que le
 test vérifie (pour APP-1, la clé d'idempotence ne baisse pas la cote). Les
 protections que les frameworks donnent d'office, sans code à nous (gestion
 d'erreur, nouvelles tentatives), comptent aussi. Le risque résiduel se mesure
@@ -75,9 +75,9 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 |---|---|---|---|---|
 | APP-1 | Double commande ou double paiement : double clic, nouvelle tentative après un timeout, message relivré ou reçu par deux pods | 3×3 | Unitaire : clé d'idempotence. Intégration, vraie base et vrai RabbitMQ : la même requête envoyée deux fois en même temps donne une commande ; le même message rejoué N fois donne un paiement ; le même message livré en même temps à deux consommateurs (deux instances du service sur la même file) donne un seul paiement | PR |
 | APP-2 | Commande modifiée dans le navigateur : prix changé, ou article marqué indisponible dans le catalogue ajouté quand même | 2×3 | Catalog valide la commande dans la Saga avant le paiement (choix du 16/12, voir §10). Unitaire : prix envoyé différent du catalogue, article indisponible dans le catalogue, donc refus. Intégration : la Saga annule sur un refus, sans paiement ; si Catalog ne répond pas, annulation après un nombre d'essais borné | PR |
-| APP-4 | Refus, timeout ou capture du paiement mal traités | 3×3 | Le paiement est seulement autorisé à la commande, puis prélevé (capturé) quand un livreur accepte la mission (choix du 17/12, voir §10). Unitaire : classement de chaque réponse. Un timeout n'est lu ni comme un succès ni comme un refus : après un nombre d'essais borné avec la même clé d'idempotence, Payment relit le statut. Autorisé : la commande continue. Non autorisé : l'autorisation éventuelle est annulée, puis la commande, et le client est prévenu que rien n'a été débité. Statut toujours inconnu : l'annulation est réessayée, puis `MANUAL_INTERVENTION` avec alerte (OBS-1). Capture refusée ou sans réponse : essais bornés, puis `MANUAL_INTERVENTION` avec alerte. Intégration avec le Mock, qui imite l'autorisation, la capture et l'annulation : succès, refus, timeout avant et après l'autorisation, échec de la capture ; aucun cas ne prélève le client sans livreur | PR |
+| APP-4 | Refus ou timeout du paiement mal traités | 3×3 | Le client est débité en une fois, à la commande (décision D-23, voir §10). Unitaire : classement de chaque réponse. Un timeout n'est lu ni comme un succès ni comme un refus : après un nombre d'essais borné avec la même clé d'idempotence, Payment relit le statut. Débité : la commande continue. Non débité : le paiement est annulé, puis la commande, et le client est prévenu que rien n'a été débité. Statut toujours inconnu : l'annulation est réessayée, puis `MANUAL_INTERVENTION` avec alerte (OBS-1). Débit confirmé après l'annulation de la commande : `MANUAL_INTERVENTION` avec alerte, et remboursement à la main (D-27). Intégration avec le Mock, qui imite le débit et l'annulation : succès, refus, timeout avant et après le débit ; aucun cas ne laisse sans alerte un client débité pour une commande annulée | PR |
 | APP-5 | Montant faux, commande vide, règle de disponibilité fausse | 2×2 | Unitaire pur, valeurs limites : 0 et 1 article, quantité négative, prix à 0, calcul du total, prix et libellé figés à la commande | PR |
-| APP-17 | Stripe (sandbox) ne se comporte pas comme le Mock : webhook mal signé accepté, webhook reçu deux fois ou dans le désordre, statut mal relu après un timeout | 2×3 | Intégration, avec des webhooks fabriqués par le test : un webhook mal signé ou sans signature est refusé ; le même webhook reçu deux fois ne change l'état qu'une fois ; un webhook plus ancien reçu après un plus récent ne fait pas reculer le statut ; un webhook d'un paiement inconnu est ignoré. Après déploiement, contre le sandbox Stripe réservé à la CI, clé injectée par un secret, webhooks reçus par `stripe listen` : un vrai webhook fait avancer le bon paiement ; après un timeout, la relecture du statut donne la bonne réponse ; une autorisation se capture une fois, et une autorisation annulée ne se capture plus. Les mêmes cas tournent contre le Mock et contre Stripe, et doivent donner le même résultat : c'est ce qui prouve que le Mock remplace bien Stripe | PR, après déploiement |
+| APP-17 | Stripe (sandbox) ne se comporte pas comme le Mock : webhook mal signé accepté, webhook reçu deux fois ou dans le désordre, statut mal relu après un timeout | 2×3 | Intégration, avec des webhooks fabriqués par le test : un webhook mal signé ou sans signature est refusé ; le même webhook reçu deux fois ne change l'état qu'une fois ; un webhook plus ancien reçu après un plus récent ne fait pas reculer le statut ; un webhook d'un paiement inconnu est ignoré. Après déploiement, contre le sandbox Stripe réservé à la CI, clé injectée par un secret, webhooks reçus par `stripe listen` : un vrai webhook fait avancer le bon paiement ; après un timeout, la relecture du statut donne la bonne réponse ; un paiement confirmé deux fois ne débite qu'une fois, et un paiement annulé ne se débite plus. Les mêmes cas tournent contre le Mock et contre Stripe, et doivent donner le même résultat : c'est ce qui prouve que le Mock remplace bien Stripe | PR, après déploiement |
 
 **Saga et livraison**
 
@@ -85,17 +85,17 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 |---|---|---|---|---|
 | APP-3 | Commande payée perdue ou bloquée dans la Saga : pod redémarré, message acquitté avant l'écriture, compensation qui échoue | 2×3 | Unitaire : chaque transition de la machine d'états, valide et invalide. Intégration : arrêt du consommateur avant puis après l'écriture, relivraison sans doublon. Après déploiement : pod de la Saga tué au milieu d'une commande, qui finit dans un état connu | PR, après déploiement |
 | APP-8 | Deux livreurs acceptent la même course | 2×2 | Intégration avec une vraie MongoDB : N acceptations simultanées donnent un succès et des refus clairs ; une mission qui n'est plus `AVAILABLE` ne s'accepte pas. Un test instable se corrige, il ne sort pas du blocage | PR |
-| APP-11 | Repas jamais livré, client débité ou montant bloqué : création de la livraison impossible | 2×3 | Intégration : la création de livraison échoue à chaque essai, puis la Saga passe en `MANUAL_INTERVENTION` ([architecture](architecture-technique.md), §4) et une alerte part (OBS-1) ; rien n'a été prélevé, puisque la capture attend l'acceptation d'un livreur (APP-4). Après déploiement : Delivery arrêté pendant une commande, la commande finit dans cet état et l'alerte se voit sur le tableau de bord | PR, après déploiement |
+| APP-11 | Repas jamais livré, client débité : création de la livraison impossible | 2×3 | Intégration : la création de livraison échoue à chaque essai, puis la Saga passe en `MANUAL_INTERVENTION` ([architecture](architecture-technique.md), §4) avec la raison de l'échec, et une alerte part (OBS-1) : le client est déjà débité (D-23), une personne doit le rembourser (D-24). Après déploiement : Delivery arrêté pendant une commande, la commande finit dans cet état et l'alerte se voit sur le tableau de bord | PR, après déploiement |
 | APP-12 | Événement jamais envoyé : la base est écrite, puis le pod meurt avant la publication sur RabbitMQ | 2×3 | Chaque service écrit l'événement dans sa base, dans la même transaction que la donnée, puis un relais le publie (_transactional outbox_, voir §10). Intégration : RabbitMQ coupé juste après l'écriture, l'événement part à son retour, et le consommateur ne le traite qu'une fois. Après déploiement : pod d'Order tué juste après la création d'une commande | PR, après déploiement |
 | APP-13 | Message qui échoue toujours : il bloque la file, ou il est perdu | 1×1 | Intégration : un message qui fait échouer le consommateur à chaque fois est essayé N fois, puis mis dans la file des messages non traitables ; les messages suivants passent ; une fois la cause corrigée, il est rejoué depuis cette file, sans doublon. Un message dans cette file déclenche une alerte (OBS-1) | PR |
 | APP-14 | Une étape de la Saga attend une réponse qui ne vient jamais (Payment ou Delivery muet) | 2×3 | Unitaire : chaque étape a un délai ; une fois dépassé, la Saga suit la transition prévue (nouvel essai, compensation ou `MANUAL_INTERVENTION`). Intégration : Payment puis Delivery ne répondent plus, aucune commande ne reste dans un état intermédiaire au-delà du délai | PR |
-| APP-15 | Messages reçus dans le désordre ou très en retard : livraison créée après une annulation, position GPS plus ancienne que la dernière, réponse arrivée au moment où le délai de l'étape expire | 2×3 | Unitaire : un événement qui ne correspond plus à l'état courant est ignoré et tracé, sans faire reculer l'état ; une position plus ancienne que la dernière n'écrase pas celle-ci. Intégration : les mêmes messages envoyés dans l'ordre inverse donnent le même état final ; sur une vraie base, le délai d'une étape expire au moment où sa réponse arrive, et une seule des deux transitions est appliquée, l'autre est ignorée et tracée | PR |
+| APP-15 | Messages reçus dans le désordre ou très en retard : livraison créée après une annulation, position GPS plus ancienne que la dernière, réponse arrivée au moment où le délai de l'étape expire | 2×3 | Unitaire : un événement qui ne correspond plus à l'état courant est ignoré et tracé, sans faire reculer l'état, sauf un paiement reçu après l'annulation, qui passe en `MANUAL_INTERVENTION` car le client est débité (D-27) ; une position plus ancienne que la dernière n'écrase pas celle-ci. Intégration : les mêmes messages envoyés dans l'ordre inverse donnent le même état final ; sur une vraie base, le délai d'une étape expire au moment où sa réponse arrive, et une seule des deux transitions est appliquée, l'autre suit la règle ci-dessus | PR |
 
 **Parcours, charge et usage**
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur et aucun double paiement sous charge (bloquant) ; latence suivie, seuil fixé après une première mesure ; démonstration du HPA | Après déploiement ; charge complète à la demande |
+| APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur, aucun double paiement et 95 % des réponses en une seconde au plus (bloquant) ; démonstration du HPA | Après déploiement ; charge complète à la demande |
 | APP-7 | Parcours complet cassé alors que chaque service est vert | 2×3 | Bout en bout sur Minikube : parcours nominal (commande, paiement, livraison, clôture) et parcours d'échec critiques (paiement refusé, double clic sur « Valider »). Parcours de commande sur les moteurs de Chrome et de Safari. Côté livreur, le même parcours passe par l'appli mobile, sur un émulateur : connexion, acceptation, récupération, positions, confirmation de livraison | Après déploiement |
 | APP-10 | Un client ne peut pas commander au clavier ou avec un lecteur d'écran | 2×2 | Contrôle automatique de l'accessibilité des composants et des pages du parcours de commande (critère de GF-57) | PR |
 | APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les actions faites hors réseau sont gardées puis envoyées au retour, chacune avec sa clé d'idempotence. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR, après déploiement |
@@ -137,8 +137,8 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI sur tout l'historique (la vraie barrière). En cas de fuite : le secret est changé (GF-67) | Avant le commit, PR |
-| DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de chaque image après sa construction, mises à jour de Dependabot | PR, après déploiement, chaque semaine |
+| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI (la vraie barrière) : tout l'historique du commit contrôlé à chaque PR et à chaque push, celui de toutes les branches le lundi et à la main. En cas de fuite : [le secret est changé](../infra/minikube/README.md#si-un-secret-a-fuité) | Avant le commit, PR |
+| DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de l'image de chaque module, mises à jour de Dependabot. Les [images prises toutes faites](ci-cd.md#images-prises-toutes-faites) ne sont pas scannées : DL-54 du [livret](livret-scrum.md) | PR, après déploiement, chaque semaine |
 | DEV-3 | Une action de CI tierce modifiée par son auteur | 1×3 | Chaque action, et celles qu'elle appelle, est figée sur un commit par le fichier de verrouillage, que GitHub applique au lancement. Vérifié avant le commit (hook, pour le confort, contournable) et à chaque PR, en ligne, par `verify-actions-lockfile.yml` (la vraie barrière) | Avant le commit, PR |
 | DEV-4 | Réglages du dépôt affaiblis sur la recette : branche `dev` non protégée, `ci-gate` non obligatoire sur `dev` | 1×1 | Contrôle des réglages par l'API GitHub ; un écart ouvre une alerte | Chaque semaine |
 | DEV-5 | Une mise à jour casse la recette, qui garde ses données (migration de base) | 2×1 | Après déploiement : mise à jour depuis la version précédente, sur une base qui contient déjà ses données, en plus du déploiement sur un Minikube vierge | Après déploiement |
@@ -317,12 +317,12 @@ sont listés à part, dans le second tableau.
 | Écrans hors parcours critique (accueil, profil, historique) et affichage de la carte dans l'appli livreur : tests de composant seulement | Un défaut y est visible et sans perte d'argent ; le parcours du livreur lui-même est testé de bout en bout (APP-7, APP-16) | Un écran qui entre dans un parcours critique |
 | Un seul moteur de navigateur hors parcours de commande | Le parcours de commande est déjà testé sur deux moteurs (APP-7) | Un défaut propre à un navigateur signalé |
 | Pas de seuil de couverture bloquant, pas d'obligation d'un test par classe, mutation limitée aux règles critiques | Ces conventions ralentissent sans protéger d'un risque de §3 | Un défaut échappé dans du code non testé |
-| Notification (bonus) : test unitaire du contenu, pas de test avec Mailjet | Un e-mail perdu ne bloque pas la commande (ISOL-4 le vérifie) | Notification qui entre dans le périmètre |
+| Notification (bonus) : test du contenu, et du tri des réponses de Mailjet contre un faux serveur ; pas de test avec le vrai Mailjet | Un e-mail perdu ne bloque pas la commande (ISOL-4 le vérifie) | Notification qui entre dans le périmètre |
 | Pas de contrats écrits par les consommateurs, seulement la validation par schéma des deux côtés (APP-9) | Une seule équipe tient tous les services : le schéma commun suffit | Un consommateur extérieur à l'équipe |
 | Trafic non chiffré entre les pods | Le cluster tourne sur un poste local ; l'entrée par la gateway reste le seul point exposé (RES-1) | Un déploiement hors poste local |
 | Pas de test d'intrusion complet, seulement le scan d'API ZAP, qui ne voit que les routes et les paramètres déclarés dans les contrats OpenAPI (RES-4) | Les risques de §3.2 à §3.4 sont déjà testés un par un | Une mise en production |
 | Textes des messages d'erreur et mise en page | Fragiles, ils ne protègent aucune règle métier | — |
-| Latence non bloquante tant qu'il n'y a pas de mesure de départ (APP-6) | Un seuil inventé ne prouve rien | La première mesure sur Minikube |
+| Pas de limite de temps de réponse pour la charge réduite, après un déploiement (APP-6) | Une seule mesure existe sur les machines de GitHub (27/12), et une limite inventée ne prouve rien. L'essai complet, lui, a la sienne depuis sa première mesure (D-52 du [livret](livret-scrum.md)) | Les temps affichés par les premiers runs de la CD |
 | Stripe en production : aucun test avec un compte réel | Le sandbox Stripe suffit pour le POC et il est testé (APP-17) ; un test court avec le compte réel suffira au passage en production (risque accepté le 17/12) | Passage en production |
 | Litiges, remboursements hors Saga | Hors du périmètre du POC ([cadrage](cadrage-poc.md)) | Passage en production |
 
@@ -338,7 +338,8 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 |---|---|---|
 | Commande sur un prix ou une disponibilité périmés : le menu change pendant qu'un client commande (partie retirée d'APP-2) | Le catalogue est « préchargé » (§3.1) et son API ne fait que lire (GF-35 : `GET` seulement) ; Restaurant Service et Local Assortment Service sont hors POC (§4) : personne ne change le menu pendant la démonstration | Un rôle ou un service qui modifie le catalogue |
 | Aucun livreur n'accepte la mission dans un délai donné (partie retirée d'APP-11) | Le POC a un livreur de démonstration (`demo-livreur`, GF-30) ; aucun délai d'acceptation n'est demandé | Plusieurs livreurs réels |
-| Un livreur accepte la mission puis ne livre pas : la cliente est débitée sans repas, puisque le prélèvement se fait à l'acceptation (APP-4) | Le cadrage (GF-51) et l'[architecture](architecture-technique.md) (§4) ne prévoient qu'un échec côté livraison, la création impossible ; la reprise d'une mission abandonnée n'est pas demandée. Dans le POC, ce cas se règle à la main | Passage en production |
+| Un livreur accepte la mission puis ne livre pas : la cliente est débitée sans repas, puisque le prélèvement se fait à la commande (APP-4) | Le cadrage (GF-51) et l'[architecture](architecture-technique.md) (§4) ne prévoient qu'un échec côté livraison, la création impossible ; la reprise d'une mission abandonnée n'est pas demandée. Dans le POC, ce cas se règle à la main | Passage en production |
+| Une cliente débitée dont la livraison n'a pas pu être créée attend d'être remboursée à la main, sans être prévenue (partie d'APP-11, acceptée le 23/12) | Le cadrage (GF-42) et l'[architecture](architecture-technique.md) (§4) demandent une intervention manuelle, pas un remboursement automatique (D-23 et D-24 du [livret](livret-scrum.md#5-décisions-déquipe)) | Le remboursement automatique (GF-104), à avancer si Delivery refuse des adresses hors zone |
 | Le livreur confirme la livraison sans être à l'adresse | Le cadrage demande un bouton de confirmation de livraison (GF-59), sans preuve de livraison | Passage en production |
 | La cliente annule sa commande après le prélèvement | Le parcours minimal ([architecture](architecture-technique.md), §3) n'a pas d'annulation par la cliente | Une annulation ajoutée au parcours |
 | Positions GPS gardées sans limite de durée, ou encore envoyées après la fin de la mission | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe ni durée de conservation ni arrêt de la collecte. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
@@ -355,24 +356,24 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   confirmer en équipe. Elle ajoute une étape au [flux de
   l'architecture](architecture-technique.md) (§3), deux messages dans `apis/`,
   et touche GF-36 (Catalog) et GF-37 (Order).
-- **APP-4** : le choix du 17/12 ci-dessous est remplacé par la décision D-23 du
-  [livret](livret-scrum.md#5-décisions-déquipe) (23/12) : le paiement est prélevé en
-  une fois, sans capture. La fiche d'APP-4 et celle d'APP-11 (§5) parlent encore de
-  capture et sont à revoir. Choix d'origine : le paiement est autorisé
-  à la commande et capturé quand un livreur accepte la mission. Un timeout suit
-  l'[architecture](architecture-technique.md) (§4 : « réessayer un nombre
-  limité de fois, puis annuler »), après une relecture du statut et l'annulation
-  de l'autorisation. Le flux du §3 de l'architecture gagne une étape de capture,
-  qui touche Payment et la Saga. Stripe rend le montant bloqué quand on annule
-  une autorisation (note `docs/recherches/stripe-sandbox.md`).
+- **APP-4** : le choix du 17/12 (autoriser à la commande, débiter quand un
+  livreur accepte la mission) est remplacé par la décision D-23 du
+  [livret](livret-scrum.md#5-décisions-déquipe) (23/12) : le client est débité en
+  une fois, à la commande. Si la livraison échoue ensuite, une personne le
+  rembourse (D-24) ; le remboursement automatique est remis à plus tard (GF-104).
+  Un timeout suit toujours l'[architecture](architecture-technique.md) (§4 :
+  « réessayer un nombre limité de fois, puis annuler »), après une relecture du
+  statut. Chez Stripe, un paiement déjà débité ne s'annule plus, il se rembourse
+  (note `docs/recherches/stripe-sandbox.md`).
 - **Exigences ajoutées par cette stratégie**, qui changent la conception ;
   validées le 18/12 par Gabriel, responsable de cette validation :
   - APP-12 : la _transactional outbox_ dans chaque service qui publie ;
   - APP-14 : un délai par étape de la Saga ;
   - ISOL-5 : un HPA sur la gateway, qui démarre avec un pod et en ajoute quand
     la charge monte (décision du 18/12) ; le cadrage ne vise le HPA que sur
-    Catalog ou Order (GF-80) ;
-  - OBS-1 : des alertes, que la conception ne prévoit pas encore ;
+    Catalog (GF-80, choisi le 26/12 : D-50) ;
+  - OBS-1 : des alertes, faites depuis : quatre, sur le tableau de Grafana
+    ([livret](livret-scrum.md#5-décisions-déquipe), D-53) ;
   - DEV-5 : la recette garde ses données d'une version à l'autre, pour y jouer
     chaque migration sur une base remplie ;
   - APP-17 (décision du 18/12) : des webhooks Stripe, testés contre un sandbox
@@ -381,7 +382,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     (`stripe listen`) fait suivre les webhooks au cluster, que Stripe ne joint
     pas. La route des webhooks accepte une requête sans JWT, puisque Stripe n'en
     envoie pas : seule la signature la protège. C'est une exception à la règle
-    « la gateway et chaque service valident le JWT », à écrire dans
+    « la gateway et chaque service valident le JWT », écrite dans
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
     que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71
@@ -394,10 +395,12 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   encore : cette partie de la CI n'a pas encore tourné sur GitHub.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
-- `tests/integration`, `tests/end-to-end` et `tests/performance` ne contiennent
-  encore qu'un README, et seul Catalog a du code. Ses tests couvrent pour lui
-  AUTH-1 et la partie « rôle » d'AUTH-2 ; aucun autre test de service de ce
-  document n'existe encore.
+- `tests/integration` et `tests/end-to-end` ne contiennent encore qu'un README.
+  Chaque service qui a du code a ses tests, mais seuls ceux de Catalog sont
+  rattachés aux cas de ce document : AUTH-1 et la partie « rôle » d'AUTH-2.
+- Le [test de charge](../tests/performance/README.md) (APP-6) contrôle les
+  commandes, pas encore les paiements : c'est la Saga qui les demandera
+  (GF-112 ; DL-52 du [livret](livret-scrum.md)).
 
 ## Annexe : justification des cotes
 
@@ -419,9 +422,9 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Impact 3 : deux commandes ou deux débits pour un repas, de l'argent pris à
   tort et remboursé par le support.
 
-**APP-4, refus, timeout ou capture du paiement mal traités : 3×3**
-- Cas : la carte de la cliente est refusée (plafond atteint), Stripe répond trop
-  tard, ou la capture échoue quand le livreur accepte.
+**APP-4, refus ou timeout du paiement mal traités : 3×3**
+- Cas : la carte de la cliente est refusée (plafond atteint), ou Stripe répond
+  trop tard.
 - Probabilité 3 : un timeout est rare, mais un refus de carte arrive plusieurs
   fois par jour sur 150 restaurants. Le classement des réponses est le mécanisme
   testé : il ne baisse pas la cote.
@@ -439,15 +442,14 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Impact 3 : la commande passe au prix envoyé par le navigateur : de l'argent
   perdu pour le restaurant.
 
-**APP-11, repas jamais livré, client débité ou montant bloqué : 2×3**
+**APP-11, repas jamais livré, client débité : 2×3**
 - Cas : un vendredi midi, Delivery n'arrive pas à créer la mission (MongoDB
   indisponible, pod qui redémarre en boucle). Le cas « aucun livreur n'accepte
   dans le délai » est sorti du POC le 18/12 (§9).
 - Probabilité 2 : un service indisponible arrive quelques fois, comme le
   service muet d'APP-14.
-- Impact 3 : la capture à l'acceptation protège la cliente si elle marche, mais
-  c'est le mécanisme testé : sans test, une capture trop tôt ou une autorisation
-  jamais annulée prend ou bloque l'argent sans repas.
+- Impact 3 : la cliente est débitée dès la commande (D-23) et n'a pas de repas :
+  son argent est pris à tort jusqu'à ce qu'une personne la rembourse.
 
 **DEV-1, secret ou fichier `.env` commité : 2×3**
 - Cas : un développeur colle la clé Mailjet dans `values.yaml` pour un essai,
@@ -466,8 +468,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Probabilité 2 : un pod redémarre de temps en temps, et le volume du pic rend
   plus probable qu'il tombe au milieu d'un traitement ; ce n'est pas pour autant
   chaque jour.
-- Impact 3 : une commande payée qui n'avance plus, cliente débitée ou argent
-  bloqué, sans repas.
+- Impact 3 : une commande payée qui n'avance plus, cliente débitée sans repas.
 
 **APP-7, parcours complet cassé alors que chaque service est vert : 2×3**
 - Cas : Order et Payment passent leurs tests, mais la gateway envoie `/orders`
@@ -479,13 +480,13 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Impact 3 : quand le parcours casse, il casse pour tous les clients au pic.
 
 **APP-12, événement jamais envoyé : 2×3**
-- Cas : Payment enregistre en base que la carte est autorisée ; juste avant
+- Cas : Payment enregistre en base que la carte est débitée ; juste avant
   l'envoi de `PaymentAuthorized`, le pod meurt ou la connexion à RabbitMQ coupe
   une seconde : la Saga n'apprend jamais que c'est payé.
 - Probabilité 2 : la fenêtre entre l'écriture et l'envoi est très courte, mais
   sur des milliers de commandes au pic, une coupure finira par y tomber quelques
   fois, sans être quotidienne. L'outbox est le mécanisme testé.
-- Impact 3 : montant bloqué, commande qui attend sans fin, et rien ne le
+- Impact 3 : cliente débitée, commande qui attend sans fin, et rien ne le
   signale : la panne est silencieuse.
 
 **APP-13, message qui échoue toujours : 1×1**
@@ -504,11 +505,11 @@ les 17 et 18/12, du score le plus haut au plus bas.
 **APP-14, étape de la Saga sans réponse : 2×3**
 - Cas : la Saga envoie `CreateDelivery`, mais Delivery est arrêté (déploiement
   raté, MongoDB indisponible) : aucune réponse ne revient, et la commande déjà
-  autorisée reste « livraison en préparation » sans limite de temps.
+  payée reste « livraison en préparation » sans limite de temps.
 - Probabilité 2 : un service muet arrive quelques fois en service (panne, mise à
   jour ratée), sans être quotidien. Aucun framework ne fixe d'office un délai à
   une étape de Saga : c'est le mécanisme testé.
-- Impact 3 : montant bloqué et pas de repas ; si Delivery tombe, toutes les
+- Impact 3 : cliente débitée et pas de repas ; si Delivery tombe, toutes les
   commandes du moment restent bloquées.
 
 **APP-17, Stripe (sandbox) ne se comporte pas comme le Mock : 2×3**
@@ -621,16 +622,17 @@ les 17 et 18/12, du score le plus haut au plus bas.
 **DEV-3, action de CI tierce modifiée par son auteur : 1×3**
 - Cas : une action de `ci.yml` est piratée chez son auteur, qui déplace le tag
   `v4` vers du code malveillant ; au run suivant, ce code lit les secrets du
-  job (`SONAR_TOKEN`, licence Gitleaks, clé du sandbox Stripe de la CI).
+  job (`SONAR_TOKEN`, clé du sandbox Stripe de la CI).
 - Probabilité 1 : c'est déjà arrivé à des actions connues, mais il faudrait que
   ça tombe sur une des quelques actions utilisées, pendant le mois du projet.
 - Impact 3 : secrets fuités, et code étranger qui tourne avec les droits du
   dépôt.
 
 **APP-6, pic de charge : 3×2**
-- Cas : un vendredi à 12 h, le HPA d'Order est mal réglé (limites de processeur
-  trop hautes) et ne passe jamais à deux pods ; la page de commande répond en
-  8 secondes et quelques commandes échouent sur un délai dépassé.
+- Cas : un vendredi à 12 h, le HPA de Catalog est mal réglé (limites de
+  processeur trop hautes) et ne passe jamais à deux pods ; la carte s'affiche en
+  8 secondes, et quelques commandes échouent sur un délai dépassé, car Order
+  demande les prix à Catalog (D-17).
 - Probabilité 3 : le pic revient chaque jour, midi et soir ; le cas d'étude dit
   que l'ancienne appli ne les tient pas. Un HPA jamais essayé sous charge sera
   probablement mal réglé dès le premier mois.
@@ -644,7 +646,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Probabilité 3 : des livreurs en ville (ascenseurs, parkings, zones blanches),
   sur 150 restaurants : une coupure pendant une livraison arrive chaque jour.
 - Impact 2 : une seule livraison touchée, réglée à la main ; pas d'argent en
-  jeu, le paiement est capturé à l'acceptation de la mission. Le doublon donne
+  jeu, le paiement est fait dès la commande (D-23). Le doublon donne
   au pire deux `DeliveryCompleted` pour la même commande.
 
 **AUTH-6, jeton expiré côté web ou mobile : 2×1**
@@ -659,15 +661,16 @@ les 17 et 18/12, du score le plus haut au plus bas.
 
 **OBS-1, incident inaperçu : 1×2**
 - Cas : la commande de Léa passe en `MANUAL_INTERVENTION` un mardi soir et
-  personne ne regarde le tableau de bord ; son montant reste bloqué jusqu'à ce
-  qu'elle appelle le service client le lendemain. Ou un message part dans la
+  personne ne regarde le tableau de bord ; Léa reste débitée sans repas jusqu'à
+  ce qu'elle appelle le service client le lendemain. Ou un message part dans la
   file des messages non traitables sans que personne le voie.
 - Probabilité 1 : le passage en `MANUAL_INTERVENTION` sera très rare. Aucun
   outil ne prévient d'office : Prometheus et Grafana n'alertent que sur une
   règle écrite.
 - Impact 2 : le plus souvent une seule commande, vue en retard grâce à la
-  plainte de la cliente et réglée à la main. Une panne massive et silencieuse
-  donnerait 3, mais les clients la signaleraient vite.
+  plainte de la cliente et réglée à la main. Le débit sans repas se cote avec
+  son propre risque (APP-11) ; ici, seule l'attente s'allonge. Une panne massive
+  et silencieuse donnerait 3, mais les clients la signaleraient vite.
 
 **APP-5, montant faux, commande vide, disponibilité fausse : 2×2**
 - Cas : Léa retire plus d'articles qu'elle n'en a mis et valide un panier à
@@ -692,8 +695,8 @@ les 17 et 18/12, du score le plus haut au plus bas.
   sur le statut doit être écrite dans la mise à jour elle-même.
 - Impact 2 : une commande touchée : un livreur se déplace pour rien, ou le
   client suit le mauvais livreur, et la course est réattribuée à la main. Pas
-  de double débit : le paiement est prélevé à l'acceptation (APP-4), et Stripe
-  refuse de prélever un paiement déjà prélevé.
+  de double débit : le paiement est prélevé une seule fois, à la commande, avant
+  que la mission existe (APP-4).
 
 **APP-9, un format de message change et casse un autre service : 2×2**
 - Cas : un développeur renomme le champ du montant dans `InitiatePayment`
@@ -736,19 +739,18 @@ les 17 et 18/12, du score le plus haut au plus bas.
   faut en plus qu'une annulation tombe dans ces quelques secondes : quelques
   fois.
 - Impact 3 : le restaurant peut avoir préparé un plat pour rien, donc de
-  l'argent perdu, même si le client n'est pas débité (l'autorisation est
-  annulée avec la commande, et le prélèvement à l'acceptation échoue). Le
-  livreur qui recule sur la carte n'est qu'une gêne (1) : c'est le cas de
-  l'annulation qui fixe la cote.
+  l'argent perdu, et le client, débité dès la commande (D-23), doit être
+  remboursé à la main. Le livreur qui recule sur la carte n'est qu'une gêne
+  (1) : c'est le cas de l'annulation qui fixe la cote.
 - Cas ajouté le 18/12 : la Saga attend le `PaymentAuthorized` de Camille, et le
   délai de l'étape (APP-14) expire juste quand la réponse arrive. Les deux
-  traitements lisent le même état : l'un annule l'autorisation et la commande,
-  l'autre demande la création de la mission. Un livreur accepte, la capture
-  échoue, et la commande finit en `MANUAL_INTERVENTION` alors que le plat est
-  préparé. Le cas existe même avec un seul pod de la Saga, car le minuteur et
-  la lecture des messages tournent en parallèle (`DÉDUIT`). C'est le même défaut
-  que les autres cas d'APP-15 (un événement traité alors que l'état a changé) :
-  il garde leur cote, et le test lance les deux traitements en même temps.
+  traitements lisent le même état : l'un annule la commande, l'autre demande la
+  création de la mission. Camille apprend que sa commande est annulée, alors
+  qu'elle est débitée et qu'un livreur apporte le repas. Le cas existe même avec
+  un seul pod de la Saga, car le minuteur et la lecture des messages tournent en
+  parallèle (`DÉDUIT`). C'est le même défaut que les autres cas d'APP-15 (un
+  événement traité alors que l'état a changé) : il garde leur cote, et le test
+  lance les deux traitements en même temps.
 
 **AUTH-4, jeton ou donnée sensible écrits dans les logs : 2×3**
 - Cas : pour comprendre un 401, un développeur ajoute dans la gateway un log
@@ -898,7 +900,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
   bloqué mais vivant arrivera quelques fois.
 - Impact 2 : la commande n'est pas créée, personne n'est débité ; le client
   réessaie et tombe souvent sur l'autre pod. On répare en relançant le pod. Un
-  service à un seul pod (le HPA ne vise que la gateway et Catalog ou Order) donnerait 3 :
+  service à un seul pod (le HPA ne vise que la gateway et Catalog) donnerait 3 :
   sans sonde de vie, son étape s'arrête jusqu'à ce que quelqu'un le voie.
 - Métriques absentes pendant la démonstration : 2×1 si on les cotait seules.
   Chacun des cinq services expose ses métriques lui-même, et leur absence gêne

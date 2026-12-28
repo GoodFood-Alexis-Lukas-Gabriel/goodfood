@@ -1,0 +1,4 @@
+# Seuls pom.xml et src/main/ entrent dans l'image (voir Dockerfile).
+*
+!pom.xml
+!src/main/

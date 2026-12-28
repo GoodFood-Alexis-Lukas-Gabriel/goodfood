@@ -266,7 +266,7 @@ déploie le service :
 - un conteneur durci ;
 - un **Job de migration** avant chaque installation ou mise à jour.
 
-Il demande deux Secrets créés hors Git (GF-67) :
+Il demande deux Secrets, créés par [`infra/data`](../../infra/data/README.md) :
 - `order-db`, avec la chaîne de connexion PostgreSQL ;
 - `order-rabbitmq`, avec l'adresse `amqp://` du broker.
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Démarre le cluster Minikube de GoodFood avec les réglages figés du fichier
-# chargé plus bas (versions, ressources, addons), puis attend que metrics-server
-# mesure les nœuds (kubectl top nodes). Les postes de l'équipe et la CD lancent
-# ce même script.
+# chargé plus bas (versions, ressources, addons), règle la durée entre deux mesures
+# de metrics-server, puis attend qu'il mesure les nœuds (kubectl top nodes). Les
+# postes de l'équipe et la CD lancent ce même script.
 #
 # Avant de démarrer, il vérifie, sans rien changer :
 #   - que les CPU et la mémoire demandés sont des nombres entiers ;
@@ -40,20 +40,25 @@ METRICS_TIMEOUT_SECONDS=360
 # Pause entre deux essais : la période de la sonde de disponibilité de l'addon
 # (deploy/addons/metrics-server/metrics-server-deployment.yaml.tmpl).
 METRICS_POLL_SECONDS=10
+# Essais pour changer le réglage de metrics-server : le premier `minikube kubectl` du
+# script télécharge kubectl, et le cluster vient de démarrer.
+METRICS_RESOLUTION_ATTEMPTS=3
 
 # Codes de sortie propres au script : EXIT_PRECHECK_REFUSED, chargé plus haut, et
-# celui-ci. D'après le code de minikube v1.39.0, `minikube start` ne rend que 1,
+# ces deux-ci. D'après le code de minikube v1.39.0, `minikube start` ne rend que 1,
 # 2 ou un code à partir de 10, et 3 à 7 sont réservés à `minikube status`, que le
-# script ne lance pas (pkg/minikube/reason/exitcodes.go) : ces deux codes ne se
+# script ne lance pas (pkg/minikube/reason/exitcodes.go) : ces trois codes ne se
 # confondent pas avec les siens.
-EXIT_METRICS_MISSING=4 # le cluster tourne, mais metrics-server n'a pas répondu à temps
+EXIT_METRICS_MISSING=4    # le cluster tourne, mais metrics-server n'a pas répondu à temps
+EXIT_METRICS_RESOLUTION=5 # le cluster tourne, mais metrics-server n'a pas pris la durée voulue
 
 # Règle pour les erreurs : avant `minikube start`, chaque contrôle est testé
 # (dans un if) et son échec passe par refuse_start, donc rend
 # EXIT_PRECHECK_REFUSED. Une variable locale se déclare sur une ligne à part :
 # `local x="$(…)"` cacherait le code de la commande. Seuls `minikube start` et la
 # limite de CPU posée juste après tournent sans test : sous set -e, leur code
-# devient celui du script.
+# devient celui du script. Ce qui suit attend metrics-server, et chaque échec a son
+# propre code : refuse_start dirait à tort « Rien n'a été modifié ».
 
 require_pinned_minikube() {
   local expected_version="v$GOODFOOD_MINIKUBE_VERSION"
@@ -195,6 +200,53 @@ limit_cluster_cpus() {
   docker update --cpus="$GOODFOOD_MINIKUBE_CPUS" "$GOODFOOD_MINIKUBE_PROFILE" >/dev/null
 }
 
+# Des deux options --namespace, kubectl garde la dernière.
+metrics_server_kubectl() {
+  cluster_kubectl --namespace kube-system "$@"
+}
+
+# Change l'argument --metric-resolution de metrics-server. Il est cherché par son nom :
+# sa place dans la liste peut changer avec minikube.
+patch_metrics_resolution() {
+  local resolution_patch
+  if ! resolution_patch="$(metrics_server_kubectl get deployment metrics-server --output=json |
+    jq -c --arg resolution "$GOODFOOD_METRICS_RESOLUTION" '
+      .spec.template.spec.containers[0].args
+      | (map(startswith("--metric-resolution=")) | index(true)) as $position
+      | if $position == null then error("aucun argument --metric-resolution= dans metrics-server")
+        else [{op: "replace", path: "/spec/template/spec/containers/0/args/\($position)",
+               value: "--metric-resolution=\($resolution)"}] end')"; then
+    return 1
+  fi
+  metrics_server_kubectl patch deployment metrics-server --type=json --patch="$resolution_patch"
+}
+
+exit_without_metrics_resolution() {
+  printf '%s\n' \
+    "Le cluster tourne, mais metrics-server ne mesure pas toutes les $GOODFOOD_METRICS_RESOLUTION. Son Deployment :" \
+    "  minikube kubectl -p $GOODFOOD_MINIKUBE_PROFILE -- describe deployment/metrics-server -n kube-system --context $GOODFOOD_MINIKUBE_PROFILE" >&2
+  exit "$EXIT_METRICS_RESOLUTION"
+}
+
+# minikube remet les 60 s de l'addon à chaque `minikube start` : le réglage repasse donc
+# à chaque démarrage. `rollout status` attend que le nouveau pod remplace l'ancien, qui
+# répond jusque-là (maxUnavailable: 0 dans l'addon) : sans cette attente,
+# wait_for_metrics finirait sur l'ancien, encore à 60 s.
+set_metrics_resolution() {
+  local attempt=1
+  echo "Réglage de metrics-server : une mesure toutes les $GOODFOOD_METRICS_RESOLUTION..."
+  until patch_metrics_resolution; do
+    if [ "$attempt" -ge "$METRICS_RESOLUTION_ATTEMPTS" ]; then
+      exit_without_metrics_resolution
+    fi
+    attempt=$((attempt + 1))
+    sleep "$METRICS_POLL_SECONDS"
+  done
+  if ! metrics_server_kubectl rollout status deployment/metrics-server --timeout="${METRICS_TIMEOUT_SECONDS}s"; then
+    exit_without_metrics_resolution
+  fi
+}
+
 # `minikube start --wait=all` rend la main avant que metrics-server soit prêt,
 # et la preuve demandée par GF-64 est `kubectl top nodes` : on l'essaie jusqu'au
 # délai, mesuré par la variable SECONDS de bash, puis le script sort avec
@@ -225,7 +277,7 @@ print_summary() {
     "" \
     "Cluster $GOODFOOD_MINIKUBE_PROFILE prêt, avec les réglages de $settings_file :" \
     "  minikube v$GOODFOOD_MINIKUBE_VERSION, Kubernetes $GOODFOOD_MINIKUBE_KUBERNETES_VERSION, driver $GOODFOOD_MINIKUBE_DRIVER, runtime $GOODFOOD_MINIKUBE_CONTAINER_RUNTIME, CNI $GOODFOOD_MINIKUBE_CNI" \
-    "  $GOODFOOD_MINIKUBE_CPUS CPU, $GOODFOOD_MINIKUBE_MEMORY_MIB Mio de mémoire, addons : $GOODFOOD_MINIKUBE_ADDONS" \
+    "  $GOODFOOD_MINIKUBE_CPUS CPU, $GOODFOOD_MINIKUBE_MEMORY_MIB Mio de mémoire, addons : $GOODFOOD_MINIKUBE_ADDONS (une mesure toutes les $GOODFOOD_METRICS_RESOLUTION)" \
     "" \
     "$top_nodes_output" \
     "" \
@@ -251,5 +303,6 @@ require_matching_profile
 require_cluster_memory
 start_cluster
 limit_cluster_cpus
+set_metrics_resolution
 wait_for_metrics
 print_summary

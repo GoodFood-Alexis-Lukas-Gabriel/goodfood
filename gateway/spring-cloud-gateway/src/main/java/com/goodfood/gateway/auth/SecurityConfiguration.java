@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -22,9 +23,12 @@ import reactor.netty.http.client.HttpClient;
 /**
  * Qui peut appeler la gateway : une personne avec un jeton de Keycloak, depuis le site web du projet ou hors d'un navigateur.
  * Les pages où elle obtient ce jeton sont ouvertes à tous.
+ * Le rôle et le propriétaire se vérifient dans les services ; seules les missions du livreur se vérifient aussi ici.
  */
 @Configuration
 public class SecurityConfiguration {
+
+    private static final String COURIER = "COURIER";
 
     /** Tout passe, sans contrôle ni en-tête de sécurité ajouté : Keycloak protège lui-même ses pages. */
     @Bean
@@ -48,11 +52,18 @@ public class SecurityConfiguration {
         return http
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/livez", "/readyz", "/actuator/health/**", "/actuator/prometheus").permitAll()
+                        // Stripe n'a pas de jeton : Payment vérifie la signature de chaque webhook.
+                        .pathMatchers(HttpMethod.POST, "/payments/webhooks/stripe").permitAll()
+                        // Les missions du livreur. Delivery revérifie le rôle, puis que la mission est la sienne.
+                        .pathMatchers(HttpMethod.GET, "/delivery/deliveries/available", "/delivery/deliveries/mine")
+                        .hasRole(COURIER)
+                        .pathMatchers(HttpMethod.POST, "/delivery/deliveries/**").hasRole(COURIER)
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(Customizer.withDefaults())
                         // Un refus repart comme une erreur : ProblemDetailsErrorHandler écrit la réponse.
-                        .authenticationEntryPoint((exchange, refusal) -> Mono.error(refusal)))
+                        .authenticationEntryPoint((exchange, refusal) -> Mono.error(refusal))
+                        .accessDeniedHandler((exchange, refusal) -> Mono.error(refusal)))
                 // Réglé ici plutôt que par un bean CorsConfigurationSource, que Spring donne d'office à chaque chaîne.
                 .cors(spec -> spec.configurationSource(exchange -> cors))
                 // Le jeton est dans un en-tête, pas dans un cookie : un autre site ne peut pas le faire envoyer.

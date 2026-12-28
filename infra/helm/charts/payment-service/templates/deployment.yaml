@@ -54,7 +54,7 @@ spec:
             - name: STRIPE_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ required "stripe.existingSecret est obligatoire (Secret créé hors Git, GF-67)" .Values.stripe.existingSecret }}
+                  name: {{ required "stripe.existingSecret est obligatoire (Secret créé par infra/minikube/deploy-goodfood.sh)" .Values.stripe.existingSecret }}
                   key: {{ .Values.stripe.apiKeyKey }}
             - name: STRIPE_WEBHOOK_SECRET
               valueFrom:
@@ -65,6 +65,10 @@ spec:
               value: {{ .Values.stripe.paymentMethod | quote }}
             {{- end }}
             {{- include "payment-service.databaseEnv" . | nindent 12 }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.shutdownDelaySeconds }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}

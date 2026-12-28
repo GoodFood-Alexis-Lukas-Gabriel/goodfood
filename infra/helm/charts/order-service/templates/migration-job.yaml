@@ -1,6 +1,6 @@
 {{- if .Values.migration.enabled }}
 # Migrations, une fois par installation ou mise à jour, avant le déploiement des pods.
-# Le Secret de la base doit exister avant (créé hors Git, GF-67).
+# Le Secret de la base doit exister avant (créé par infra/data, installé avant).
 apiVersion: batch/v1
 kind: Job
 metadata:

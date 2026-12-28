@@ -1,0 +1,36 @@
+# L'adresse de RabbitMQ vient de SPRING_RABBITMQ_ADDRESSES (env.example). Sans elle : le RabbitMQ du poste.
+spring:
+  application:
+    name: notification-service
+  rabbitmq:
+    connection-timeout: 5s # 60 s par défaut : si RabbitMQ ne répond pas, la sonde « prêt » attendrait autant.
+    # OrderEventListener attend cette confirmation. Avec « simple », une copie refusée pourrait passer pour confirmée.
+    publisher-confirm-type: correlated
+    listener:
+      simple:
+        prefetch: 10 # messages reçus d'avance, comme Order
+        # Un seul lecteur : deux traiteraient en même temps les deux copies d'un même message.
+        concurrency: 1
+
+server:
+  port: 8081
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      group:
+        # /actuator/health/liveness : en échec, Kubernetes relance le pod.
+        liveness:
+          include: livenessState,listener
+        # /actuator/health/readiness : « prêt » veut dire connecté à RabbitMQ.
+        readiness:
+          include: readinessState,rabbit
+
+logging:
+  structured:
+    format:
+      console: ecs

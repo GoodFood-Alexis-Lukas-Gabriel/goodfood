@@ -6,8 +6,8 @@ puis transmet la requête au bon service. Stack : **Java 21, Spring Boot 4.2, Sp
 
 > **État** : les routes, le jeton exigé, le CORS, l'identifiant de corrélation et les erreurs (GF-28) ; les pages de
 > connexion de Keycloak, le contrôle du destinataire du jeton, l'image et le
-> [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29). La gateway ne regarde pas encore le rôle de la
-> personne (GF-31).
+> [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29) ; le rôle exigé pour les missions du livreur et le
+> passage des webhooks Stripe (GF-31, GF-90) ; le suivi en temps réel d'une livraison (GF-32).
 
 ## Organisation
 
@@ -51,9 +51,10 @@ Pour lire ce code sans connaître Spring :
 Le préfixe reste quand il nomme la ressource (`orders`), il part quand il nomme le service (`catalog`). Pour ajouter une
 route : `application.yaml`, puis une ligne dans `RoutingTest`.
 
-Tous ces chemins demandent un jeton, sauf ceux de Keycloak : c'est là qu'on l'obtient. La gateway relaie ses pages et n'y
-ajoute que l'identifiant de corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration (`/admin`),
-ni le realm qui la protège (`/realms/master`).
+Tous ces chemins demandent un jeton, sauf deux : les webhooks Stripe (`POST /payments/webhooks/stripe`), car Stripe n'en a
+pas et Payment vérifie leur signature ; et les pages de Keycloak, car c'est là qu'on l'obtient. La gateway relaie ces pages
+et n'y ajoute que l'identifiant de corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration
+(`/admin`), ni le realm qui la protège (`/realms/master`).
 
 Une appli web ne peut pas lire le profil de la personne sur l'adresse `userinfo` de Keycloak : avant cet appel, le
 navigateur demande la permission par une requête `OPTIONS`, et la gateway y répond à la place de Keycloak, sans la donner.
@@ -62,11 +63,62 @@ Le nom et l'e-mail sont déjà dans le jeton d'identité (`id_token`), reçu à 
 `/livez` et `/readyz` répondent sans jeton : Kubernetes s'en sert pour savoir si la gateway va bien. L'état de santé
 (`/actuator/health`) et les métriques (`/actuator/prometheus`) sont sur un autre port, 8081.
 
+Deux métriques comptent les requêtes, leur durée et leurs erreurs :
+
+- `spring_cloud_gateway_requests_seconds` : les requêtes relayées, par route (`routeId`). `outcome="SERVER_ERROR"` : le
+  service a échoué ou ne répond pas. Ses tranches de durée donnent le temps de réponse de 95 % des requêtes.
+- `http_server_requests_seconds` : toutes les requêtes reçues, donc aussi celles que la gateway refuse elle-même, comme une
+  requête sans jeton (`401`).
+
+## Suivre une livraison en temps réel
+
+`GET /delivery/deliveries/by-order/{orderId}/stream` est une réponse qui reste ouverte (SSE) : l'état actuel, puis chaque
+changement. La gateway relaie chaque message dès qu'il arrive. Dans un navigateur, lire ce flux avec `fetch` :
+`EventSource` ne sait pas envoyer l'en-tête `Authorization`. Dans un terminal, avec un
+[jeton](#obtenir-un-jeton-à-la-main) de client et GoodFood ouvert depuis Minikube :
+
+```bash
+curl -N -i "http://localhost:8080/delivery/deliveries/by-order/$order_id/stream" -H "Authorization: Bearer $token"
+```
+
+Tant que Delivery n'est pas déployé, la réponse est une erreur (`503`). Chaque message est un événement `tracking`, en JSON.
+L'appli y lit `status`, et `lastPosition` : `longitude`, `latitude` et `recordedAt`, l'heure du relevé (`null` avant la
+première position). Le contrat complet arrivera avec Delivery, dans `apis/openapi/`.
+
+**Un flux silencieux n'est pas une panne.** Un livreur arrêté, dont le téléphone continue d'envoyer sa position, donne un
+message avec le même endroit et une heure plus récente. Si le téléphone n'envoie plus rien, Delivery n'écrit qu'un signe de
+vie toutes les 15 secondes. L'appli ne montre pas d'erreur : un badge « en direct », rouge ou gris, et l'heure de la
+dernière position le disent (décision D-49 du [livret](../../docs/livret-scrum.md),
+[règle du badge](../../docs/recherches/courier-position-freshness.md)).
+
+**Le délai de 10 secondes ne vaut qu'à l'ouverture.** C'est le temps que la gateway laisse à Delivery pour commencer à
+répondre ; d'habitude, il lui faut quelques millisecondes. Une fois la réponse commencée, un silence ne coupe plus rien. Si
+Delivery commence trop tard, la gateway a déjà répondu `504` et la réponse de Delivery est perdue. Cette durée est
+provisoire : elle a été
+[mesurée sur un PC](../../docs/recherches/gateway-and-keycloak.md#suivi-de-livraison-en-temps-réel-gf-32), pas encore dans
+le cluster.
+
+**Repli** : `GET /delivery/deliveries/by-order/{orderId}` donne le même état, en une réponse ordinaire.
+
+| Ce que voit l'appli | Ce qu'elle fait |
+|---|---|
+| Statut `DELIVERED` | S'arrêter |
+| Le flux se ferme avant, proprement ou en erreur (Delivery le ferme quand le jeton expire, au bout de 5 minutes) | Attendre 3 secondes, puis le rouvrir avec un jeton valide |
+| Plus rien depuis 30 secondes, pas même le signe de vie | La connexion est morte : fermer le flux et le rouvrir |
+| `500`, `503`, `504`, ou aucune réponse à l'ouverture | Relire l'adresse de repli toutes les 3 secondes ; dès qu'elle répond `200`, rouvrir le flux |
+| `401` | Demander un jeton neuf, puis rouvrir |
+| `403` | S'arrêter : ce n'est pas la commande de cette personne, ou c'est un compte de livreur |
+| `404` | La livraison n'existe pas encore : réessayer après 3 secondes, sauf si la commande est annulée |
+
 ## Ce que la gateway contrôle
 
 - **Le jeton** : un texte signé par Keycloak, qui dit qui est la personne. La gateway vérifie sa signature, l'adresse qui
   l'a émis, son expiration et son destinataire : Keycloak y écrit la liste des services auxquels il est destiné (`aud`), et
   `spring-cloud-gateway` doit en être. Le service le revérifie, puis contrôle le rôle et le propriétaire.
+- **Le rôle, pour les missions du livreur seulement** : `GET /delivery/deliveries/available`, `GET /delivery/deliveries/mine`
+  et tout `POST` sous `/delivery/deliveries/` demandent `COURIER`. Un client peut donc suivre sa livraison, pas en accepter
+  une. Delivery revérifie ce rôle. Pour toutes les autres routes, seul le service connaît la règle (décision D-43 du
+  [livret](../../docs/livret-scrum.md)).
 - **Le site web qui appelle (CORS)** : dans un navigateur, seul le site `WEB_ORIGIN` a le droit d'appeler l'API.
   `curl` et l'appli mobile ne sont pas concernés. Pour ses pages, Keycloak applique ses propres règles.
 - **L'identifiant de corrélation** (`X-Correlation-Id`) : gardé s'il est reçu, créé sinon. Il est dans la réponse, chez le
@@ -83,12 +135,13 @@ autre `title`, vient du service : la gateway la transmet telle quelle.
 | `400` | aucun, réponse vide | Adresse refusée par sécurité (`//`, `..` ou `;`), ou mal formée (barre verticale ou `%` non encodé) | Corriger l'adresse |
 | `401` | Authentification requise | Pas de jeton | Ajouter l'en-tête `Authorization: Bearer <jeton>` |
 | `401` | Jeton refusé | Jeton expiré, abîmé, émis par une autre adresse que `PUBLIC_URL`, ou pas destiné à la gateway (`aud`) | En demander un neuf, puis vérifier `PUBLIC_URL`, puis les audiences du [realm](../../infra/keycloak/README.md) |
+| `403` | Accès refusé | Mission du livreur demandée sans le rôle `COURIER` | Se connecter avec un compte de livreur |
 | `403` | aucun, réponse vide | Un navigateur appelle depuis un autre site que `WEB_ORIGIN` | Vérifier `WEB_ORIGIN` |
 | `404` | Route inconnue | Aucune route pour ce chemin | Relire le tableau des routes |
 | `405`, `406` | Requête refusée | `/livez` ou `/readyz` appelé avec `POST`, `PUT`, `PATCH` ou `DELETE`, ou avec un en-tête `Accept` qui exclut le JSON | Corriger la méthode ou `Accept` |
 | `414`, `431` | aucun, réponse vide | Adresse trop longue (`414`) ou en-têtes trop longs (`431`) | Les raccourcir |
 | `503` | Service indisponible | Service arrêté ou qui coupe la connexion, ou clés de Keycloak injoignables | Lire le journal (ci-dessous) |
-| `504` | Délai dépassé | Le service n'a pas répondu en 10 secondes | Lire le journal du service |
+| `504` | Délai dépassé | Le service n'a pas commencé à répondre en 10 secondes | Lire le journal du service |
 | `500` | Erreur interne | Tout le reste | Lire le journal (ci-dessous) |
 
 ### Trouver la cause
@@ -185,6 +238,9 @@ d'`env.example` n'y mènent pas aux programmes lancés sur le PC.
 Pour lancer la gateway avec tout GoodFood, passer plutôt par [Minikube](../../infra/minikube/README.md#ouvrir-goodfood).
 
 ### Obtenir un jeton à la main
+
+Avec GoodFood ouvert depuis Minikube, [un script](../../infra/keycloak/README.md#les-comptes-de-démonstration) rend le jeton
+en une commande. Les étapes ci-dessous passent par la page de connexion : pour la montrer, ou pour essayer la gateway seule.
 
 Il faut Keycloak et son realm `goodfood` ([`infra/keycloak`](../../infra/keycloak/README.md), GF-30) sur
 `http://localhost:8080`, et les outils `openssl`, `curl` et `jq`. Avec GoodFood ouvert depuis Minikube, cette adresse est
