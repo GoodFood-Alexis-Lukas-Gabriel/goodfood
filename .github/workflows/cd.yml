@@ -4,8 +4,8 @@ name: CD
 # SS1 "GitHub Actions: Build, tests, scans, images et deploiement local"):
 #   1. build a container image per module that has a Dockerfile, push to GHCR
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
-#   3. deploy to a throwaway Minikube via Helm, play a small load on it, install the
-#      monitoring, and show the cluster state
+#   3. deploy to a throwaway Minikube via Helm, play a small load on it, then the
+#      end-to-end test, install the monitoring, and show the cluster state
 #
 # Runs only after code lands on dev or main (or a tag, or manual dispatch).
 # Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
@@ -168,16 +168,22 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
 
-      - name: End-to-end smoke test
+      # The tests below sign in at PUBLIC_URL, which only the tunnel opens. It stays open for
+      # them: the runner stops what a step left running at the end of the job.
+      - name: Open GoodFood
         run: |
-          if [ -x tests/end-to-end/run.sh ]; then
-            tests/end-to-end/run.sh
-          else
-            echo "::notice::No executable tests/end-to-end/run.sh yet - smoke test skipped."
-          fi
+          source infra/minikube/cluster-settings.sh
+          minikube tunnel -p "$GOODFOOD_MINIKUBE_PROFILE" --bind-address localhost > "$RUNNER_TEMP/tunnel.log" 2>&1 &
+
+      # Delivery is not in dev yet: the warning goes away with the second half of GF-76.
+      - name: End-to-end test, up to the payment
+        run: |
+          bash tests/end-to-end/run.sh
+          echo "::warning title=Delivery not tested::The end-to-end test stops at the payment (GF-76)."
 
       # After everything that tests GoodFood itself: if the monitoring fails, the load report
-      # and the smoke test are already there. Red when a service does not publish its metrics.
+      # and the end-to-end test are already there. Red when a service does not publish its
+      # metrics.
       - name: Install the monitoring
         run: bash infra/monitoring/install-monitoring.sh
 
@@ -185,6 +191,7 @@ jobs:
       # The node's CPU requests tell how much room is left for the next service
       # (infra/helm/values-cd.yaml).
       # Same question for the node's memory (top) and for the runner's disk (df).
+      # The tunnel's log tells why GoodFood did not open.
       - name: Cluster state
         if: always()
         run: |
@@ -192,3 +199,4 @@ jobs:
           kubectl describe node || true
           kubectl top node || true
           df -h / || true
+          cat "$RUNNER_TEMP/tunnel.log" || true
