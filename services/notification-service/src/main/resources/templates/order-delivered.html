@@ -2,7 +2,10 @@
 <!--/* Seulement les mots de cet e-mail : le logo, les couleurs et le cadre sont dans email-layout.html.
        rows=~{} : rien à ajouter sous la date et le numéro. */-->
 <html lang="fr" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email-layout :: layout(title='Votre commande est livrée', intro=~{::intro}, eventLabel='Livrée le', rows=~{}, note=~{::note})}">
+      th:replace="~{email-layout :: layout(title=~{::title/text()}, intro=~{::intro}, eventLabel='Livrée le', rows=~{}, note=~{::note})}">
+<head>
+  <title>Votre commande est livrée</title>
+</head>
 <body>
 
 <th:block th:fragment="intro">Votre commande a été livrée. Bon appétit !</th:block>

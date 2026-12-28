@@ -2,7 +2,10 @@
 <!--/* Seulement le contenu de cet e-mail : le logo, le bandeau, le cadre et le pied sont dans email-layout.html.
        La ligne ajoutée dans le cadre porte son propre style, couleur comprise. */-->
 <html lang="fr" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email-layout :: layout(title='Votre commande est annulée', intro=~{::intro}, eventLabel='Annulée le', rows=~{::rows}, note=~{::note})}">
+      th:replace="~{email-layout :: layout(title=~{::title/text()}, intro=~{::intro}, eventLabel='Annulée le', rows=~{::rows}, note=~{::note})}">
+<head>
+  <title>Votre commande est annulée</title>
+</head>
 <body>
 
 <th:block th:fragment="intro">Votre commande a été annulée : elle ne vous sera pas livrée.</th:block>

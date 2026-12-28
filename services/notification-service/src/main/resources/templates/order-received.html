@@ -2,7 +2,10 @@
 <!--/* Seulement le contenu de cet e-mail : le logo, le bandeau, le cadre et le pied sont dans email-layout.html.
        Les lignes ajoutées dans le cadre portent leur propre style, couleurs comprises. */-->
 <html lang="fr" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{email-layout :: layout(title='Votre commande est reçue', intro=~{::intro}, eventLabel='Commande du', rows=~{::rows}, note=~{::note})}">
+      th:replace="~{email-layout :: layout(title=~{::title/text()}, intro=~{::intro}, eventLabel='Commande du', rows=~{::rows}, note=~{::note})}">
+<head>
+  <title>Votre commande est reçue</title>
+</head>
 <body>
 
 <th:block th:fragment="intro">Merci pour votre commande chez <strong th:text="${restaurantName}">GoodFood Lille Centre</strong>. En voici le détail.</th:block>
