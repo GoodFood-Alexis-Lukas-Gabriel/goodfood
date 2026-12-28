@@ -387,7 +387,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
     que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71
-    (`apis/openapi/` a ceux de Catalog et d'Order, pas encore ceux de Payment et de
+    (`apis/openapi/` a ceux de Catalog, d'Order et de Payment, pas encore celui de
     Delivery) et un jeton de `demo-client`, demandé à Keycloak par le job, qui ne
     doit apparaître ni dans les logs ni dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
