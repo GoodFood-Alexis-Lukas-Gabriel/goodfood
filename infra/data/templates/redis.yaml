@@ -72,10 +72,10 @@ spec:
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
-        # 999 et 1000 : le compte et le groupe redis de l'image.
+        # 999 : le compte et le groupe redis de l'image Debian. Dans l'image Alpine, le groupe est 1000.
         runAsUser: 999
-        runAsGroup: 1000
-        fsGroup: 1000
+        runAsGroup: 999
+        fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
       containers:

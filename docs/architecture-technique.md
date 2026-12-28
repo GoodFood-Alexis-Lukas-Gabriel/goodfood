@@ -15,7 +15,7 @@ Ces composants ne sont pas comptés comme microservices métier :
 | Minikube | Cluster Kubernetes local | Développeur Spring Boot |
 | Helm | Installation reproductible dans Minikube | Développeur Spring Boot |
 | GitHub Actions | Build, tests, scans, images et déploiement local | Développeur Spring Boot |
-| Prometheus et Grafana | Métriques, dashboards et visualisation du scaling | Au premier qui a fini ses tickets, après le mobile ([livret](livret-scrum.md), D-07) |
+| Prometheus et Grafana | Métriques, alertes et visualisation du scaling, dans un seul tableau de bord ([`infra/monitoring/`](../infra/monitoring/README.md)) | Développeur Spring Boot ([livret](livret-scrum.md), D-07) |
 | Metrics Server | Mesures nécessaires au HPA Minikube | Avec l'infrastructure Minikube |
 
 ## 2. Authentification
@@ -178,6 +178,7 @@ infra/
 ├── keycloak/
 ├── minikube/
 ├── monitoring/
+├── helm-release.sh
 └── startup-checks.sh
 
 tests/

@@ -22,7 +22,7 @@ requêtes.
 | Les connexions gardées par la gateway | Kubernetes choisit une copie à l'ouverture d'une connexion, pas à chaque requête. Spring Cloud Gateway ne ferme jamais les siennes par défaut : une nouvelle copie de Catalog attend | `max-life-time: 30s` dans la gateway |
 | Les connexions à PostgreSQL | Npgsql en ouvre jusqu'à 100 par pod, et la base en accepte 100 en tout | `Maximum Pool Size=10` pour Catalog |
 | Les sondes | Sans réglage, Kubernetes attend 1 s. Celle de Catalog ouvre une connexion à la base : sous charge, trois réponses lentes écartent le seul pod | `timeoutSeconds: 5` |
-| L'arrêt d'une copie | Kubernetes la retire du Service en même temps qu'il l'arrête : les requêtes envoyées à cet instant sont refusées | Une pause de 5 s avant l'arrêt (`preStop`), le conseil de Kubernetes et de Spring Boot |
+| L'arrêt d'une copie | Kubernetes la retire du Service en même temps qu'il l'arrête : les requêtes envoyées à cet instant sont refusées | Une pause de 5 s avant l'arrêt (`preStop`), le conseil de Kubernetes et de Spring Boot. Elle est dans le chart de chaque service que la gateway appelle, sauf Keycloak : il s'arrête avant que son remplaçant démarre (`Recreate`), et une pause n'y changerait rien |
 | L'outil de charge | Il garde lui aussi ses connexions | En rouvrir sans cesse : une par requête avec `curl` (`Connection: close`), une par visite de dix lectures avec k6 (`noVUConnectionReuse: true`, GF-80) |
 
 ### Le seuil de 80 %
@@ -63,7 +63,9 @@ puissance sans limite.
 | **Au pic, avec tous les services** | **5 388** |
 | Reste sur le cluster par défaut (6 144) | 756 |
 
-Prometheus et Grafana (GF-78) doivent tenir dans ces 756 Mio : `NON VÉRIFIÉ`.
+Prometheus et Grafana (GF-78) dépassent de 76 Mio ces 756 Mio si chacun monte à sa limite (832), mais ils n'en prennent
+que 334 au plus, mesurés pendant le pic du 27/12/2026, tableau ouvert. Ce jour-là, tout le nœud monte à 3 749 Mio, contre
+3 343 au même pic, joué sans eux une demi-heure plus tôt ([détail](prometheus-grafana-minikube.md)).
 
 **Mesuré au pic** (essai 8 plus bas, sans Saga, Delivery ni Redis) : 3 323m de processeur et 2 769 Mio de mémoire sur tout
 le nœud, pour environ 2 270 Mio au repos. Le calcul, 3 980 Mio, met chaque pod à sa limite : il reste donc de la marge. Avec
@@ -164,7 +166,8 @@ les temps. Ce qu'elle laisse passer : une carte qui irait de 181 à 900 ms. Le t
 ### Essais dans le cluster (26/12/2026)
 
 Clusters Minikube jetables sous Linux : 2 CPU et 3 072 Mio pour les essais 5 et 6, 4 CPU et 6 144 Mio pour les suivants. La
-charge lit une seule adresse, la carte d'un restaurant, à travers le tunnel et la gateway.
+charge lit une seule adresse, la carte d'un restaurant, à travers le tunnel et la gateway. L'essai 11, le 27/12, fait
+exception : il passe aussi des commandes, et joint le nœud sans tunnel.
 
 | N° | Question | Résultat |
 |---|---|---|
@@ -175,6 +178,7 @@ charge lit une seule adresse, la carte d'un restaurant, à travers le tunnel et 
 | 8 bis | Une copie arrêtée sous la charge fait-elle perdre des requêtes ? Six arrêts, à 200 requêtes par seconde | Sans pause, **oui** : 3 perdues sur 28 440. Avec la pause de 5 s, aucune sur 84 600, en deux passages |
 | 9 | À 400m ou à 500m demandés, quand part la 2e copie, et quel est alors le temps de réponse ? | À 400m, dès le palier de 360m (346m lus par le HPA) : 95 % des réponses arrivent en moins de 9 ms, la copie n'est pas encore utile. À 500m, elle ne part pas à ce palier (337m), mais à 424m, quand ce temps monte à 105 ms : **500m est gardé** |
 | 10 | La CD reste-t-elle verte, avec une seule copie ? | Oui : [run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51987847021), les dix pods de GoodFood prêts, une copie de Catalog et une de la gateway, un maximum de 1 dans les deux HPA. Ils n'avaient pas encore lu le processeur quand la CD s'est arrêtée (52 s après leur création) |
+| 11 | Remplacer Order trois fois pendant que des commandes arrivent fait-il perdre des requêtes ? Le 27/12, 40 doubles clics par seconde pendant une minute (GF-111) | Sans pause, **oui** : 94 requêtes en échec sur 6 222. Avec la pause de 5 s, aucune sur 6 222, et 2 401 commandes pour 2 401 doubles clics. Payment a la même pause, sans essai : seul Stripe l'appelle à travers la gateway |
 
 - **Des réponses de 2 à 10 s viennent de l'outil de charge, pas de GoodFood** : voir plus bas.
 - **Qui a reçu les requêtes ?** Pour la gateway, son journal, une ligne par requête. Catalog n'écrit pas les siennes : lire
@@ -244,7 +248,7 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 
 ## Limites
 
-- **Les essais de cette note ne lisent qu'une adresse**, sans commande. Le [test de charge](../../tests/performance/README.md)
+- **Les essais de cette note, sauf le 11, ne lisent qu'une adresse**, sans commande. Le [test de charge](../../tests/performance/README.md)
   (GF-80) y ajoute des commandes ; les paiements attendent la Saga (DL-52).
 - **La gateway part à 40 % de sa limite, pas à 80** : lui demander 1000m porterait le total à 5 375m, pour 4 CPU.
 - **Un PC à 4 CPU logiques** laisserait des copies en attente (`Pending`). Le Job de migration de Catalog demande lui aussi

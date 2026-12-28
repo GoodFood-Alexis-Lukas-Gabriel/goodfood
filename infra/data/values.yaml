@@ -26,7 +26,8 @@ redis:
   # Nom du Secret et du Service, que lit le chart de Catalog (redis.existingSecret).
   name: catalog-redis
   account: catalog
-  image: redis:8.12.2-alpine
+  # La variante Debian : l'image Alpine a des failles corrigées ailleurs (docs/recherches/redis-cache-minikube.md).
+  image: redis:8.12.2
   # Sous la limite de mémoire du pod : au-delà, Kubernetes l'arrêterait.
   maxMemory: 80mb
   # Réglages du client .NET ; délais en millisecondes. Ceux par défaut dépassent les 5 s qu'Order laisse à

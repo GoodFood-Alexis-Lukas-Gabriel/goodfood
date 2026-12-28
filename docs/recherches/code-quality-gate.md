@@ -28,7 +28,7 @@ Le 14/12/2026, pour GF-74 : peut-on avoir Sonar gratuitement, hors essai limité
   - **Offre Free** : disponible, d'après le blog Sonar (« on every SonarQube Cloud plan, including the Free plan »).
   - **Jeton** : valable 30 minutes par défaut, 120 au plus, réglable par un admin du projet. L'étape d'auth se place juste avant le scan. Pour .NET, le jeton doit encore être valide entre `begin` et `end`, donc pendant tout le build.
   - **Forks** : pas de jeton pour les PR venant d'un fork.
-  - **Dependabot** : GitHub traite ses PR « as if opened from a repository fork ». DÉDUIT : l'auth échoue et le job Sonar devient rouge, à tester. Avec `SONAR_TOKEN`, il faudrait aussi copier le secret dans les secrets Dependabot, comme pour `GITLEAKS_LICENSE`.
+  - **Dependabot** : GitHub traite ses PR « as if opened from a repository fork ». DÉDUIT : l'auth échoue et le job Sonar devient rouge, à tester. Avec `SONAR_TOKEN`, il faudrait aussi copier le secret dans les secrets Dependabot, comme pour `ACTIONS_LOCK_TOKEN`.
   - **Portée** : tout workflow du dépôt peut obtenir un jeton, sur n'importe quelle branche.
   - **Pas d'effet** sur l'IDE, qui garde le jeton utilisateur de chacun, ni sur une analyse lancée en local (DÉDUIT).
   - **Exemples officiels** : aucun pour Maven ou .NET, seulement pour l'action, Gradle et un monorepo.

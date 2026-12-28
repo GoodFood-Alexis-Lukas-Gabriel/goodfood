@@ -19,16 +19,15 @@ Le code du cache est dans GF-106.
 
 ### L'image
 
-- **`redis:8.12.2-alpine`** : la dernière version au 26/12/2026, une correction de sécurité. 45 Mo à télécharger, 136 Mo
-  une fois décompressée.
+- **`redis:8.12.2`**, la variante Debian : la dernière version au 26/12/2026, une correction de sécurité. 59 Mo à télécharger.
 - **Licence** : depuis Redis 8, au choix RSALv2, SSPLv1 ou AGPLv3. Lancer l'image officielle sans la modifier, comme nous, ne
   demande rien de plus (`DÉDUIT` de la page des licences ; ce n'est pas un avis juridique).
 - **Valkey 9.2.2** est l'autre choix connu : licence BSD, image deux fois plus petite. Pas essayé avec le client .NET.
 - **L'image charge des modules** (recherche, JSON, séries de temps) par son script de démarrage. Lancer `redis-server`
   directement évite ce script, donc ces modules.
-- **Son compte est 999, son groupe 1000.** La variante Debian (`redis:8.12.2`) a 999 pour les deux.
+- **Son compte et son groupe sont 999.** Dans la variante Alpine (`redis:8.12.2-alpine`), le groupe est 1000.
 
-**Trivy trouve trois failles dans l'image Alpine** (26/12/2026, avec la règle de la CI : HIGH et CRITICAL qui ont un
+**Trivy trouve trois failles dans l'image Alpine** (26/12/2026, et encore le 28, avec la règle de la CI : HIGH et CRITICAL qui ont un
 correctif). Elles sont toutes dans BusyBox 1.37.0-r30, les petites commandes du système : CVE-2026-124747 (`wget`),
 CVE-2026-140044 (serveur HTTP) et CVE-2026-38754 (shell). Le pod ne lance que `redis-server`, donc aucune des trois ne sert
 quand il tourne (`DÉDUIT`) ; seule la commande qui [mesure le cache](../../infra/data/README.md#mesurer-le-cache), lancée à la
@@ -42,15 +41,16 @@ main, passe par le shell. Alpine a publié les correctifs, mais l'image n'a pas 
 | À télécharger | 45 Mo | 59 Mo |
 | Les essais 1, 2, 4 et 5 | passent, sauf ce contrôle de l'image | passent tous, avec le groupe 999 |
 
-- **La CI ne voit pas ces failles** : elle ne contrôle que les images que nous construisons. GF-110 ajoutera les autres.
-- **Le chart prend la variante Alpine.** À contrôler de nouveau avant la fusion de GF-105 : si l'image n'est toujours pas
-  corrigée, passer à Debian.
+- **La CI ne voit pas ces failles** : elle ne contrôle que les images que nous construisons (DL-54). Dependabot, lui, propose
+  les nouvelles versions de cette image (GF-110).
+- **Le chart prend la variante Debian**, depuis le 28/12/2026 : l'image Alpine n'était toujours pas reconstruite. Ce qu'on y
+  perd : 14 Mo de plus à télécharger, et des failles que personne ne peut encore corriger.
 
 ### Le réglage
 
 - **`save ""`** : aucune copie sur le disque. La racine du conteneur peut donc rester en lecture seule.
-- **`maxmemory 80mb` pour un pod limité à 128 Mio** : Redis ne compte pas toute la mémoire qu'il prend. Mesuré plein :
-  80 Mio comptés par Redis, 84 pour le conteneur, 93 au plus.
+- **`maxmemory 80mb` pour un pod limité à 128 Mio** : Redis ne compte pas toute la mémoire qu'il prend. Mesuré plein,
+  le 28/12/2026 avec l'image Debian : 80 Mio comptés par Redis, 94 pour le conteneur, 106 au plus.
 - **`allkeys-lru`** : plein, Redis efface ce qui a servi il y a le plus longtemps. C'est le réglage que sa documentation
   conseille par défaut.
 - **L'avertissement « Memory overcommit must be enabled »** au démarrage est normal : il ne compte que pour une sauvegarde,
@@ -117,7 +117,7 @@ chart rendu par Helm. L'essai 3 est fait dans une copie de Catalog, avec un vrai
 | 1 | Démarrer avec le `redis.conf` du chart, compte 999, racine en lecture seule, sans capacité | Répond en 0,3 s, aucune erreur, 4,6 Mio au repos |
 | 2 | 5 commandes du cache et 8 commandes interdites, avec le vrai compte ; puis sans compte | Les 5 passent, les 8 rendent `NOPERM` ; sans compte, `NOAUTH` |
 | 3 | Couper Redis pendant que Catalog lit | Tableau suivant : aucune erreur, jamais plus de 0,9 s |
-| 4 | Écrire 120 Mo pour une limite de 80 | 3 949 valeurs effacées, 93 Mio au plus sur 128, jamais relancé |
+| 4 | Écrire 120 Mo pour une limite de 80 | 3 949 valeurs effacées, 106 Mio au plus sur 128, jamais relancé |
 | 5 | `helm lint --strict`, rendu des deux charts, Trivy | Seul Catalog reçoit l'adresse, pas sa migration. Aucun constat HIGH ou CRITICAL sur la configuration ; l'image en a (plus haut) |
 
 | Essai 3 : la lecture la plus lente | Première | Les suivantes |
