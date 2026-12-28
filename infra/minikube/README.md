@@ -290,7 +290,7 @@ panne comme pour un téléchargement trop long.
 
 #### RabbitMQ refuse un service
 
-Order et Payment se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
+Order, Payment et la Saga se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
 elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
 aussi avoir l'air saine. La raison est dans le
 journal de RabbitMQ, plus claire que dans celui du service. Le script la montre quand une file reste sans
