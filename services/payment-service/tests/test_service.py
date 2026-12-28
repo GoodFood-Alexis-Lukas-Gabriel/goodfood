@@ -5,7 +5,7 @@ import socket
 from decimal import Decimal
 from threading import Event, Timer
 from urllib.error import HTTPError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from uuid import uuid4
 
 import pytest
@@ -13,7 +13,9 @@ from django.core.management import call_command
 from django.db import OperationalError, connection, transaction
 from initiate_payment import initiate_payment
 from prometheus_client import REGISTRY
+from rest_contract import WEBHOOK_CONTRACT, WEBHOOK_PATH
 
+from payments.management.commands.run_service import MAX_REQUEST_BODY_BYTES
 from payments.messaging import worker
 from payments.messaging.payment_commands import handle_payment_command
 from payments.messaging.worker import run_messaging
@@ -28,9 +30,9 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
-def http_status(port: int, path: str) -> int:
+def http_status(port: int, path: str, **request_options) -> int:
     try:
-        with urlopen(f"http://127.0.0.1:{port}{path}", timeout=5) as response:
+        with urlopen(Request(f"http://127.0.0.1:{port}{path}", **request_options), timeout=5) as response:
             return response.status
     except HTTPError as error:
         return error.code
@@ -46,6 +48,8 @@ def test_the_service_answers_on_its_two_ports_then_stops_on_sigterm(rabbitmq_url
         try:
             for path in ("/health/live", "/health/ready", "/webhooks/stripe", "/metrics"):
                 statuses[path] = http_status(settings.HTTP_PORT, path)
+            too_large = {"Content-Length": str(MAX_REQUEST_BODY_BYTES)}
+            statuses["webhook too large"] = http_status(settings.HTTP_PORT, WEBHOOK_PATH, data=b"", headers=too_large)
             statuses["metrics port"] = http_status(settings.METRICS_PORT, "/metrics")
         finally:
             signal.raise_signal(signal.SIGTERM)
@@ -66,8 +70,11 @@ def test_the_service_answers_on_its_two_ports_then_stops_on_sigterm(rabbitmq_url
         "/webhooks/stripe": 405,
         # Les métriques ne sortent que par le port de gestion.
         "/metrics": 404,
+        # Refusé dès l'annonce de sa taille, avant d'être lu.
+        "webhook too large": 413,
         "metrics port": 200,
     }
+    assert "413" in WEBHOOK_CONTRACT["responses"]
 
 
 @pytest.mark.django_db

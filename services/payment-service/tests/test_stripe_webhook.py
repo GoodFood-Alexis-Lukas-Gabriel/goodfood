@@ -1,5 +1,6 @@
 """Webhooks fabriqués par le test, sans Internet (docs/test-strategy.md, APP-17)."""
 
+import copy
 import json
 import time
 from decimal import Decimal
@@ -7,8 +8,11 @@ from uuid import uuid4
 
 import pytest
 import stripe
+from django.urls import get_resolver
 from fake_stripe import DECLINED_CARD, provider_for
 from initiate_payment import initiate_payment
+from jsonschema import Draft202012Validator
+from rest_contract import DOCUMENTED_PATHS, SIGNATURE_HEADER, WEBHOOK_CONTRACT, WEBHOOK_PATH
 
 from payments.messaging.payment_commands import handle_payment_command
 from payments.models import OutboxMessage, Payment, PaymentStatus
@@ -19,6 +23,8 @@ pytestmark = pytest.mark.django_db
 SECRET = "secret-de-test"
 AUTHORIZED_EVENT = "payment_intent.succeeded"
 FAILED_EVENT = "payment_intent.payment_failed"
+# Appelées par Kubernetes. Les contrats de Catalog et d'Order ne citent pas les leurs non plus.
+PROBES = {"/health/live", "/health/ready"}
 
 
 @pytest.fixture(autouse=True)
@@ -45,8 +51,9 @@ def signature_of(body: str, secret: str = SECRET, timestamp: int | None = None) 
 
 
 def send(client, body: str, signature: str | None) -> int:
-    headers = {} if signature is None else {"Stripe-Signature": signature}
-    response = client.post("/webhooks/stripe", body, content_type="application/json", headers=headers)
+    headers = {} if signature is None else {SIGNATURE_HEADER: signature}
+    response = client.post(WEBHOOK_PATH, body, content_type="application/json", headers=headers)
+    assert str(response.status_code) in WEBHOOK_CONTRACT["responses"], "réponse absente du contrat REST"
     return response.status_code
 
 
@@ -171,4 +178,44 @@ def test_stripe_resends_the_webhook_when_its_status_cannot_be_read(client, pendi
 
 
 def test_only_post_is_accepted(client):
-    assert client.get("/webhooks/stripe").status_code == 405
+    assert client.get(WEBHOOK_PATH).status_code == 405
+
+
+def accepted_methods(client, path: str) -> set[str]:
+    """Aucune route n'accepte TRACE : le refus cite les méthodes acceptées."""
+    return set(client.trace(path).headers.get("Allow", "").lower().split(", "))
+
+
+def test_the_contract_lists_every_route_with_its_methods(client):
+    served_paths = {f"/{route.pattern}" for route in get_resolver().url_patterns} - PROBES
+
+    documented_methods = {path: set(methods) for path, methods in DOCUMENTED_PATHS.items()}
+    assert documented_methods == {path: accepted_methods(client, path) for path in served_paths}
+
+
+def test_the_service_gives_every_answer_of_the_contract(client, pending_payment, fake_stripe):
+    ignored = send_event(client, AUTHORIZED_EVENT, uuid4())
+    refused = send(client, "{}", signature=None)
+    fake_stripe.outages = ["retrieve"]
+    to_resend = send_event(client, AUTHORIZED_EVENT, pending_payment.order_id)
+    # Donnée par le serveur HTTP, que `client` ne traverse pas : voir test_service.py.
+    too_large = 413
+
+    documented_answers = {int(status) for status in WEBHOOK_CONTRACT["responses"]}
+    assert documented_answers == {ignored, refused, to_resend, too_large}
+
+
+def test_the_example_of_the_contract_settles_a_payment(client, pending_payment):
+    """L'exemple porte `pi_1`, le numéro que le faux Stripe donne à son premier paiement."""
+    content = WEBHOOK_CONTRACT["requestBody"]["content"]["application/json"]
+    event = copy.deepcopy(content["example"])
+    metadata = event["data"]["object"]["metadata"]
+    payment_intent_schema = content["schema"]["properties"]["data"]["properties"]["object"]
+
+    Draft202012Validator(content["schema"]).validate(event)
+    assert payment_intent_schema["properties"]["metadata"]["properties"].keys() == metadata.keys()
+
+    metadata["order_id"] = str(pending_payment.order_id)
+    body = json.dumps(event)
+    assert send(client, body, signature_of(body)) == 204
+    assert status_of(pending_payment) == PaymentStatus.AUTHORIZED

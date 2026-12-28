@@ -114,10 +114,16 @@ de Stripe s'est perdue. C'est la seule route sans JWT, car Stripe n'en envoie pa
 | Signature fausse, absente ou de plus de 5 minutes | `400` | Aucun |
 | Montant prélevé ou carte refusée, paiement en attente | `204` | Le statut est relu chez Stripe, puis enregistré |
 | Reçu deux fois ou en retard, paiement déjà clos ou inconnu, autre événement | `204` | Aucun |
-| Stripe injoignable pour relire le statut | `503` | Aucun ; Stripe renverra le webhook |
+| Corps d'un million d'octets ou plus | `413` | Aucun ; refusé avant d'être lu |
+| Statut impossible à relire : Stripe injoignable, en erreur, ou clé refusée | `503` | Aucun ; Stripe renverra le webhook |
 
 La route ne publie rien. La Saga reçoit la réponse quand `InitiatePayment` est traité ou réessayé : si ce message est déjà
 en `.dlq`, il faut le renvoyer.
+
+Le contrat de cette route est dans
+[`apis/openapi/payment-service.v1.json`](../../apis/openapi/payment-service.v1.json), écrit à la main. La CI échoue
+s'il ne cite pas les mêmes routes et méthodes que le code, s'il lui manque une réponse vue par un test, ou si son exemple
+ne débloque pas un paiement. Changer le contrat et le code dans la même PR.
 
 En local, avec la [Stripe CLI](https://docs.stripe.com/stripe-cli), dans deux terminaux :
 
