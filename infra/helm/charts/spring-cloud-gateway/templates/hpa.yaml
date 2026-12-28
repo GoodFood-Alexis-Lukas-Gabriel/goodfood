@@ -1,0 +1,28 @@
+# Ajoute des copies quand le processeur monte, et les retire après (décision D-50 de docs/livret-scrum.md).
+# Le même gabarit est dans le chart de Catalog (DL-44).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "spring-cloud-gateway.fullname" . }}
+  labels:
+    {{- include "spring-cloud-gateway.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "spring-cloud-gateway.fullname" . }}
+  minReplicas: {{ .Values.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.autoscaling.targetCPUUtilizationPercentage }}
+  behavior:
+    scaleUp:
+      # Sans cette ligne, Kubernetes tolère 10 % d'écart : la copie partirait à 88 %, pas à 80 %.
+      tolerance: 0
+    scaleDown:
+      stabilizationWindowSeconds: {{ .Values.autoscaling.scaleDownStabilizationSeconds }}

@@ -32,11 +32,14 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
 
 {{/* Variables communes au service et au Job de migration. */}}
 {{- define "catalog-service.databaseEnv" -}}
-- name: ConnectionStrings__Catalog
+- name: CATALOG_DATABASE
   valueFrom:
     secretKeyRef:
       name: {{ required "database.existingSecret est obligatoire (Secret créé par infra/data)" .Values.database.existingSecret }}
       key: {{ .Values.database.connectionStringKey }}
+# Doit rester après CATALOG_DATABASE : Kubernetes ne remplace $(...) que par une variable déjà lue.
+- name: ConnectionStrings__Catalog
+  value: "$(CATALOG_DATABASE);Maximum Pool Size={{ .Values.database.maxPoolSize }}"
 {{- end -}}
 
 {{/* Conteneur durci : non-root, système de fichiers en lecture seule, aucune capacité Linux. */}}

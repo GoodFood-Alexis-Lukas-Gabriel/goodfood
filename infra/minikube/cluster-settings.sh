@@ -5,9 +5,11 @@
 # démarrent ainsi le même cluster.
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : les scripts de ce
-# dossier, les jobs charts de la CI et deploy-minikube de la CD, et les scripts à
-# venir de GF-68 et GF-78. Ne recopier aucune de ces valeurs ailleurs :
-# charger ce fichier.
+# dossier, ceux de la supervision (infra/monitoring/), le test de charge
+# (tests/performance/run-lunch-peak.sh), le script du jeton de démonstration
+# (infra/keycloak/print-demo-token.sh), et les jobs charts de la CI et
+# deploy-minikube de la CD. Ne recopier aucune de ces valeurs ailleurs : charger ce
+# fichier.
 #
 # Seuls les CPU et la mémoire dépendent de la machine (la CD n'en donne que
 # 2 CPU). Une valeur déjà donnée dans l'environnement passe avant celle
@@ -34,6 +36,16 @@ GOODFOOD_MINIKUBE_PROFILE=goodfood
 GOODFOOD_NAMESPACE=goodfood
 GOODFOOD_RELEASE=goodfood
 GOODFOOD_DATA_RELEASE=goodfood-data
+
+# La supervision, dans le même namespace, a sa propre release, installée par un autre
+# script (infra/monitoring/install-monitoring.sh) : en panne, elle n'empêche pas
+# GoodFood de s'installer.
+GOODFOOD_MONITORING_RELEASE=goodfood-monitoring
+
+# Service de la gateway, la seule porte d'entrée de GoodFood. Son chart écrit ce nom
+# lui aussi, sans la release devant
+# (infra/helm/charts/spring-cloud-gateway/templates/service.yaml).
+GOODFOOD_GATEWAY_SERVICE=spring-cloud-gateway
 
 # Sans « v » : l'action setup-minikube de la CD l'ajoute elle-même
 # (medyagh/setup-minikube, src/download.ts#getDownloadURL). C'est la version
@@ -62,14 +74,20 @@ GOODFOOD_MINIKUBE_CNI=kindnet
 # `minikube start --addons` (cmd/minikube/cmd/start_flags.go).
 GOODFOOD_MINIKUBE_ADDONS=metrics-server
 
+# Durée entre deux mesures du processeur et de la mémoire, que lit le HPA : les copies
+# arrivent plus vite au pic qu'avec les 60 s de l'addon de minikube. Metrics Server
+# déconseille moins de 15 s, le rythme auquel le nœud calcule lui-même ces mesures (sa
+# FAQ, « How often metrics are scraped? »).
+GOODFOOD_METRICS_RESOLUTION=15s
+
 # Valeur du cours (docs/recherches/kubernetes.md, docs/recherches/course-relevance.md).
 GOODFOOD_MINIKUBE_CPUS="${GOODFOOD_MINIKUBE_CPUS:-4}"
 
 # Assez petite pour un PC Windows de 16 Go, où Docker n'a par défaut qu'environ
 # 7800 Mio (docs/recherches/minikube-bootstrap.md) : le script de démarrage veut
-# cette valeur plus sa marge. Pour faire tourner tous les services avec la
-# supervision (GF-78), en demander plus par l'environnement : le cours prend 8192
-# (docs/recherches/course-relevance.md). C'est un plafond pour le conteneur du
+# cette valeur plus sa marge. Elle suffit aussi avec la supervision
+# (docs/recherches/kubernetes-autoscaling.md, « Combien de copies »). Le cours prend
+# 8192 (docs/recherches/course-relevance.md). C'est un plafond pour le conteneur du
 # cluster (--memory de Docker), pas une réservation.
 GOODFOOD_MINIKUBE_MEMORY_MIB="${GOODFOOD_MINIKUBE_MEMORY_MIB:-6144}"
 

@@ -3,5 +3,5 @@ name: spring-cloud-gateway
 description: Gateway de GoodFood (Spring Cloud Gateway) - la seule porte du cluster, pour l'API et la connexion.
 type: application
 # Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
-version: 0.1.0
+version: 0.2.0
 # Pas d'« appVersion » : la gateway ne sert aucun contrat à elle. Sa version est l'étiquette de l'image.
