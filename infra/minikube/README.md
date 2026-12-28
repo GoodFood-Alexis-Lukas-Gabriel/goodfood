@@ -367,10 +367,12 @@ bash tests/performance/run-lunch-peak.sh
 - **`TARGETS`** compare le processeur utilisé au seuil, tous les deux en pourcentage de ce que les pods
   demandent, et **`REPLICAS`** donne le nombre de copies. `<unknown>` : la première mesure n'est pas arrivée.
 - **Une copie n'arrive pas tout de suite** : le processeur est mesuré toutes les 15 secondes, puis la copie
-  doit démarrer. Au pic, la 2e gateway est prête dans les 30 premières secondes, parfois juste avant, le
-  3e Catalog après 30 à 80 secondes (essais du 26 au 28/12/2026). Elles repartent après deux minutes de calme au moins.
+  doit démarrer. Au pic, la 2e gateway et le 2e Catalog sont prêts en une trentaine de secondes au plus,
+  parfois juste avant. Un 3e Catalog peut suivre, après 30 à 90 secondes (essais du 26 au 28/12/2026). Elles repartent
+  après deux minutes de calme au moins.
 - **À quoi cela ressemble** : la sortie de `kubectl` avant, pendant et après le pic, et les courbes, sont dans
-  [`docs/captures/autoscaling/`](../../docs/captures/autoscaling).
+  [`docs/captures/autoscaling/`](../../docs/captures/autoscaling). Les fichiers `…-with-cache` sont ceux d'aujourd'hui,
+  avec le cache de Catalog ; les autres datent d'avant lui.
 - **Une nouvelle copie ne reçoit que des connexions neuves** : un outil de charge doit rouvrir les siennes,
   sinon la 2e gateway ne reçoit rien. Le test de charge le fait.
 

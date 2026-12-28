@@ -29,9 +29,6 @@ reviennent à une copie, 5 minutes au plus. Avec `--short`, il dure 20 secondes 
 script attend aussi le paiement : c'est ce que la CD joue après chaque déploiement. Son cluster est trop petit pour des copies
 de plus, et ses temps de réponse n'ont pas de limite : seuls les requêtes en échec et les paiements comptent.
 
-**Aujourd'hui, l'essai complet finit au rouge, avec le code 4**, même quand tout va bien : depuis que Catalog garde ses cartes en
-cache, ce pic ne lui demande plus de copie. Voir les [limites](#limites) (GF-116).
-
 **Pendant l'essai**, trois écrans à montrer :
 
 - le tableau de bord de GoodFood dans [Grafana](../../infra/monitoring/README.md#ouvrir-grafana), s'il est installé : les
@@ -138,9 +135,9 @@ trois demandes de livraison en attente pour chacune.
 
 ## Limites
 
-- **Le pic ne montre plus de copie de Catalog.** Avec son cache, Catalog prend 324m de processeur au plus, et une copie de plus
-  part à 400m. La gateway, elle, passe toujours à deux copies, puis revient à une. Ce que l'essai doit montrer est à décider
-  (GF-116) : d'ici là, son code 4 dit seulement que Catalog n'a pas eu besoin d'aide.
+- **À ce débit, la 2e copie de Catalog est une avance, pas un besoin.** Depuis qu'il garde ses cartes en cache, une seule copie
+  répondrait aussi vite. Elle devient utile vers 250 visites par seconde
+  ([mesures](../../docs/recherches/kubernetes-autoscaling.md#après-le-cache-de-catalog--que-doit-il-demander-)).
 - **Le contrôle des simulateurs ne regarde que le cluster, et seulement au départ.** Il lit le réglage de chaque pod. Un service
   lancé à la main sur le PC, et branché sur le RabbitMQ du cluster, n'est pas vu : l'arrêter avant l'essai. Notification pourrait
   envoyer de vrais e-mails. Payment ne se voit qu'après coup : ses commandes sont `PAID` et `pas-payée`, car leur paiement est

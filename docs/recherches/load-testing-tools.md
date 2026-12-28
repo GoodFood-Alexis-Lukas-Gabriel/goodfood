@@ -83,7 +83,7 @@ Le lanceur lit maintenant les bases d'Order et de Payment après la charge (GF-1
 | Essai | Résultat |
 |---|---|
 | La petite charge, deux fois | Au vert : 20 et 21 commandes, toutes payées une seule fois. Plus rien à attendre 0 et 3 s après la charge |
-| Le grand pic | 143 911 requêtes, aucune en échec. **661 commandes sur 661 payées une seule fois**, 4 s après la charge. 95 % des réponses en 1 ms pour la carte et 10 ms pour une commande. Code 4 quand même : Catalog, avec son cache, n'a pas eu besoin d'une copie de plus (GF-116) |
+| Le grand pic | 143 911 requêtes, aucune en échec. **661 commandes sur 661 payées une seule fois**, 4 s après la charge. 95 % des réponses en 1 ms pour la carte et 10 ms pour une commande. Code 4 quand même : Catalog, avec son cache, n'a pas eu besoin d'une copie de plus. Réglé dans GF-116 : [ce que Catalog demande](kubernetes-autoscaling.md#après-le-cache-de-catalog--que-doit-il-demander-) |
 | Payment arrêté pendant la charge | Au rouge, code 5. Les 15 commandes sans paiement sont annulées par la Saga ; l'attente s'arrête alors d'elle-même, après 93 s |
 | Un paiement copié à la main, contrainte unique retirée | Au rouge, code 5, avec le numéro de la commande payée deux fois |
 | Un second pod de Payment, réglé sur Stripe | L'essai refuse de partir, code 3 : « PAYMENT_PROVIDER=mock, stripe » |
