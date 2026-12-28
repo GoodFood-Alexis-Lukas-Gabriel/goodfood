@@ -4,10 +4,10 @@ Pilote chaque commande de bout en bout : paiement, livraison, clôture, et compe
 d'échec. ASP.NET Core (.NET 10), comme Order (décision D-01) ; état dans sa propre base
 PostgreSQL. La Saga ne lit aucune base d'un autre service.
 
-> **Statut : GF-42.** La machine d'état, sa persistance et sa messagerie sont faites et testées :
-> la Saga écoute RabbitMQ, envoie ses commandes par une outbox et relève les délais dépassés.
-> L'idempotence à la réception (inbox) et deux pods sur la même Saga arrivent avec GF-43 ; l'image
-> et le chart Helm, avec GF-44.
+> **Statut : GF-43.** La machine d'état, sa persistance et sa messagerie sont faites et testées :
+> la Saga écoute RabbitMQ, envoie ses commandes par une outbox, relève les délais dépassés,
+> reconnaît un message déjà traité (inbox), et tient le redémarrage d'un pod et deux pods en même
+> temps. L'image et le chart Helm arrivent avec GF-44.
 
 ## Organisation
 
@@ -61,16 +61,24 @@ Noms des files et routing keys : [`apis/asyncapi/saga-orchestrator.v1.yaml`](../
 - **Délais** : `DeadlineWatcher` relit toutes les `Saga__DeadlineCheckInterval` les sagas dont
   l'échéance est passée (`FOR UPDATE SKIP LOCKED`, par lots de 20), et renvoie la commande ou
   conclut (`OnDeadline`).
-- **Doublons** : un `OrderPlaced` déjà reçu est ignoré ; un événement qui ne correspond plus à
-  l'état courant aussi (règles de `OrderSaga`). La table d'inbox, pour reconnaître tout
-  `eventId` déjà traité, arrive avec GF-43.
+- **Idempotence** : chaque événement traité est enregistré dans `processed_messages` (clé :
+  `eventId`), dans la même transaction que l'état de la Saga. Un message revu avec le même
+  `eventId` (redelivery de RabbitMQ après l'arrêt d'un pod, nouvel essai après un échec passager)
+  est ignoré. Un événement de même sens sous un autre `eventId` (Payment qui republie le même
+  paiement) est ignoré par les règles de `OrderSaga`, car l'état a déjà avancé.
+- **Plusieurs pods** : le verrou de la ligne fait passer l'un après l'autre deux événements, ou un
+  événement et un délai, d'une même Saga ; `SKIP LOCKED` partage les délais et l'outbox entre les
+  pods. Un doublon d'envoi reste possible si un pod tombe entre la confirmation du broker et le
+  marquage de la ligne : Payment et Delivery reconnaissent le même `eventId`.
+- **Redémarrage** : rien n'est gardé en mémoire. Un pod relancé reprend les commandes restées dans
+  l'outbox, les délais passés pendant l'arrêt, et les messages que RabbitMQ n'a pas vu acquitter.
 
 Les transitions sont journalisées par `SagaStepLog` : `MANUAL_INTERVENTION` en erreur, une
 annulation et un nouvel essai en avertissement.
 
 ## Base
 
-Tables `order_sagas` (clé `order_id`) et `outbox_messages`. La base refuse un état inconnu, un montant qui n'est pas
+Tables `order_sagas` (clé `order_id`), `outbox_messages` et `processed_messages` (clé `event_id`). La base refuse un état inconnu, un montant qui n'est pas
 positif et un numéro d'essai négatif. L'état est écrit en clair (`PAYMENT_PENDING`…), et
 `SagaStateCodes` est le seul endroit qui définit ces codes. L'index `ix_order_sagas_deadline` sert
 à retrouver les sagas dont le délai est passé.
@@ -123,3 +131,5 @@ Les migrations ne se lancent pas au démarrage : avec plusieurs pods, chaque ré
 | PostgreSQL (`PostgresSagaTests`, `Category=Integration`) | Migrations sur base vierge ; état, échéance et adresses relus ; reprise après redémarrage depuis la base ; état stocké en clair ; état inconnu refusé ; recherche des délais dépassés | Docker (Testcontainers, `postgres:17-alpine`) |
 | Contrats (`MessageContractTests`) | Chaque commande envoyée respecte son schéma de `apis/events/` ; les exemples des schémas se lisent ; chaque routing key du code figure dans `saga-orchestrator.v1.yaml` | — |
 | Messagerie (`SagaMessagingTests`, `Category=Integration`) | Flux nominal, une commande par étape ; paiement refusé ; paiement muet relancé avec le même `eventId` puis annulation ; livraison impossible ; `PaymentAuthorized` et `OrderPlaced` reçus deux fois ; commande sans file d'écoute gardée dans l'outbox ; DLQ pour un message illisible, sans Saga, en version 2 ou sans adresse de livraison | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |
+| Inbox (`SagaInboxTests`, `Category=Integration`) | Même `eventId` traité deux fois, à la suite ou par deux consommateurs en même temps : une seule commande ; deux événements différents d'une même Saga en même temps : traités l'un après l'autre ; message refusé non gardé | Docker (`postgres:17-alpine`) |
+| Pods (`SagaPodTests`, `Category=Integration`) | Message redonné par RabbitMQ après l'arrêt d'un pod avant l'acquittement : ignoré, un seul paiement ; pod relancé qui envoie l'outbox et continue ; délai passé pendant l'arrêt traité au redémarrage ; deux pods sur les mêmes sagas : chaque commande une fois par essai | Docker (`postgres:17-alpine`, `rabbitmq:4-management-alpine`) |

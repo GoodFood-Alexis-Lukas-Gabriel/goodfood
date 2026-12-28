@@ -66,7 +66,7 @@ Les délais sont dans la configuration (`Saga__StepTimeout`, `Saga__MaxAttempts`
 
 ## Ce qui n'est pas encore là
 
-- L'écoute de RabbitMQ, l'envoi par une outbox et le relevé des délais sont faits (GF-42) : voir
-  la section « Messagerie » du [README de la Saga](../services/saga-orchestrator/README.md).
-- L'idempotence à la réception (inbox) et deux pods qui traitent la même Saga en même temps :
-  GF-43.
+- L'écoute de RabbitMQ, l'envoi par une outbox et le relevé des délais (GF-42), l'inbox, le
+  redémarrage d'un pod et deux pods en même temps (GF-43) sont faits : voir la section
+  « Messagerie » du [README de la Saga](../services/saga-orchestrator/README.md).
+- L'image Docker, le chart Helm et les métriques : GF-44.
