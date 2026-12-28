@@ -48,7 +48,7 @@ Un producteur peut donc publier deux fois le même message, par exemple après u
 **Retries et DLQ** :
 - une erreur passagère (base injoignable…) renvoie le message dans `<file>.retry`, qui le rend à
   la file principale après un délai (TTL) ; l'en-tête `x-retry-count` compte les essais ;
-- après 3 essais, ou tout de suite pour un message non traitable (JSON illisible, type ou
+- après 3 nouveaux essais, ou tout de suite pour un message non traitable (JSON illisible, type ou
   version inconnus, commande inconnue, transition impossible), le message part dans `<file>.dlq`
   par `goodfood.dlx`, où il reste pour analyse.
 
