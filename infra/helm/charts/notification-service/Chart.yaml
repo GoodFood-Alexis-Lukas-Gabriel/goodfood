@@ -1,6 +1,6 @@
 apiVersion: v2
 name: notification-service
-description: Notification Service de GoodFood (Spring Boot) - lit les commandes dans RabbitMQ et envoie les e-mails.
+description: Notification Service de GoodFood (Spring Boot) - lit les événements des commandes et des livraisons dans RabbitMQ et envoie les e-mails.
 type: application
 # Version du chart, à augmenter à chaque changement des templates ou des valeurs par défaut.
 version: 0.1.0

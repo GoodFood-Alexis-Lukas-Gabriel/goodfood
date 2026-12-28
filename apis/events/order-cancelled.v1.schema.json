@@ -32,7 +32,7 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 200,
-              "description": "Raison reprise de CancelOrder, pour les logs et le message au client : PAYMENT_DECLINED…"
+              "description": "Raison reprise de CancelOrder, pour les logs et le message au client : PAYMENT_FAILED (paiement refusé ou impossible) ou PAYMENT_TIMEOUT (Payment n'a pas répondu à temps)."
             }
           }
         }

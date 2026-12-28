@@ -149,13 +149,14 @@ donnait 12, tous des défauts connus et tolérés ; le mauvais ajoutait `css-gap
 (et `css-height`). `Results` mêle les vieilles versions (Outlook 2007) aux
 récentes.
 
-**La liste de notre e-mail** « commande reçue » (23/12/2026), 11 critères, tous
-tolérés : `css-background-color`, `css-border`, `css-border-radius`,
-`css-display`, `css-font-weight`, `css-line-height`, `css-margin`,
-`css-max-width`, `css-padding`, `css-width`, `html-body`. Les plus mal suivis sont
-le style de `<body>` (39 % des messageries ; le tableau du dessous porte la même
-couleur de fond), `display:block` sur le logo (57 %) et les coins arrondis (64 %,
-un décor). Un critère de plus dans cette liste est à regarder.
+**La liste de nos e-mails**, la même pour « commande reçue » (23/12/2026), « annulée »
+et « livrée » (28/12/2026), a 11 critères, tous tolérés : `css-background-color`,
+`css-border`, `css-border-radius`, `css-display`, `css-font-weight`,
+`css-line-height`, `css-margin`, `css-max-width`, `css-padding`, `css-width`,
+`html-body`. Les plus mal suivis sont le style de `<body>` (39 % des messageries ;
+le tableau du dessous porte la même couleur de fond), `display:block` sur le logo
+(57 %) et les coins arrondis (64 %, un décor). Un critère de plus dans cette
+liste est à regarder.
 
 **Retenu** : le test ordinaire vérifie le texte produit par Thymeleaf, sans
 réseau ; le contrôle Mailpit se lance à la main, quand le gabarit change

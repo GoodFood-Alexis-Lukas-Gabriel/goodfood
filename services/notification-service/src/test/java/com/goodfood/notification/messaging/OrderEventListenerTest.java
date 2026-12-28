@@ -1,11 +1,15 @@
 package com.goodfood.notification.messaging;
 
+import static com.goodfood.notification.messaging.OrderEventContractTest.DELIVERY_COMPLETED_EXAMPLE;
+import static com.goodfood.notification.messaging.OrderEventContractTest.ORDER_CANCELLED_EXAMPLE;
 import static com.goodfood.notification.messaging.OrderEventContractTest.ORDER_PLACED_EXAMPLE;
 import static com.goodfood.notification.messaging.OrderEventContractTest.contract;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.DEAD_LETTER_EXCHANGE;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.DEAD_LETTER_QUEUE;
+import static com.goodfood.notification.messaging.RabbitMqConfiguration.DELIVERY_COMPLETED_ROUTING_KEY;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.EVENTS_EXCHANGE;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.EVENTS_QUEUE;
+import static com.goodfood.notification.messaging.RabbitMqConfiguration.ORDER_CANCELLED_ROUTING_KEY;
 import static com.goodfood.notification.messaging.RabbitMqConfiguration.ORDER_PLACED_ROUTING_KEY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -74,6 +78,14 @@ class OrderEventListenerTest {
     @ServiceConnection
     private static final RabbitMQContainer RABBIT_MQ = new RabbitMQContainer("rabbitmq:4-management-alpine");
 
+    static final List<Arguments> EVENTS_AND_THEIR_EMAIL = List.of(
+            argumentSet("commande passée", ORDER_PLACED_ROUTING_KEY, ORDER_PLACED_EXAMPLE,
+                    "Votre commande GoodFood est reçue"),
+            argumentSet("commande annulée", ORDER_CANCELLED_ROUTING_KEY, ORDER_CANCELLED_EXAMPLE,
+                    "Votre commande GoodFood est annulée"),
+            argumentSet("commande livrée", DELIVERY_COMPLETED_ROUTING_KEY, DELIVERY_COMPLETED_EXAMPLE,
+                    "Votre commande GoodFood est livrée"));
+
     private static final String UNREADABLE = "Enveloppe illisible ou incomplète";
 
     static final List<Arguments> UNTREATABLE_MESSAGES = List.of(
@@ -110,18 +122,23 @@ class OrderEventListenerTest {
     @LocalServerPort
     private int port;
 
-    @Test
-    void duplicate_is_handled_once_and_counted() {
-        double appliedBefore = countOf("OrderPlaced", "applied");
-        double alreadyDoneBefore = countOf("OrderPlaced", "already_done");
-        String message = orderPlaced().toString();
+    /** Chaque message arrive seul, sans celui qui le précède dans la vie d'une commande : l'ordre ne compte pas. */
+    @ParameterizedTest
+    @FieldSource("EVENTS_AND_THEIR_EMAIL")
+    void duplicate_is_handled_once_and_counted(String routingKey, String example, String subject) {
+        UUID eventId = UUID.randomUUID();
+        ObjectNode event = withEventId(example, eventId);
+        String eventType = event.get("eventType").asString();
+        double appliedBefore = countOf(eventType, "applied");
+        double alreadyDoneBefore = countOf(eventType, "already_done");
 
-        publish(message);
-        publish(message);
+        publish(routingKey, event.toString());
+        publish(routingKey, event.toString());
 
         await().untilAsserted(() ->
-                assertThat(countOf("OrderPlaced", "already_done")).isEqualTo(alreadyDoneBefore + 1));
-        assertThat(countOf("OrderPlaced", "applied")).isEqualTo(appliedBefore + 1);
+                assertThat(countOf(eventType, "already_done")).isEqualTo(alreadyDoneBefore + 1));
+        assertThat(countOf(eventType, "applied")).isEqualTo(appliedBefore + 1);
+        verify(emailSender, times(1)).send(eq(eventId), eq(subject), any());
     }
 
     @Test
@@ -260,8 +277,12 @@ class OrderEventListenerTest {
     }
 
     private static ObjectNode orderPlaced(UUID eventId) {
-        ObjectNode example = (ObjectNode) JsonMapper.shared().readTree(ORDER_PLACED_EXAMPLE);
-        return example.put("eventId", eventId.toString());
+        return withEventId(ORDER_PLACED_EXAMPLE, eventId);
+    }
+
+    private static ObjectNode withEventId(String example, UUID eventId) {
+        ObjectNode event = (ObjectNode) JsonMapper.shared().readTree(example);
+        return event.put("eventId", eventId.toString());
     }
 
     /** RabbitMQ prend la copie, mais ne la confirme jamais. */
@@ -269,9 +290,13 @@ class OrderEventListenerTest {
         return new OrderEventListener(handler, mock(RabbitTemplate.class), properties, new SimpleMeterRegistry());
     }
 
-    /** Comme Order Service. */
+    /** Comme Order Service quand une commande est passée. */
     private void publish(String message) {
-        rabbit.send(EVENTS_EXCHANGE, ORDER_PLACED_ROUTING_KEY,
+        publish(ORDER_PLACED_ROUTING_KEY, message);
+    }
+
+    private void publish(String routingKey, String message) {
+        rabbit.send(EVENTS_EXCHANGE, routingKey,
                 MessageBuilder.withBody(message.getBytes(StandardCharsets.UTF_8))
                         .setContentType(MessageProperties.CONTENT_TYPE_JSON)
                         .build());
