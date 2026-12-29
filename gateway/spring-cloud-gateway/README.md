@@ -81,9 +81,9 @@ changement. La gateway relaie chaque message dès qu'il arrive. Dans un navigate
 curl -N -i "http://localhost:8080/delivery/deliveries/by-order/$order_id/stream" -H "Authorization: Bearer $token"
 ```
 
-Tant que Delivery n'est pas déployé, la réponse est une erreur (`503`). Chaque message est un événement `tracking`, en JSON.
+Chaque message est un événement `tracking`, en JSON.
 L'appli y lit `status`, et `lastPosition` : `longitude`, `latitude` et `recordedAt`, l'heure du relevé (`null` avant la
-première position). Le contrat complet arrivera avec Delivery, dans `apis/openapi/`.
+première position). Le contrat complet : [`delivery-service.v1.json`](../../apis/openapi/delivery-service.v1.json).
 
 **Un flux silencieux n'est pas une panne.** Un livreur arrêté, dont le téléphone continue d'envoyer sa position, donne un
 message avec le même endroit et une heure plus récente. Si le téléphone n'envoie plus rien, Delivery n'écrit qu'un signe de

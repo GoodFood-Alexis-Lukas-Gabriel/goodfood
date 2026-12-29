@@ -4,8 +4,9 @@ Un service qui s'arrête ne doit ni perdre une commande, ni la faire payer deux 
 GoodFood installé, puis contrôle que tout revient. Une panne, une scène. Ce sont les mêmes sur un poste, devant un jury et dans
 la CD (décision D-55 du [livret](../../docs/livret-scrum.md)).
 
-**Pour l'instant, les scènes suivent une commande jusqu'au paiement.** La livraison et l'état final de la commande ne sont pas
-contrôlés : Delivery, qui gère les livraisons, n'est pas encore dans `dev` (limite DL-55 du livret).
+**Les scènes suivent une commande jusqu'au paiement.** La livraison et l'état final de la commande n'y sont pas contrôlés (limite
+DL-55 du livret) : personne ne joue le livreur. Une livraison complète, sans panne, se teste avec le
+[parcours complet](../end-to-end/README.md).
 
 Les services qui jouent dans ces scènes :
 
@@ -226,13 +227,11 @@ cluster_kubectl rollout status "deployment/$GOODFOOD_RELEASE-keycloak"
 Dans la CD, rien : son cluster est jeté. Sur un poste, un essai complet laisse :
 
 - **43 commandes de plus** au compte `demo-client`. Sa liste n'en montre que 50 : préparer les commandes à montrer après l'essai ;
-- **ces commandes à reprendre à la main, tant que Delivery n'est pas installé.** Environ 90 secondes après chacune, la Saga
-  renonce à demander sa livraison. Si la supervision est installée, la tuile
-  [« Commandes à reprendre à la main »](../../infra/monitoring/README.md#quand-une-tuile-est-rouge) devient rouge pendant
-  15 minutes. Attendre 20 minutes avant de montrer Grafana ;
-- **jusqu'à trois demandes de livraison par commande**, en attente dans la base de la Saga. Avant la première installation de
-  Delivery, [vider `saga-db`](../../infra/data/README.md#vider-une-base) : sinon, elles créeraient des missions que personne
-  n'attend ;
+- **43 missions que personne ne prend**, dans la liste du livreur, qui n'en montre que 50. Les effacer avant une démonstration :
+  [Vider les missions de Delivery](../../infra/data/README.md#vider-les-missions-de-delivery) ;
+- **ces commandes à reprendre à la main, deux heures plus tard** : la Saga cesse d'attendre leur livraison. Si la supervision est
+  installée, la tuile [« Commandes à reprendre à la main »](../../infra/monitoring/README.md#quand-une-tuile-est-rouge) devient
+  alors rouge, pendant 15 minutes ;
 - **des pods neufs**, et un Keycloak qui a oublié qui était connecté.
 
 Si le script est tué d'un coup pendant `order-pod` ou `rabbitmq`, ses commandes continuent de partir, 4 minutes au plus.
@@ -241,7 +240,7 @@ Si le script est tué d'un coup pendant `order-pod` ou `rabbitmq`, ses commandes
 
 Ce que les scènes ne montrent pas, parce que le POC ne le fait pas (limite DL-55 du livret) :
 
-- **la suite d'une commande payée** : la livraison et son état final, tant que Delivery manque ;
+- **la suite d'une commande payée** : sa livraison et son état final ;
 - **un service qui continue pendant la panne** : au repos, chacun n'a qu'un pod. Le service arrêté revient, mais il s'interrompt
   d'abord ; si c'est la gateway, tout GoodFood s'interrompt avec elle ;
 - **la perte du nœud** : Minikube n'en a qu'un, et RabbitMQ n'a pas de copie ;

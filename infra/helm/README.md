@@ -11,6 +11,7 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/catalog-service`](charts/catalog-service) | Catalog Service (ASP.NET Core) | GF-36 |
 | [`charts/order-service`](charts/order-service) | Order Service (ASP.NET Core) | GF-40 |
 | [`charts/payment-service`](charts/payment-service) | Payment Service (Django) | GF-49 |
+| [`charts/delivery-service`](charts/delivery-service) | Delivery Service (Django) | GF-55 |
 | [`charts/keycloak`](charts/keycloak) | Keycloak, le serveur de connexion ([infra/keycloak](../keycloak/README.md)) | GF-30 |
 | [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
 | [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
@@ -23,7 +24,7 @@ Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-cha
 ### catalog-service
 
 Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé avec la base par
-[`infra/data`](../data/README.md#les-bases).
+[`infra/data`](../data/README.md#les-bases-postgresql).
 Son nom et sa clé sont dans `database.existingSecret` et `database.connectionStringKey`
 (par défaut `catalog-db` et `connection-string`). Sans valeur, le rendu échoue avec un message
 explicite.

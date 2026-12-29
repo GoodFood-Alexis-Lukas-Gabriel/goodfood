@@ -387,26 +387,27 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
     que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71
-    (`apis/openapi/` a ceux de Catalog, d'Order et de Payment, pas encore celui de
-    Delivery) et un jeton de `demo-client`, demandé à Keycloak par le job, qui ne
+    (`apis/openapi/` a ceux de Catalog, d'Order, de Payment et de Delivery) et un
+    jeton de `demo-client`, demandé à Keycloak par le job, qui ne
     doit apparaître ni dans les logs ni dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
     Mock de paiement, jamais avec le sandbox Stripe.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
-- Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) s'arrête au
-  paiement. Il joue le début du parcours nominal (connexion, carte, commande,
-  paiement accepté) et le parcours du paiement refusé, qui annule la commande.
-  Le double clic est joué par la charge réduite. Il manque la livraison et la
-  clôture de la Saga, car Delivery n'est pas encore dans `dev` (DL-56 du
-  [livret](livret-scrum.md)), le passage par les écrans du site, sur les moteurs de
-  Chrome et de Safari, et l'appli mobile du livreur. Sa preuve est le journal de
-  l'étape : sans écran, il n'y a ni capture ni vidéo d'un échec.
+- Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) passe par
+  l'API, pas par les écrans. Il joue le parcours nominal, de la connexion à la
+  remise du repas et à la clôture de la Saga, et le parcours du paiement refusé,
+  qui annule la commande. Le double clic est joué par la charge réduite. Il manque
+  le passage par les écrans du site, sur les moteurs de Chrome et de Safari, et
+  l'appli mobile du livreur. Pour OBS-3, il retrouve la commande dans les journaux
+  de la gateway et des cinq services qui la traitent, pas dans celui de Catalog, qui
+  n'écrit pas encore le `correlationId`. Sa preuve est le journal de l'étape : sans
+  écran, il n'y a ni capture ni vidéo d'un échec.
 - Les [pannes provoquées](../tests/resilience/README.md) (§7) ne sont jouées qu'en
   partie. Ce qui est contrôlé après chaque déploiement :
   - APP-3, en partie : la Saga est tuée au milieu d'une commande, qui est payée une
-    seule fois. L'état final n'est pas contrôlé, car Delivery n'est pas encore dans
-    `dev` (DL-55 du [livret](livret-scrum.md)) ;
+    seule fois. L'état final n'est pas contrôlé, car personne n'y joue le livreur
+    (DL-55 du [livret](livret-scrum.md)) ;
   - Order tué pendant que des commandes arrivent, et RabbitMQ arrêté puis relancé :
     aucune commande n'est perdue ni doublée, et toutes sont payées ;
   - ISOL-5, en partie : Keycloak arrêté, la gateway tuée ;

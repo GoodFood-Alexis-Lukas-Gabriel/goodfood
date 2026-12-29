@@ -37,14 +37,20 @@ require_open_gateway() {
 }
 
 # call_gateway <méthode> <chemin> [options de curl]
+# Appelle GoodFood avec le compte du client.
+call_gateway() {
+  call_gateway_as "$client_token" "$@"
+}
+
+# call_gateway_as <jeton> <méthode> <chemin> [options de curl]
 # Remplit answer_status, « 000 » quand personne ne répond, et answer_body. Ne s'arrête sur
 # aucune réponse : à l'appelant de lire answer_status.
-# Le jeton passe par l'entrée standard : en argument, la liste des programmes du PC le
+# Le jeton passe par l'entrée standard de curl : en argument, la liste des programmes du PC le
 # montrerait.
-call_gateway() {
-  local method="$1" path="$2" answer
-  shift 2
-  answer="$(printf 'Authorization: Bearer %s\n' "$client_token" |
+call_gateway_as() {
+  local token="$1" method="$2" path="$3" answer
+  shift 3
+  answer="$(printf 'Authorization: Bearer %s\n' "$token" |
     curl --silent --show-error --max-time "$ANSWER_TIMEOUT_SECONDS" --request "$method" --header @- \
       --write-out '\n%{http_code}' "$@" "$public_url$path")" || true
   answer_status="${answer##*"$line_break"}"
@@ -78,6 +84,7 @@ choose_menu_item() {
 # send_order <Idempotency-Key> <quantité>
 # Commande le plat choisi par choose_menu_item. answer_status dit la suite : 201, commande
 # créée ; 200, clé déjà vue, et c'est la même commande qui revient.
+# La clé sert aussi de X-Correlation-Id : chaque service l'écrit dans son journal.
 send_order() {
   local idempotency_key="$1" quantity="$2" basket
   basket="$(jq -n --arg restaurant "$restaurant_id" --arg item "$menu_item_id" --argjson quantity "$quantity" '{
@@ -86,13 +93,24 @@ send_order() {
     deliveryAddress: {street: "8 place du Theatre", postalCode: "59800", city: "Lille", country: "FR"}
   }' | tr -d '\r')"
   call_gateway POST /orders --header "Content-Type: application/json" \
-    --header "Idempotency-Key: $idempotency_key" --data "$basket"
+    --header "Idempotency-Key: $idempotency_key" --header "X-Correlation-Id: $idempotency_key" \
+    --data "$basket"
 }
 
 # read_service_log <chart>
-# Seulement ce que le service a écrit depuis log_start.
+# Seulement ce que le service a écrit depuis log_start, dans tous ses pods : la gateway en a
+# deux au pic, et `logs deployment/…` n'en lirait qu'un. Un pod mort peut rester dans la liste,
+# sans journal lisible : les autres suffisent. Rend 1 s'il n'y a rien à lire.
 read_service_log() {
-  cluster_kubectl logs "deployment/$GOODFOOD_RELEASE-$1" --since="$((SECONDS - log_start + 1))s"
+  local since pods pod any_log_read=false
+  since="$((SECONDS - log_start + 1))s"
+  pods="$(cluster_kubectl get pods --output=name \
+    --selector="app.kubernetes.io/name=$1,app.kubernetes.io/component!=migration" | tr -d '\r')"
+  if [ -z "$pods" ]; then return 1; fi
+  for pod in $pods; do
+    if cluster_kubectl logs "$pod" --since="$since"; then any_log_read=true; fi
+  done
+  "$any_log_read"
 }
 
 # Une entrée de journal .NET tient sur plusieurs lignes : l'en-tête, puis le texte en retrait.

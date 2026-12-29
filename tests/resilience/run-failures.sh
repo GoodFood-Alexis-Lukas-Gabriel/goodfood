@@ -36,7 +36,7 @@ SAGA_QUEUE=saga-orchestrator.events
 # écrit est sur le disque, mais la base ne le lui confirme pas.
 ABSENT_STANDBY=goodfood_failure_demo
 
-# Sans Delivery, une commande payée reste PAID. Avec lui, elle ira plus loin : seuls ces deux
+# Une commande payée passe à DELIVERY_PENDING dès que sa mission est créée : seuls ces deux
 # statuts disent donc « pas payée ».
 UNPAID_STATUSES="'PENDING_PAYMENT', 'CANCELLED'"
 

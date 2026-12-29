@@ -133,6 +133,6 @@ doublé. C'est ainsi qu'on cherche une panne : la réponse d'une requête en éc
 | Une autre erreur | [Les erreurs de la gateway](../gateway/spring-cloud-gateway/README.md#erreurs), et comment en trouver la cause |
 
 Le parcours s'arrête à la commande créée, mais la commande, elle, continue. La Saga demande son paiement, et le Mock, notre
-simulateur, répond : accepté, la commande passe à `PAID` ; refusé, elle passe à `CANCELLED`. Relire la commande, comme à la
-fin de l'étape 4, montre ce statut. Le [test de parcours complet](../tests/end-to-end/README.md) contrôle les deux cas. La
-livraison s'ajoutera avec Delivery.
+simulateur, répond : accepté, la commande passe à `PAID`, puis à `DELIVERY_PENDING` dès que Delivery a créé la mission ;
+refusé, elle passe à `CANCELLED`. Relire la commande, comme à la fin de l'étape 4, montre ce statut. Le
+[test de parcours complet](../tests/end-to-end/README.md) contrôle les deux cas.

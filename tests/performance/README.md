@@ -20,9 +20,9 @@ bash tests/performance/run-lunch-peak.sh
 **Avant une démonstration, jouer la charge d'abord, préparer les commandes à montrer ensuite.** Un essai complet passe
 environ 660 commandes avec le compte `demo-client`, et la liste de ses commandes n'en montre que 50 : une commande passée
 avant l'essai n'y est plus. Ce premier essai met aussi Catalog en route : juste après un démarrage du cluster, le début du pic
-peut être plus lent. Ne plus arrêter le cluster ensuite. `--short` envoie trop peu de requêtes pour cela. Tant que Delivery
-n'est pas installé, attendre 20 minutes après l'essai avant de montrer Grafana :
-[une tuile reste rouge](#ce-que-lessai-laisse-derrière-lui).
+peut être plus lent. Ne plus arrêter le cluster ensuite. `--short` envoie trop peu de requêtes pour cela. Finir la
+démonstration moins d'une heure et demie après l'essai, ou la commencer plus de deux heures et demie après :
+[ses commandes n'ont pas de livreur](#ce-que-lessai-laisse-derrière-lui).
 
 L'essai complet dure 5 min 30. Le script attend ensuite la fin des paiements, 2 minutes au plus, puis que Catalog et la gateway
 reviennent à une copie, 5 minutes au plus. Avec `--short`, il dure 20 secondes et passe une vingtaine de commandes, dont le
@@ -94,7 +94,7 @@ fautives au plus s'affichent ; elles sont toutes dans `payments.txt`.
 | Verdict | Ce qui s'est passé | Où chercher |
 |---|---|---|
 | `payée-une-fois` | Un seul paiement accepté, par le Mock, notre simulateur de paiement, et Order le sait. C'est le seul bon cas. | — |
-| `pas-payée` | Aucun paiement accepté dans la base du cluster. La commande attend encore (`PENDING_PAYMENT`), ou elle est annulée (`CANCELLED`) : paiement refusé, ou trois demandes sans réponse. Si elle est `PAID`, un Payment lancé hors du cluster a répondu à la place du nôtre. | Le journal de la Saga, qui demande le paiement et écrit chaque nouvel essai et chaque annulation. Puis celui de Payment. Pour `PAID` : arrêter ce Payment ([limites](#limites)). |
+| `pas-payée` | Aucun paiement accepté dans la base du cluster. La commande attend encore (`PENDING_PAYMENT`), ou elle est annulée (`CANCELLED`) : paiement refusé, ou trois demandes sans réponse. Si elle est `DELIVERY_PENDING`, donc payée, un Payment lancé hors du cluster a répondu à la place du nôtre. | Le journal de la Saga, qui demande le paiement et écrit chaque nouvel essai et chaque annulation. Puis celui de Payment. Pour `DELIVERY_PENDING` : arrêter ce Payment ([limites](#limites)). |
 | `payée-plusieurs-fois` | Plusieurs paiements acceptés : le client est débité plusieurs fois. | La table `payments` : elle doit refuser un second paiement pour la même commande ([`models.py`](../../services/payment-service/src/payments/models.py), `order_id`). |
 | `payée-sans-suite` | Payée, mais Order attend encore le paiement, ou a annulé la commande : le client est débité pour rien. | Le journal d'Order, puis celui de la Saga. |
 | `hors-du-mock` | Payée par un autre fournisseur que le Mock. | Le réglage `PAYMENT_PROVIDER` de Payment : il a changé pendant l'essai. |
@@ -123,15 +123,12 @@ fautives au plus s'affichent ; elles sont toutes dans `payments.txt`.
 Le script n'efface rien : il effacerait aussi les commandes préparées à la main. Après un essai complet, le cluster garde :
 
 - **environ 660 commandes payées** de `demo-client`, et autant de paiements du Mock ;
-- **autant de commandes à reprendre à la main, tant que Delivery n'est pas installé.** Une fois la commande payée, la Saga demande
-  trois fois une livraison, sans réponse. Le contrôle des paiements passe quand même. Dans Grafana, la tuile « Commandes à
-  reprendre à la main » devient rouge pendant l'essai, et s'éteint 15 minutes après le dernier cas ;
-- **jusqu'à trois demandes de livraison par commande**, qui attendent dans la base de la Saga. Elles partiraient toutes le jour où
-  Delivery s'installe. Avant cette première installation, vider `saga-db`
-  ([Vider une base](../../infra/data/README.md#vider-une-base)) : la Saga oublie alors toutes les commandes, même celles en cours.
-
-Vu le 28/12/2026 sur un cluster jetable : 662 commandes payées, toutes à reprendre à la main 97 secondes plus tard au plus, et
-trois demandes de livraison en attente pour chacune.
+- **autant de missions de livraison, que personne ne prend.** La liste du livreur ne montre que les 50 plus anciennes : une
+  commande passée après l'essai n'y apparaît pas. L'appli du livreur ne peut donc plus la livrer tant que ces missions restent.
+  Les effacer : [Vider les missions](../../infra/data/README.md#vider-les-missions-de-delivery) ;
+- **deux heures plus tard, autant de commandes à reprendre à la main** : la Saga cesse d'attendre leur livraison (décision D-28 du
+  [livret](../../docs/livret-scrum.md)). Dans Grafana, la tuile « Commandes à reprendre à la main » devient alors rouge, et
+  s'éteint 15 minutes après le dernier cas.
 
 ## Limites
 
@@ -140,7 +137,7 @@ trois demandes de livraison en attente pour chacune.
   ([mesures](../../docs/recherches/kubernetes-autoscaling.md#après-le-cache-de-catalog--que-doit-il-demander-)).
 - **Le contrôle des simulateurs ne regarde que le cluster, et seulement au départ.** Il lit le réglage de chaque pod. Un service
   lancé à la main sur le PC, et branché sur le RabbitMQ du cluster, n'est pas vu : l'arrêter avant l'essai. Notification pourrait
-  envoyer de vrais e-mails. Payment ne se voit qu'après coup : ses commandes sont `PAID` et `pas-payée`, car leur paiement est
+  envoyer de vrais e-mails. Payment ne se voit qu'après coup : ses commandes sont `DELIVERY_PENDING` et `pas-payée`, car leur paiement est
   dans une autre base.
 - **Un second paiement arrivé après la lecture des bases n'est pas vu.** Aujourd'hui, la base de Payment le refuse.
 - **Une lecture de base qui ne finirait jamais bloquerait le script** : ses limites de temps se regardent entre deux lectures.

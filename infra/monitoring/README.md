@@ -116,13 +116,13 @@ GoodFood ne bouge pas. Les mesures sont perdues ; le mot de passe de Grafana res
 - **« Lu » ne veut pas dire « prêt »** : un service dont la base est coupée donne encore ses mesures. Son état se
   voit avec `cluster_kubectl get pods`.
 - **Une copie que Kubernetes n'arrive pas à placer** (`Pending`) ne se voit pas sur le tableau.
-- **Tant que Delivery n'est pas installé, chaque commande payée allume « Commandes à reprendre à la main »** :
-  personne ne répond à la Saga, qui abandonne après trois demandes, au bout d'une minute et demie environ
-  (décision D-28). La tuile devient donc rouge pendant le [pic de midi](../../tests/performance/README.md)
-  lui-même, et le reste jusqu'à 15 minutes après le dernier cas (vue rouge, puis verte, le 28/12/2026).
-- **Ne pas jouer le [pic de midi](../../tests/performance/README.md) deux heures avant une démonstration**, une
-  fois Delivery installé : ses commandes n'ont pas de livreur, et deux heures plus tard la Saga les
-  donne toutes à reprendre à la main. La tuile devient rouge (lu dans le code de la Saga, pas essayé).
+- **Delivery arrêté plus d'une minute et demie, chaque commande payée allume « Commandes à reprendre à la main »** :
+  la Saga abandonne après trois demandes de livraison (décision D-28). La tuile reste rouge jusqu'à 15 minutes
+  après le dernier cas (vue rouge, puis verte, le 28/12/2026, avant l'arrivée de Delivery).
+- **Le [pic de midi](../../tests/performance/README.md) rend cette tuile rouge deux heures plus tard** : ses commandes
+  n'ont pas de livreur, et la Saga les donne alors toutes à reprendre à la main. Le rouge dure jusqu'à 15 minutes
+  après la dernière (alerte vue le 28/12/2026, après une petite charge). Quand le jouer avant une démonstration :
+  [Lancer](../../tests/performance/README.md#lancer).
 - **Un service dont Prometheus ne trouve plus aucun pod n'est signalé que 30 minutes** : c'est le temps qu'il
   s'en souvient. Retirer un service exprès allume donc aussi « Service perdu », pour ces 30 minutes.
 - Les scripts n'ont pas été essayés sous Windows ni sous macOS.
