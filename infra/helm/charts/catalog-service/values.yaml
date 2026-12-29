@@ -70,8 +70,9 @@ shutdownDelaySeconds: 5
 # Ressources par pod : nécessaires au HPA, qui raisonne en pourcentage des requests (GF-68).
 resources:
   requests:
-    # Autant que la limite : la 2e copie part donc à 80 % de ce que le pod peut prendre.
-    cpu: 500m
+    # La 2e copie part à 160m, soit 32 % de la limite : elle arrive avant que le premier pod soit
+    # au bout. À 500m demandés, Catalog et son cache restaient à une copie au pic de midi (GF-116).
+    cpu: 200m
     memory: 128Mi
   limits:
     cpu: 500m
