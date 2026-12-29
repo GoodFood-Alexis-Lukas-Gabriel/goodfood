@@ -184,6 +184,35 @@ Le premier des deux pics à 100 visites par seconde avec 200m, en images : la so
 | Messages en attente dans RabbitMQ | KEDA, sans Prometheus | Utile à Order ou à Payment, pas à Catalog ni à la gateway |
 | Heure fixe, avant midi et avant le soir | KEDA, ou un CronJob qui change le minimum | Piste, pas décidée |
 
+### Répartir le processeur selon l'usage réel
+
+Question de Gabriel, le 29/12/2026 : adapter la puissance de chaque service à la machine et à ce qu'il consomme, plutôt
+que d'écrire un nombre fixe. 1000m valent un cœur, sur toutes les machines : 500m donnent à peu près la même puissance sur
+un PC à 4 ou à 48 cœurs. Notre cluster a 4 cœurs partout, même sur un PC qui en a 20.
+
+**Deux choses s'adaptent déjà.** Le processeur qu'un service n'utilise pas sert aux autres, jusqu'à leur limite ; s'il n'en
+reste plus, celui qui demande le plus en reçoit le plus. Et le HPA ajoute des copies à Catalog et à la gateway. Seule la
+demande de chaque service est un nombre écrit à la main, qu'on règle d'après les mesures. Sur les douze pics à 100 visites
+par seconde du 28/12/2026, tous réglages de Catalog confondus :
+
+| Service | Au plus fort de chaque pic, copies comprises | Demande, par copie |
+|---|---|---|
+| Gateway | 1 144 à 2 054m, surtout quand une copie démarre | 500m |
+| Catalog | 259 à 602m | 200m |
+| Order | 18 à 157m | 100m |
+| Payment, Saga, Notification, Keycloak | 112m au plus chacun | 100m chacun |
+
+**Pour aller plus loin** (rien n'est essayé, GF-117) :
+
+| Piste | Ce qu'elle apporte | Ce qui l'arrête |
+|---|---|---|
+| Demander un pourcentage de la machine | La demande suit la taille du PC | À 10 % de 20 cœurs, Catalog aurait 2000m, et sa copie partirait à 1600m : il n'y arrive jamais, donc le pic ne montrerait plus rien. Kubernetes n'accepte que des quantités fixes : le script ferait le calcul |
+| Donner plus de cœurs au cluster sur un PC puissant | Le triple du pic passerait sans doute (`DÉDUIT` : c'est le processeur du nœud qui manque) | Le réglage existe (`GOODFOOD_MINIKUBE_CPUS`), mais la démonstration changerait d'un PC à l'autre |
+| Vertical Pod Autoscaler : il ajuste la demande d'après l'usage passé | Il peut changer un pod sans le redémarrer, ou seulement donner un conseil (mode `Off`) | Sa doc déconseille de s'en servir sur le processeur d'un service qui a déjà un HPA : possible pour Order, Payment ou la Saga, pas pour Catalog ni la gateway |
+| Ouvrir des copies avant midi et avant le soir | Les copies sont prêtes avant la foule | L'usage passé prévoit mal un pic qui revient à heure fixe : il faut écrire l'horaire |
+
+Quand les 4 cœurs sont tous pris, donner plus à un service, c'est prendre aux autres : il faut alors une machine de plus.
+
 ### Essais faits sans cluster (26/12/2026)
 
 **Limite de connexions.** Catalog et PostgreSQL en conteneurs, 0,5 CPU et 256 Mio chacun ; 4 000 appels à `/health/ready`,
@@ -296,6 +325,13 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
   connexions actives pour 4 CPU, pour toute la base : un ordre de grandeur).
 - Autres mesures : [prometheus-adapter](https://github.com/kubernetes-sigs/prometheus-adapter), KEDA pour
   [RabbitMQ](https://keda.sh/docs/2.18/scalers/rabbitmq-queue/) et pour [une heure fixe](https://keda.sh/docs/2.18/scalers/cron/).
+- Répartir le processeur, lues le 29/12/2026 : [unités, demande et limite](https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/)
+  (« always specified as an absolute amount of resource, never as a relative amount » ; « The CPU request typically defines a
+  weighting ») ; [changer un pod sans le redémarrer](https://kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/),
+  stable depuis Kubernetes 1.35 ; Vertical Pod Autoscaler :
+  [limites connues](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/known-limitations.md),
+  [modes](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/docs/api.md) et
+  [usages qui reviennent à heure fixe](https://github.com/kubernetes/autoscaler/blob/master/vertical-pod-autoscaler/enhancements/3919-customized-recommender-vpa/README.md).
 - k6 : [options](https://grafana.com/docs/k6/latest/using-k6/k6-options/reference/) (`noVUConnectionReuse`).
 
 - Temps de réponse : [Nielsen Norman Group](https://www.nngroup.com/articles/response-times-3-important-limits/) (« 1.0 second is
@@ -318,5 +354,6 @@ Lues le 26/12/2026, dans la version que le POC utilise quand elle est écrite ic
 
 ## Pourra resservir pour
 
-GF-77 à GF-79 (supervision), GF-85 (répétition générale), GF-105 et GF-106 (Redis). Un HPA sur Order n'est pas utile aujourd'hui :
-au pic, il prend 125m de processeur sur les 500m qu'il peut utiliser.
+GF-77 à GF-79 (supervision), GF-85 (répétition générale), GF-105 et GF-106 (Redis), GF-117 (répartir le
+processeur). Un HPA sur Order n'est pas utile aujourd'hui : au pic, il prend 125m de processeur sur les 500m qu'il peut
+utiliser.

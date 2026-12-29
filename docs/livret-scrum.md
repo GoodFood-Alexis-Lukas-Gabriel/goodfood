@@ -377,7 +377,7 @@ Synthèse des actions issues des rétrospectives, pour la conclusion de soutenan
 
 | # | Axe d'amélioration | Origine (sprint) | Suite donnée |
 |---|---|---|---|
-| A-01 | _à compléter_ | | |
+| A-01 | Répartir le processeur entre les services selon leur usage réel, et ouvrir des copies avant midi et avant le soir. Aujourd'hui, la demande de chaque service est un nombre réglé d'après nos mesures ([pistes comparées](recherches/kubernetes-autoscaling.md#répartir-le-processeur-selon-lusage-réel)) | Décision sur le pic de midi (GF-116), 29/12/2026 | GF-117, après le POC |
 
 ---
 
