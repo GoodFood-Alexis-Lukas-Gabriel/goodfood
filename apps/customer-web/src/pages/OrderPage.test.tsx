@@ -23,6 +23,13 @@ function renderOrder() {
   renderPage(<OrderPage />, { at: '/commandes/o1', path: '/commandes/:orderId' })
 }
 
+/** L'écran de jsdom ne change pas de taille : le test répond lui-même à la question posée par la page. */
+const setWideScreen = (isWide: boolean) => vi.stubGlobal('matchMedia', () => ({ matches: isWide }))
+
+const orderDetails = () => screen.getByText('2 articles').closest('details') as HTMLDetailsElement
+
+const findTitle = (name: string) => screen.findByRole('heading', { name, level: 1 })
+
 /** Laisse passer le délai entre deux lectures de la commande. */
 async function nextRefresh() {
   await act(() => vi.advanceTimersByTimeAsync(REFRESH_INTERVAL_MS))
@@ -48,18 +55,20 @@ describe('OrderPage', () => {
     renderOrder()
 
     // Le chargement porte lui aussi le rôle status : attendre d'abord la commande.
-    expect(await screen.findByRole('heading', { name: 'Commande chez Bella Pasta' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Paiement accepté')
-    expect(screen.getByText('Paiement accepté', { selector: 'li' })).toHaveAttribute('aria-current', 'step')
+    expect(await findTitle('Votre paiement est accepté.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Votre paiement est accepté.')
+    expect(screen.getByText('Paiement accepté').closest('li')).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByText('Bella Pasta')).toBeInTheDocument()
+    expect(screen.getByText('2 articles')).toBeInTheDocument()
     expect(screen.getByText(/8 place du Théâtre, 59800 Lille, FR/)).toBeInTheDocument()
 
     await nextRefresh()
-    expect(screen.getByRole('status')).toHaveTextContent('En route vers vous')
-    expect(screen.getByText('Un livreur apporte votre commande.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Un livreur apporte votre commande.')
+    expect(await findTitle('Un livreur apporte votre commande.')).toBeInTheDocument()
 
     await nextRefresh()
-    expect(screen.getByRole('status')).toHaveTextContent('Livrée')
-    expect(screen.getByText(/Bon appétit/)).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Votre commande a été livrée.')
+    expect(await findTitle('Bon appétit !')).toBeInTheDocument()
 
     await nextRefresh()
     expect(orderReadings()).toHaveLength(3)
@@ -69,7 +78,7 @@ describe('OrderPage', () => {
     stubGateway({ [ORDER]: order('CANCELLED') })
     renderOrder()
 
-    expect(await screen.findByText(/Votre commande a été annulée/)).toBeInTheDocument()
+    expect(await findTitle('Votre commande a été annulée')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Avancement de la commande' })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Commander à nouveau' })).toHaveAttribute('href', '/')
   })
@@ -80,15 +89,40 @@ describe('OrderPage', () => {
       ...deliveryRoutes(tracking('AVAILABLE')),
     })
     renderOrder()
-    expect(await screen.findByText('Votre commande attend un livreur.')).toBeInTheDocument()
+    expect(await findTitle('Votre commande attend un livreur.')).toBeInTheDocument()
 
     await nextRefresh()
     expect(screen.getByText(/La mise à jour du statut a échoué/)).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('En attente du livreur')
+    expect(screen.getByRole('status')).toHaveTextContent('Votre commande attend un livreur.')
 
     await nextRefresh()
-    expect(screen.getByRole('status')).toHaveTextContent('En route vers vous')
+    expect(screen.getByRole('status')).toHaveTextContent('Un livreur apporte votre commande.')
     expect(screen.queryByText(/La mise à jour du statut a échoué/)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    { screen: 'large', isWide: true },
+    { screen: 'étroit', isWide: false },
+  ])('déplie le détail seulement s’il a sa place (écran $screen)', async ({ isWide }) => {
+    setWideScreen(isWide)
+    stubGateway({ [ORDER]: order('PAID') })
+    renderOrder()
+
+    await findTitle('Votre paiement est accepté.')
+    expect(orderDetails().open).toBe(isWide)
+  })
+
+  it('garde le détail replié quand la commande est relue', async () => {
+    setWideScreen(true)
+    stubGateway({ [ORDER]: [order('PENDING_PAYMENT'), order('PAID')] })
+    renderOrder()
+    await findTitle('Votre paiement est en cours.')
+
+    orderDetails().open = false
+    await nextRefresh()
+
+    await findTitle('Votre paiement est accepté.')
+    expect(orderDetails().open).toBe(false)
   })
 
   it("arrête le suivi d'une commande introuvable", async () => {

@@ -1,25 +1,24 @@
-import { Link, NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { useAuth } from '../auth/authContext'
 import { itemCount } from '../cart/cart'
 import { useCart } from '../cart/cartContext'
+import { formatItemCount } from '../format'
+import { ProfileMenu } from './ProfileMenu'
+import logo from './logo.svg'
 
 function Logo() {
   return (
     <Link to="/" className="logo" aria-label="Good Food, accueil">
-      <img src="/favicon.svg" alt="" width="36" height="36" />
-      <span>
-        GOOD
-        <br />
-        FOOD
-      </span>
+      <img src={logo} alt="" width="106" height="42" />
     </Link>
   )
 }
 
-/** En-tête commun à toutes les pages : logo, navigation, panier, personne connectée. */
+/** En-tête commun à toutes les pages : logo, navigation, panier, menu de profil. */
 export function Layout() {
   const { customer, logout } = useAuth()
   const { cart, clear } = useCart()
+  const { pathname } = useLocation()
   const count = itemCount(cart)
 
   // Le panier appartient à la personne : il part avec elle, pour que la suivante ne le trouve pas.
@@ -42,18 +41,12 @@ export function Layout() {
             </NavLink>
             <NavLink to="/commandes">Mes commandes</NavLink>
             <NavLink to="/panier" className="cart-link">
-              Panier <span className="badge" aria-label={`${count} article${count > 1 ? 's' : ''}`}>{count}</span>
+              Panier <span className="badge" aria-label={formatItemCount(count)}>{count}</span>
             </NavLink>
           </nav>
         )}
-        {customer && (
-          <div className="account">
-            <span>{customer.displayName}</span>
-            <button type="button" className="link-button" onClick={signOut}>
-              Se déconnecter
-            </button>
-          </div>
-        )}
+        {/* `key` : un menu neuf, donc fermé, à chaque page. Au clavier, on peut suivre un lien en le laissant ouvert. */}
+        {customer && <ProfileMenu key={pathname} name={customer.displayName} onSignOut={signOut} />}
       </header>
       <main id="contenu" className="page">
         <Outlet />

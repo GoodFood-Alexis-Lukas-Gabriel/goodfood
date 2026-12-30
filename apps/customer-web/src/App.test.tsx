@@ -62,8 +62,7 @@ describe('App', () => {
     await user.click(screen.getByRole('link', { name: 'Valider le panier' }))
     await expectAccessiblePage('Adresse de livraison')
     await placeOrder(user)
-    await expectAccessiblePage('Commande chez Bella Pasta')
-    expect(screen.getByText('Votre commande a été livrée. Bon appétit !')).toBeInTheDocument()
+    await expectAccessiblePage('Bon appétit !')
 
     await user.click(screen.getByRole('link', { name: 'Mes commandes' }))
     await expectAccessiblePage('Mes commandes')
@@ -93,16 +92,15 @@ describe('App', () => {
     })
     renderPage(<App />, { at: '/commandes/o1', path: '/*' })
 
-    expect(await screen.findByRole('img', { name: /^Carte/ })).toBeInTheDocument()
-    await expectAccessiblePage('Commande chez Bella Pasta')
+    expect(await screen.findByRole('img', { name: /^Carte : le livreur/ })).toBeInTheDocument()
+    await expectAccessiblePage('Un livreur apporte votre commande.')
   })
 
   it('montre une commande annulée sur une page accessible', async () => {
     stubGateway({ '/orders/o1': Response.json(order('CANCELLED')) })
     renderPage(<App />, { at: '/commandes/o1', path: '/*' })
 
-    await expectAccessiblePage('Commande chez Bella Pasta')
-    expect(screen.getByRole('status')).toHaveTextContent('Annulée')
+    await expectAccessiblePage('Votre commande a été annulée')
   })
 
   it('ouvre la liste des restaurants à l’accueil', async () => {
