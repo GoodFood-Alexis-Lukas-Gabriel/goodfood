@@ -7,7 +7,8 @@ Stack : **Vite, React 19, TypeScript et React Router 8**, connexion par Keycloak
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 
 > **État** : le parcours client (GF-56). Le site n'appelle que la gateway ; il tourne sur un poste avec `npm run dev`.
-> Son image, son chart Helm et le test du parcours complet viennent avec GF-57.
+> `npm test` joue le parcours de commande et contrôle l'accessibilité de ses pages, à chaque PR (GF-57). L'image, le chart
+> Helm et le même parcours dans un vrai navigateur viennent aussi avec GF-57.
 
 ## Organisation
 
@@ -60,10 +61,11 @@ Ce que le site ne fait pas encore :
 - **Le jeton** : en mémoire seulement, jamais dans `localStorage` ni `sessionStorage`, où un script injecté le
   trouverait. Il est renouvelé avant ses 5 minutes. Recharger la page le perd : la page de connexion revient, et un
   clic suffit, sans mot de passe, tant que la session Keycloak dure.
-- **Le panier** : dans `localStorage`, pour survivre à un rechargement. Il ne contient que des plats et des prix. Il
-  est vidé à la déconnexion.
-- **La commande** : une clé d'idempotence est créée à l'arrivée sur `/commande`. Renvoyer la commande après une erreur
-  réutilise la clé : Order ne crée pas de doublon.
+- **Le panier** : dans `localStorage`, pour survivre à un rechargement. Il ne contient que des plats, des prix et la clé
+  de sa commande. Il est vidé à la déconnexion.
+- **La commande** : la clé d'idempotence naît avec le panier et part avec lui. Renvoyer le panier après une erreur, même
+  depuis une page quittée ou rechargée, réutilise la clé : Order ne crée pas de doublon. Si l'adresse ou les plats ont changé
+  entre-temps, Order répond `409` avec la commande déjà créée, et le site y mène.
 
 ## Contrats
 

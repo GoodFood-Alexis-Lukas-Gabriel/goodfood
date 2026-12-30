@@ -8,19 +8,23 @@ export class ApiError extends Error {
   readonly status: number
   readonly title: string | undefined
   readonly detail: string | undefined
+  /** La commande qu'Order a déjà créée avec la même clé d'idempotence (409). */
+  readonly orderId: string | undefined
 
-  constructor(status: number, title?: string, detail?: string) {
+  constructor(status: number, title?: string, detail?: string, orderId?: string) {
     super(detail ?? title ?? `Erreur ${status}`)
     this.name = 'ApiError'
     this.status = status
     this.title = title
     this.detail = detail
+    this.orderId = orderId
   }
 }
 
 interface ProblemDetails {
   title?: string | null
   detail?: string | null
+  orderId?: string
 }
 
 async function readProblem(response: Response): Promise<ProblemDetails> {
@@ -63,7 +67,7 @@ export async function apiRequest<T>(path: string, request: ApiRequest): Promise<
 
   if (!response.ok) {
     const problem = await readProblem(response)
-    throw new ApiError(response.status, problem.title ?? undefined, problem.detail ?? undefined)
+    throw new ApiError(response.status, problem.title ?? undefined, problem.detail ?? undefined, problem.orderId)
   }
   return (await response.json()) as T
 }

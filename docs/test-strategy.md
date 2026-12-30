@@ -392,6 +392,11 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     doit apparaître ni dans les logs ni dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
     Mock de paiement, jamais avec le sandbox Stripe.
+- **AUTH-6** : sur le site, un `401` ne renouvelle pas le jeton et ne rejoue pas la
+  requête. Le site est réglé pour renouveler le jeton avant sa fin, sans test qui le
+  montre. Si un `401` arrive au moment de commander, il garde le panier et propose de
+  se reconnecter : cela, un test le vérifie. Aucun essai ne joue encore le parcours
+  avec un jeton de courte durée.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
 - Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) passe par

@@ -1,6 +1,6 @@
 /**
  * Le panier : les plats d'un seul restaurant, car Order crée une commande par restaurant.
- * Fonctions pures : chacune rend un nouveau panier.
+ * Chaque fonction rend un nouveau panier, sans changer celui qu'elle reçoit.
  */
 export interface CartLine {
   menuItemId: string
@@ -10,6 +10,11 @@ export interface CartLine {
 }
 
 export interface Cart {
+  /**
+   * Clé d'idempotence de la commande, tirée avec le panier et perdue avec lui. Order ne crée qu'une commande par clé :
+   * un panier renvoyé après une réponse perdue, même depuis une page rechargée, ne donne pas de seconde commande.
+   */
+  orderKey: string
   restaurantId: string
   restaurantName: string
   lines: CartLine[]
@@ -37,15 +42,21 @@ export function belongsToAnotherRestaurant(cart: Cart | null, restaurantId: stri
 
 /** Ajoute une part du plat. Un plat d'un autre restaurant remplace le panier : demander avant. */
 export function addItem(cart: Cart | null, restaurant: CartRestaurant, item: CartItem): Cart {
-  const sameRestaurant = cart !== null && cart.restaurantId === restaurant.id
-  const lines = sameRestaurant ? cart.lines : []
+  // Un panier vidé à la main ne se continue pas : le suivant prend une autre clé, donc donne une autre commande.
+  const continuesCart = !isEmpty(cart) && cart.restaurantId === restaurant.id
+  const lines = continuesCart ? cart.lines : []
   const existing = lines.find((line) => line.menuItemId === item.id)
 
   const newLines = existing
     ? lines.map((line) => (line === existing ? { ...line, quantity: line.quantity + 1 } : line))
     : [...lines, { menuItemId: item.id, name: item.name, unitPrice: item.price, quantity: 1 }]
 
-  return { restaurantId: restaurant.id, restaurantName: restaurant.name, lines: newLines }
+  return {
+    orderKey: continuesCart ? cart.orderKey : crypto.randomUUID(),
+    restaurantId: restaurant.id,
+    restaurantName: restaurant.name,
+    lines: newLines,
+  }
 }
 
 /** Change la quantité d'un plat ; à 0 ou moins, le plat sort du panier. */

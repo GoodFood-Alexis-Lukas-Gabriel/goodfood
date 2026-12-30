@@ -7,7 +7,7 @@ import { Loading } from '../components/Loading'
 export function LoginPage() {
   const { customer, ready, login } = useAuth()
   const [searchParams] = useSearchParams()
-  const failure = (useLocation().state as LoginPageState | null)?.failure
+  const [failure, setFailure] = useState((useLocation().state as LoginPageState | null)?.failure)
   const [redirecting, setRedirecting] = useState(false)
   const returnTo = safeReturnTo(searchParams.get('retour'))
 
@@ -18,9 +18,17 @@ export function LoginPage() {
     return <Navigate to={returnTo} replace />
   }
 
-  const signIn = () => {
+  const signIn = async () => {
+    setFailure(undefined)
     setRedirecting(true)
-    void login(returnTo)
+    try {
+      await login(returnTo)
+    } catch {
+      setFailure('Le service de connexion ne répond pas. Réessayez dans un instant.')
+    } finally {
+      // Sans erreur, on n'arrive ici qu'en revenant de Keycloak par « Précédent » : la page réapparaît telle quelle.
+      setRedirecting(false)
+    }
   }
 
   return (

@@ -5,7 +5,7 @@ import { useCart } from '../cart/cartContext'
 
 function Logo() {
   return (
-    <Link to="/" className="logo" aria-label="GoodFood, accueil">
+    <Link to="/" className="logo" aria-label="Good Food, accueil">
       <img src="/favicon.svg" alt="" width="36" height="36" />
       <span>
         GOOD

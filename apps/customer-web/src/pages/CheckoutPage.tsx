@@ -1,5 +1,6 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link, Navigate } from 'react-router'
+import { ApiError } from '../api/http'
 import { ordersApi, type Address } from '../api/orders'
 import { useCustomer } from '../auth/authContext'
 import { cartTotal, isEmpty, lineTotal, type Cart } from '../cart/cart'
@@ -49,19 +50,41 @@ function Recap({ cart }: { cart: Cart }) {
   )
 }
 
+/** Le premier envoi avait abouti sans que sa réponse arrive, et le panier ou l'adresse a changé depuis. */
+function AlreadyPlaced({ orderId }: { orderId: string }) {
+  return (
+    <section>
+      <h1>Votre commande était déjà enregistrée</h1>
+      <p role="alert">Votre premier envoi était bien arrivé : la commande garde les plats et l'adresse de cet envoi.</p>
+      <Link to={`/commandes/${orderId}`}>Suivre la commande</Link>
+    </section>
+  )
+}
+
 export function CheckoutPage() {
   const { accessToken } = useCustomer()
   const { cart, clear } = useCart()
   const [address, setAddress] = useState<Address>(EMPTY_ADDRESS)
   const [submitting, setSubmitting] = useState(false)
   const [failure, setFailure] = useState<unknown>()
-  // Une clé par passage sur cette page : renvoyer la commande après une erreur ne crée pas de doublon.
-  const [idempotencyKey] = useState(() => crypto.randomUUID())
   const [placedOrderId, setPlacedOrderId] = useState<string>()
+  const [existingOrderId, setExistingOrderId] = useState<string>()
+  const cartIsOrdered = placedOrderId !== undefined || existingOrderId !== undefined
 
-  // Testé avant le panier : une fois la commande créée, le panier vide ne doit pas renvoyer au panier.
+  // Dans un effet, pour ne vider le panier que si cette page est encore affichée. La cliente partie pendant l'envoi garde
+  // son panier et sa clé : le renvoyer la mène à sa commande, sans en créer une autre.
+  useEffect(() => {
+    if (cartIsOrdered) {
+      clear()
+    }
+  }, [cartIsOrdered, clear])
+
+  // Testés avant le panier : une fois la commande créée, le panier vide ne doit pas renvoyer au panier.
   if (placedOrderId) {
     return <Navigate to={`/commandes/${placedOrderId}`} replace />
+  }
+  if (existingOrderId) {
+    return <AlreadyPlaced orderId={existingOrderId} />
   }
   if (isEmpty(cart)) {
     return <Navigate to="/panier" replace />
@@ -75,12 +98,16 @@ export function CheckoutPage() {
     setSubmitting(true)
     setFailure(undefined)
     try {
-      const order = await ordersApi.place(orderRequest(cart, address), idempotencyKey, accessToken)
+      const order = await ordersApi.place(orderRequest(cart, address), cart.orderKey, accessToken)
       setPlacedOrderId(order.id)
-      clear()
     } catch (error) {
-      setFailure(error)
-      setSubmitting(false)
+      const alreadyPlacedOrderId = error instanceof ApiError ? error.orderId : undefined
+      if (alreadyPlacedOrderId) {
+        setExistingOrderId(alreadyPlacedOrderId)
+      } else {
+        setFailure(error)
+        setSubmitting(false)
+      }
     }
   }
 

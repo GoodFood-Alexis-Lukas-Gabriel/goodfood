@@ -181,10 +181,11 @@ Idempotency-Key: <uuid choisi par le client>
   Une adresse absente est refusée avant tout appel à Catalog.
 - `expectedTotal` (facultatif) est le total affiché au client. S'il diffère du total calculé, par
   exemple parce qu'un prix a changé depuis l'affichage, la commande est refusée.
-- `Idempotency-Key` (facultatif, recommandé) : une clé par validation de panier, par exemple un
-  UUID. Une requête renvoyée avec la même clé, après une coupure réseau ou un double clic,
-  renvoie la commande déjà créée (`200`) sans en créer une deuxième. La même clé avec un autre
-  panier ou une autre adresse renvoie `409`, avec l'`orderId` existant. Une clé vaut pour un client.
+- `Idempotency-Key` (facultatif, recommandé) : une clé par panier, par exemple un UUID, gardée tant
+  que ce panier n'a pas donné de commande, même si la page est quittée ou rechargée. Une requête
+  renvoyée avec la même clé, après une coupure réseau ou un double clic, renvoie la commande déjà
+  créée (`200`) sans en créer une deuxième. La même clé avec un autre panier ou une autre adresse
+  renvoie `409`, avec l'`orderId` existant. Une clé vaut pour un client.
 
 Erreurs, toutes en `application/problem+json` :
 
