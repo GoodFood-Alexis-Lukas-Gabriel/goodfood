@@ -64,6 +64,10 @@ spec:
               value: {{ printf "%s%s" (required "global.publicUrl est obligatoire : la donner dans infra/helm/values.yaml." .Values.global.publicUrl) .Values.auth.realmPath | quote }}
             - name: AUTH_REQUIRE_HTTPS
               value: {{ .Values.auth.requireHttps | quote }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.shutdownDelaySeconds }}
           startupProbe:
             httpGet:
               path: {{ .Values.probes.startup.path }}

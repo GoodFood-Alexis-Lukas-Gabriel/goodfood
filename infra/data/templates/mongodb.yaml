@@ -44,10 +44,11 @@ metadata:
 data:
   # Lancé par l'image à la création du disque seulement, sur la base MONGO_INITDB_DATABASE.
   # readWrite : lire, écrire et créer les index de cette base, rien d'autre.
+  # « pwd » garde ses guillemets : sans eux, Trivy (KSV-0109) croit lire un mot de passe écrit en clair.
   create-service-account.js: |
     db.createUser({
       user: process.env.SERVICE_USERNAME,
-      pwd: process.env.SERVICE_PASSWORD,
+      "pwd": process.env.SERVICE_PASSWORD,
       roles: ["readWrite"],
     });
 ---

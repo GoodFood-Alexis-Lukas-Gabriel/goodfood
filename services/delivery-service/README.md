@@ -5,7 +5,7 @@ Missions de livraison et suivi GPS (MongoDB). Stack : **Python 3.13, Django** (d
 
 > **État** : les missions, l'API du livreur et les messages de la Saga existent (GF-51), ainsi que le suivi GPS (GF-52),
 > son flux temps réel (GF-53) et un trajet de démonstration (GF-54). L'image, les sondes, les métriques et le chart Helm
-> (GF-55) aussi. Tout est testé en CI, mais rien n'est encore déployé dans Minikube ni essayé à travers la gateway.
+> (GF-55) aussi. Le service s'installe dans Minikube avec les autres ([`infra/minikube/`](../../infra/minikube/README.md)).
 
 ## Organisation
 

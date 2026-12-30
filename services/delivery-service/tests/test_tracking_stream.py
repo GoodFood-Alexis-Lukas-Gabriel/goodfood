@@ -82,8 +82,8 @@ def next_tracking(stream: HTTPResponse) -> dict | None:
     return None
 
 
-def position(longitude: float) -> Position:
-    return Position(longitude, 50.63, datetime.now(UTC) - timedelta(seconds=1))
+def position(longitude: float, seconds_ago: int = 1) -> Position:
+    return Position(longitude, 50.63, datetime.now(UTC) - timedelta(seconds=seconds_ago))
 
 
 def test_the_customer_follows_the_courier_until_the_delivery(open_stream, store, positions, accepted):
@@ -109,8 +109,9 @@ def test_a_customer_who_reconnects_gets_the_current_state_first(
 ):
     with open_stream(accepted) as stream:
         next_tracking(stream)
-    record_position(store, positions, accepted.id, COURIER, position(3.06))
-    record_position(store, positions, accepted.id, COURIER, position(3.07))
+    # Deux relevés de la même milliseconde seraient pris pour un seul, renvoyé après une coupure.
+    record_position(store, positions, accepted.id, COURIER, position(3.06, seconds_ago=2))
+    record_position(store, positions, accepted.id, COURIER, position(3.07, seconds_ago=1))
 
     with open_stream(accepted) as stream:
         after_reconnection = next_tracking(stream)
