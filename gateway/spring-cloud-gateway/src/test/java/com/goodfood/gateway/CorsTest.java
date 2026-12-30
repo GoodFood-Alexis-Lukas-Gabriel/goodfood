@@ -14,6 +14,7 @@ import static org.springframework.http.HttpHeaders.ORIGIN;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.MediaType;
 
 /** Quel site web peut appeler la gateway depuis un navigateur. */
@@ -42,6 +43,16 @@ class CorsTest extends GatewayTest {
                 .expectStatus().isOk()
                 .expectHeader().valueEquals(ACCESS_CONTROL_ALLOW_ORIGIN, WEB_ORIGIN)
                 .expectHeader().valueEquals(ACCESS_CONTROL_EXPOSE_HEADERS, "X-Correlation-Id, Location");
+    }
+
+    /** Le site que sert la gateway a la même adresse qu'elle. Un navigateur envoie quand même cet en-tête avec un POST. */
+    @Test
+    void the_web_site_served_by_the_gateway_is_allowed(@LocalServerPort int port) {
+        client.post().uri("/orders")
+                .header(ORIGIN, "http://localhost:" + port)
+                .headers(headers -> headers.setBearerAuth(TestTokens.valid()))
+                .exchange()
+                .expectStatus().isOk();
     }
 
     @Test

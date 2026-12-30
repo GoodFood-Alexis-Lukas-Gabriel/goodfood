@@ -21,6 +21,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import reactor.core.publisher.Flux;
@@ -35,19 +36,51 @@ class RoutingTest extends GatewayTest {
 
     @ParameterizedTest
     @CsvSource({
-        "/catalog/restaurants,      CATALOG,  /restaurants",
-        "/orders/1,                 ORDER,    /orders/1",
-        "/customers/1/orders,       ORDER,    /customers/1/orders",
-        "/payments/webhooks/stripe, PAYMENT,  /webhooks/stripe",
-        "/delivery/deliveries/1,    DELIVERY, /deliveries/1",
-        "/saga/1,                   SAGA,     /1",
-        "/realms/goodfood/account,  KEYCLOAK, /realms/goodfood/account",
-        "/resources/login/img.png,  KEYCLOAK, /resources/login/img.png",
+        "/catalog/restaurants,      CATALOG,      /restaurants",
+        "/orders/1,                 ORDER,        /orders/1",
+        "/customers/1/orders,       ORDER,        /customers/1/orders",
+        "/payments/webhooks/stripe, PAYMENT,      /webhooks/stripe",
+        "/delivery/deliveries/1,    DELIVERY,     /deliveries/1",
+        "/saga/1,                   SAGA,         /1",
+        "/realms/goodfood/account,  KEYCLOAK,     /realms/goodfood/account",
+        "/resources/login/img.png,  KEYCLOAK,     /resources/login/img.png",
+        "/restaurants/1,            CUSTOMER_WEB, /restaurants/1",
+        "/commandes/1,              CUSTOMER_WEB, /commandes/1",
+        "/assets/index.js,          CUSTOMER_WEB, /assets/index.js",
+        "/favicon.svg,              CUSTOMER_WEB, /favicon.svg",
     })
     void each_public_path_reaches_its_service(String publicPath, FakeService service, String receivedPath) {
         getWithToken(publicPath).expectStatus().isOk();
 
         assertThat(service.lastPath()).isEqualTo(receivedPath);
+    }
+
+    /** Le site répond 200, avec sa page, à une adresse inconnue : une appli la prendrait pour la réponse de l'API. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "/catalog/restaurants", "/orders/1", "/customers/1/orders", "/payments/1", "/delivery/deliveries/1", "/saga/1",
+    })
+    void the_web_site_never_receives_an_api_request(String path) {
+        getWithToken("/panier").expectStatus().isOk();
+
+        getWithToken(path).expectStatus().isOk();
+
+        assertThat(FakeService.CUSTOMER_WEB.lastPath()).isEqualTo("/panier");
+    }
+
+    /** Sinon la gateway ajoute « no-store », et le navigateur télécharge de nouveau tout le site à chaque visite. */
+    @Test
+    void the_web_site_chooses_how_long_a_browser_keeps_its_files() {
+        String oneYear = "public, max-age=31536000, immutable";
+        FakeService.CUSTOMER_WEB.answerOn("/assets/kept.js", request -> {
+            request.getResponseHeaders().set(HttpHeaders.CACHE_CONTROL, oneYear);
+            request.sendResponseHeaders(200, -1); // -1 : pas de corps.
+            request.close();
+        });
+
+        client.get().uri("/assets/kept.js").exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals(HttpHeaders.CACHE_CONTROL, oneYear);
     }
 
     /** De Keycloak, seules les pages de connexion sont publiques : qui a sa console peut se donner tous les rôles. */

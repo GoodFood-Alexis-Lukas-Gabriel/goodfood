@@ -84,13 +84,16 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "${WEB_ORIGIN}/*"
+        "${WEB_ORIGIN}/*",
+        "${KC_HOSTNAME}/connexion/retour"
       ],
       "webOrigins": [
-        "${WEB_ORIGIN}"
+        "${WEB_ORIGIN}",
+        "${KC_HOSTNAME}"
       ],
       "attributes": {
-        "pkce.code.challenge.method": "S256"
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+##${KC_HOSTNAME}"
       },
       "protocolMappers": [
         {

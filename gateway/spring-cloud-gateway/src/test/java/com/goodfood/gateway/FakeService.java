@@ -9,9 +9,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 
-/** Remplace chaque service et Keycloak par un serveur HTTP, qui répond toujours 200 et note la dernière requête reçue. */
+/** Remplace chaque service, Keycloak et le site par un serveur HTTP, qui répond toujours 200 et note sa dernière requête. */
 enum FakeService {
-    CATALOG, ORDER, PAYMENT, DELIVERY, SAGA, KEYCLOAK;
+    CATALOG, ORDER, PAYMENT, DELIVERY, SAGA, KEYCLOAK, CUSTOMER_WEB;
 
     static final String KEYS_PATH = "/realms/goodfood/protocol/openid-connect/certs";
 

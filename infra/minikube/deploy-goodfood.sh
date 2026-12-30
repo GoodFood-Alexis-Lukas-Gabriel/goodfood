@@ -295,7 +295,8 @@ build_and_load_images() {
 
   for service in $services_to_build; do
     image="$LOCAL_IMAGE_REPOSITORY/$service:$LOCAL_IMAGE_TAG"
-    docker build -t "$image" "$(module_path_of "$service")"
+    # apis : pour un module qui lit un contrat hors de son dossier, comme le site. La CD le donne aussi.
+    docker build -t "$image" --build-context apis=apis "$(module_path_of "$service")"
     docker save -o "$image_archive" "$image"
     minikube image load -p "$GOODFOOD_MINIKUBE_PROFILE" "$image_archive"
     cluster_images="$(minikube image ls -p "$GOODFOOD_MINIKUBE_PROFILE")"

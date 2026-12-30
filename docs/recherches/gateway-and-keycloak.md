@@ -339,6 +339,37 @@ passe.
 - **Adresses de retour** : une variable y est remplacée à l'import
   (`"${WEB_ORIGIN}/*"`), et une adresse qui n'est pas dans la liste reçoit `400`
   (essayé).
+- **Adresses du site servi par la gateway** (GF-57) : le client `goodfood-web`
+  en a deux, celle du développement et l'adresse publique (D-57). Essayé le
+  30/12/2026 avec Keycloak 26.8.4, derrière la gateway, par
+  `LoginThroughGatewayTest` :
+
+  ```json
+  "redirectUris": ["${WEB_ORIGIN}/*", "${KC_HOSTNAME}/connexion/retour"],
+  "webOrigins": ["${WEB_ORIGIN}", "${KC_HOSTNAME}"],
+  "attributes": {
+    "pkce.code.challenge.method": "S256",
+    "post.logout.redirect.uris": "+##${KC_HOSTNAME}"
+  }
+  ```
+
+  - **`KC_HOSTNAME`** porte déjà l'adresse publique pour Keycloak lui-même :
+    l'import la remplace comme une autre variable, y compris dans un attribut.
+    Rien de plus à régler.
+  - **Une adresse exacte, pas `/*`** : l'adresse publique est aussi celle de
+    l'API et de Keycloak. `/`, `/autre` et `/connexion/retour/autre` reçoivent
+    `400` (essayé). Le guide de Keycloak demande des adresses aussi précises que
+    possible.
+  - **La déconnexion a sa propre liste**, `post.logout.redirect.uris`. Absente,
+    elle reprend `redirectUris`, où la page d'accueil n'est plus : la
+    déconnexion du site est alors refusée (essayé sans l'attribut). `+` garde
+    les adresses de `redirectUris`, `##` sépare deux valeurs (sources).
+  - **`webOrigins`** : sans `${KC_HOSTNAME}`, l'échange du code passe quand même
+    (essayé), car Keycloak accepte l'origine de l'adresse qu'on lui demande
+    (sources). Déclarée pour ne pas en dépendre.
+  - Vu le même jour dans Minikube, dans Chromium : un onglet laissé sans rien
+    faire renouvelle seul son jeton, 4 minutes après la connexion, et la
+    déconnexion fait redemander le mot de passe.
 - `firstName`, `lastName`, `email` : à remplir, le profil utilisateur de
   Keycloak les demande par défaut (NON VÉRIFIÉ sur ce cas : ils étaient remplis
   dans l'essai).
@@ -915,6 +946,10 @@ Lues le 22/12/2026.
 - Page « compte » : `AccountLoader.java`, `DefaultExportImportManager.java`
   (`createUser`) et `JpaUserProvider.java` (`addUser`) de `keycloak/keycloak`,
   étiquette `26.8.4`, lus le 23/12/2026.
+- Adresses de retour et de déconnexion : `OIDCAdvancedConfigWrapper.java`
+  (`getPostLogoutRedirectUris`), `DefaultCors.java` (`checkOrigin`) et
+  `docs/documentation/server_admin/topics/threat/redirect.adoc` de
+  `keycloak/keycloak`, étiquette `26.8.4`, lus le 30/12/2026.
 - « Full scope allowed » : `docs/documentation/upgrading/topics/changes/changes-26_8_0.adoc`
   et `RealmRepresentation.java` (`scopeMappings`) de `keycloak/keycloak`,
   étiquette `26.8.4`, lus le 23/12/2026.

@@ -13,7 +13,8 @@
 # 20m, et le moindre appel ajouterait des copies, que la mémoire de ce cluster ne prévoit pas
 # (.github/workflows/cd.yml).
 #
-# Un service de plus : ajouter ses lignes ici.
+# Un service de plus : ajouter ses lignes ici, s'il demande plus de 25m. Le site (customer-web) n'en a
+# pas : il n'en demande que 10.
 
 catalog-service:
   autoscaling:

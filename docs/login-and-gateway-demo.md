@@ -30,7 +30,7 @@ Pour montrer la page de connexion elle-même, suivre
 [Obtenir un jeton à la main](../gateway/spring-cloud-gateway/README.md#obtenir-un-jeton-à-la-main), qui passe par le
 navigateur.
 
-## 1. Sans jeton, rien ne passe
+## 1. Sans jeton, l'API refuse
 
 ```bash
 curl -i "$goodfood/catalog/restaurants"

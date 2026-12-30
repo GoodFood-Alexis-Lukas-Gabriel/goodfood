@@ -83,6 +83,9 @@ jobs:
         uses: docker/build-push-action@v7.4.0
         with:
           context: ${{ matrix.module.path }}
+          # The customer site reads a contract outside its folder: its Dockerfile asks for
+          # it by this name. No effect on the other modules.
+          build-contexts: apis=apis
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -131,8 +134,9 @@ jobs:
       # 16 GB for a public one, as ours is since 2026-12-25
       # (GitHub docs, data/reusables/actions/supported-github-runners.md).
       # The memory leaves room for the last services to come. Computed, not measured yet, in
-      # MiB: 2290 used after the small load (run 52096879188), 832 for the monitoring and
-      # 1280 for the Saga, Delivery and their databases, at their limits: 4402.
+      # MiB: 2290 used after the small load (run 52096879188), then at their limits 832 for
+      # the monitoring, 1280 for the Saga, Delivery and their databases, and 64 for the
+      # customer site: 4466.
       - name: Start Minikube
         run: bash infra/minikube/start-cluster.sh
         env:

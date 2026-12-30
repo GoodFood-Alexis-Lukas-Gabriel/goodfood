@@ -1,13 +1,14 @@
 # spring-cloud-gateway
 
 La porte d'entrée de GoodFood : le site web et l'appli mobile n'appellent qu'elle. Elle vérifie le jeton de la personne,
-puis transmet la requête au bon service. Stack : **Java 21, Spring Boot 4.2, Spring Cloud Gateway (WebFlux)**
-(décision D-40 du [livret Scrum](../../docs/livret-scrum.md)).
+puis transmet la requête au bon service. Elle sert aussi le site, à la même adresse que l'API. Stack : **Java 21,
+Spring Boot 4.2, Spring Cloud Gateway (WebFlux)** (décisions D-40 et D-57 du [livret Scrum](../../docs/livret-scrum.md)).
 
 > **État** : les routes, le jeton exigé, le CORS, l'identifiant de corrélation et les erreurs (GF-28) ; les pages de
 > connexion de Keycloak, le contrôle du destinataire du jeton, l'image et le
 > [chart](../../infra/helm/README.md#spring-cloud-gateway) (GF-29) ; le rôle exigé pour les missions du livreur et le
-> passage des webhooks Stripe (GF-31, GF-90) ; le suivi en temps réel d'une livraison (GF-32).
+> passage des webhooks Stripe (GF-31, GF-90) ; le suivi en temps réel d'une livraison (GF-32) ; le site web, servi à la
+> même adresse que l'API (GF-57).
 
 ## Organisation
 
@@ -47,14 +48,24 @@ Pour lire ce code sans connaître Spring :
 | `/delivery/**` | Delivery | sans `/delivery` : `/delivery/deliveries/mine` arrive en `/deliveries/mine` |
 | `/saga/**` | Saga | sans `/saga` |
 | `/realms/goodfood/**`, `/resources/**` | Keycloak : pages de connexion et leurs images | inchangé |
+| `/`, `/connexion/**`, `/restaurants/**`, `/panier`, `/commande`, `/commandes/**`, `/assets/**`, `/favicon.svg`, en `GET` seulement | [Le site](../../apps/customer-web/README.md) : ses pages et ses fichiers | inchangé |
 
 Le préfixe reste quand il nomme la ressource (`orders`), il part quand il nomme le service (`catalog`). Pour ajouter une
 route : `application.yaml`, puis une ligne dans `RoutingTest`.
 
-Tous ces chemins demandent un jeton, sauf deux : les webhooks Stripe (`POST /payments/webhooks/stripe`), car Stripe n'en a
-pas et Payment vérifie leur signature ; et les pages de Keycloak, car c'est là qu'on l'obtient. La gateway relaie ces pages
-et n'y ajoute que l'identifiant de corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration
-(`/admin`), ni le realm qui la protège (`/realms/master`).
+Tous ces chemins demandent un jeton, sauf trois :
+
+- les webhooks Stripe (`POST /payments/webhooks/stripe`), car Stripe n'en a pas et Payment vérifie leur signature ;
+- les pages de Keycloak, car c'est là qu'on l'obtient. La gateway relaie ces pages et n'y ajoute que l'identifiant de
+  corrélation. Le reste de Keycloak n'est pas public : ni sa console d'administration (`/admin`), ni le realm qui la
+  protège (`/realms/master`) ;
+- les pages du site, car c'est lui qui envoie la personne se connecter. Il ne contient aucune donnée : il les demande
+  ensuite à l'API, avec le jeton.
+
+**Une page ajoutée au site s'ajoute aussi ici**, dans `customer-web.public-paths` (`application.yaml`). Oubliée, elle
+s'ouvre encore par un lien du site, mais la recharger ou coller son adresse donne `401`. `AccessTest` lit les pages dans le
+code du site et échoue s'il en manque une. Une adresse mal tapée donne aussi `401`, en JSON, et non la page « introuvable »
+du site (dette DL-60 du [livret](../../docs/livret-scrum.md)).
 
 Une appli web ne peut pas lire le profil de la personne sur l'adresse `userinfo` de Keycloak : avant cet appel, le
 navigateur demande la permission par une requête `OPTIONS`, et la gateway y répond à la place de Keycloak, sans la donner.
@@ -119,8 +130,10 @@ le cluster.
   et tout `POST` sous `/delivery/deliveries/` demandent `COURIER`. Un client peut donc suivre sa livraison, pas en accepter
   une. Delivery revérifie ce rôle. Pour toutes les autres routes, seul le service connaît la règle (décision D-43 du
   [livret](../../docs/livret-scrum.md)).
-- **Le site web qui appelle (CORS)** : dans un navigateur, seul le site `WEB_ORIGIN` a le droit d'appeler l'API.
-  `curl` et l'appli mobile ne sont pas concernés. Pour ses pages, Keycloak applique ses propres règles.
+- **Le site web qui appelle (CORS)** : dans un navigateur, deux sites ont le droit d'appeler l'API. Celui que sert la
+  gateway a la même adresse qu'elle : le navigateur ne lui demande aucune permission. Celui de `WEB_ORIGIN`, lancé avec
+  `npm run dev` pendant le développement, a une autre adresse : la gateway l'autorise. `curl` et l'appli mobile ne sont
+  pas concernés. Pour ses pages, Keycloak applique ses propres règles.
 - **L'identifiant de corrélation** (`X-Correlation-Id`) : gardé s'il est reçu, créé sinon. Il est dans la réponse, chez le
   service et dans le journal.
 
@@ -136,7 +149,7 @@ autre `title`, vient du service : la gateway la transmet telle quelle.
 | `401` | Authentification requise | Pas de jeton | Ajouter l'en-tête `Authorization: Bearer <jeton>` |
 | `401` | Jeton refusé | Jeton expiré, abîmé, émis par une autre adresse que `PUBLIC_URL`, ou pas destiné à la gateway (`aud`) | En demander un neuf, puis vérifier `PUBLIC_URL`, puis les audiences du [realm](../../infra/keycloak/README.md) |
 | `403` | Accès refusé | Mission du livreur demandée sans le rôle `COURIER` | Se connecter avec un compte de livreur |
-| `403` | aucun, réponse vide | Un navigateur appelle depuis un autre site que `WEB_ORIGIN` | Vérifier `WEB_ORIGIN` |
+| `403` | aucun, réponse vide | Un navigateur appelle depuis un site qui n'est ni celui de la gateway, ni `WEB_ORIGIN` | Vérifier l'adresse ouverte dans le navigateur, puis `WEB_ORIGIN` |
 | `404` | Route inconnue | Aucune route pour ce chemin | Relire le tableau des routes |
 | `405`, `406` | Requête refusée | `/livez` ou `/readyz` appelé avec `POST`, `PUT`, `PATCH` ou `DELETE`, ou avec un en-tête `Accept` qui exclut le JSON | Corriger la méthode ou `Accept` |
 | `414`, `431` | aucun, réponse vide | Adresse trop longue (`414`) ou en-têtes trop longs (`431`) | Les raccourcir |
@@ -175,7 +188,7 @@ l'adresse contient un espace brut, ce qui le suit est écrit. Ni un navigateur n
 
 ## Configuration
 
-Les variables sont dans [`env.example`](env.example), avec le rôle de chacune. Les huit adresses sont obligatoires : s'il en
+Les variables sont dans [`env.example`](env.example), avec le rôle de chacune. Les neuf adresses sont obligatoires : s'il en
 manque une, la gateway ne démarre pas, et la ligne `ERROR` du journal la nomme.
 
 ## Commandes
@@ -228,6 +241,7 @@ docker build -t spring-cloud-gateway .
 docker run --read-only --tmpfs /tmp -p 8080:8080 -p 8081:8081 \
   -e PUBLIC_URL=... -e KEYCLOAK_URI=... -e WEB_ORIGIN=... \
   -e CATALOG_URI=... -e ORDER_URI=... -e PAYMENT_URI=... -e DELIVERY_URI=... -e SAGA_URI=... \
+  -e CUSTOMER_WEB_URI=... \
   spring-cloud-gateway
 ```
 

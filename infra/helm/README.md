@@ -16,6 +16,7 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
 | [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
 | [`charts/saga-orchestrator`](charts/saga-orchestrator) | Saga (ASP.NET Core) | GF-44 |
+| [`charts/customer-web`](charts/customer-web) | Le [site client](../../apps/customer-web/README.md) (React, servi par nginx) | GF-57 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
 `infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ, Redis et les Secrets
@@ -81,9 +82,9 @@ aucun Secret. Ce qui change :
   `deploy-goodfood.sh` le cherche sous ce nom. Il est du type `LoadBalancer`, le seul que
   [la commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) sait ouvrir, et son port est
   celui de l'adresse publique ;
-- l'adresse publique et celle du site web viennent de `global`, dans [`values.yaml`](values.yaml). Sans
+- l'adresse publique et celle du site en développement viennent de `global`, dans [`values.yaml`](values.yaml). Sans
   elles, le rendu s'arrête avec un message qui dit laquelle donner ;
-- les adresses des cinq services se déduisent du nom de la release. Un service pas encore installé ne
+- les adresses des services et du site se déduisent du nom de la release. Un service pas encore installé ne
   gêne pas : la gateway répond `503` à sa place.
 
 ```bash
@@ -137,4 +138,20 @@ valeurs par défaut du service (`SagaTimeouts`) qui s'appliquent, sans copie dan
 ```bash
 helm lint --strict charts/saga-orchestrator
 helm template saga charts/saga-orchestrator
+```
+
+### customer-web
+
+Un `Deployment` et un `Service`, sans base, `Job` ni Secret : nginx sert les fichiers du site. Ce qui change par
+rapport aux services :
+
+- **rien ne l'ouvre vers l'extérieur** : la gateway l'appelle, comme un service, et le montre à l'adresse publique
+  (décision D-57 du [livret](../../docs/livret-scrum.md)) ;
+- **aucune adresse à régler** : le site prend celle de la page ouverte dans le navigateur ;
+- un seul pod, sans HPA : le navigateur garde les fichiers après la première visite ;
+- pas d'annotation `prometheus.io/*` : le site ne publie pas de mesures. La gateway compte ses requêtes.
+
+```bash
+helm lint --strict charts/customer-web
+helm template web charts/customer-web
 ```

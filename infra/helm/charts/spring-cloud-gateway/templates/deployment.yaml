@@ -47,7 +47,7 @@ spec:
             - name: KEYCLOAK_URI
               value: {{ required "keycloak.uri est obligatoire (adresse de Keycloak dans le cluster)" .Values.keycloak.uri | quote }}
             - name: WEB_ORIGIN
-              value: {{ required "global.webOrigin est obligatoire : l'adresse de l'appli web, avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.webOrigin | quote }}
+              value: {{ required "global.webOrigin est obligatoire : l'adresse du site en développement (npm run dev), avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.webOrigin | quote }}
             # Les services sont dans la même release : Helm met son nom devant le leur. Un service
             # absent n'empêche pas la gateway de démarrer : elle répond 503 à sa place.
             - name: CATALOG_URI
@@ -60,6 +60,8 @@ spec:
               value: http://{{ .Release.Name }}-delivery-service:8080
             - name: SAGA_URI
               value: http://{{ .Release.Name }}-saga-orchestrator:8080
+            - name: CUSTOMER_WEB_URI
+              value: http://{{ .Release.Name }}-customer-web:8080
           lifecycle:
             preStop:
               sleep:

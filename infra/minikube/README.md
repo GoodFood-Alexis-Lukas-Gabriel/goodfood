@@ -314,7 +314,7 @@ panne.
 
 ## Ouvrir GoodFood
 
-GoodFood n'a qu'une porte d'entrée, la gateway : elle donne accès aux services et à la page de connexion.
+GoodFood n'a qu'une porte d'entrée, la gateway : elle donne accès au site, aux services et à la page de connexion.
 Le script affiche à la fin la commande qui l'ouvre sur ce PC. La lancer, et garder le terminal ouvert :
 
 ```bash
@@ -323,15 +323,19 @@ minikube tunnel -p <profil> --bind-address localhost
 
 Elle passe par `ssh` : Git Bash et macOS l'ont déjà, sous Linux c'est le client OpenSSH.
 
-GoodFood répond alors sur `http://localhost:8080`, depuis ce PC seulement. Il n'y a pas de page d'accueil :
-sans jeton, la gateway répond `401`. Pour vérifier qu'elle est là :
+GoodFood répond alors sur `http://localhost:8080`, depuis ce PC seulement : cette adresse, dans un navigateur, ouvre
+le [site client](../../apps/customer-web/README.md). Pour vérifier que la gateway est là :
 
 ```bash
 curl -i http://localhost:8080/orders/1
 ```
 
+Elle répond `401` : cette adresse demande un jeton.
+
 - **Le port 8080 du PC doit être libre avant de lancer la commande.** Un autre port ne marche pas : cette
   adresse est écrite dans chaque jeton, et la gateway refuse un jeton qui en porte une autre.
+- **Ouvrir `localhost`, pas `127.0.0.1`.** Avec la seconde, le site s'affiche, mais la connexion et les commandes
+  sont refusées : ce n'est pas l'adresse publique.
 - **« Tunnel successfully started » ne prouve rien.** Quand le port est déjà pris, minikube l'affiche quand
   même, l'autre programme répond, et le tunnel ne s'ouvre pas une fois le port libéré : il faut le relancer.
   Seul le `curl` dit que GoodFood répond.

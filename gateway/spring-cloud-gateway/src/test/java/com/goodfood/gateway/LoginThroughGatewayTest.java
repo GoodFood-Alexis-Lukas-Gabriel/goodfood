@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.text.ParseException;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
@@ -129,6 +130,39 @@ class LoginThroughGatewayTest {
         assertThat(statusOfAnOrderWith(exchangeCode(App.MOBILE, returnAddress))).isEqualTo(200);
     }
 
+    /** Lancé sur un poste ou servi par la gateway : le realm connaît l'adresse de retour et l'origine des deux. */
+    @ParameterizedTest
+    @EnumSource(names = {"WEB", "WEB_BEHIND_GATEWAY"})
+    void the_web_site_logs_in_and_out_from_its_own_address(App site) throws Exception {
+        URI returnAddress = logIn(site, "demo-client");
+        assertThat(returnAddress.toString()).startsWith(site.returnAddress + "?");
+
+        JsonNode tokens = tokensFor(site, returnAddress);
+        assertThat(statusOfAnOrderWith(accessTokenIn(tokens))).isEqualTo(200);
+
+        HttpResponse<String> logout = open(logoutTowards(site.origin, tokens).toUriString());
+        assertThat(logout.statusCode()).isEqualTo(302);
+        assertThat(returnAddressIn(logout)).isEqualTo(URI.create(site.origin));
+    }
+
+    /** L'adresse publique est aussi celle de l'API et de Keycloak : une seule de ses pages reçoit le code de connexion. */
+    @ParameterizedTest
+    @ValueSource(strings = {"/", "/autre", "/connexion/retour/autre"})
+    void no_other_page_of_the_gateway_receives_a_login(String path) throws Exception {
+        HttpResponse<String> response = open(loginPageOf(App.WEB_BEHIND_GATEWAY)
+                .replaceQueryParam("redirect_uri", PUBLIC_URL + path)
+                .toUriString());
+
+        assertThat(response.statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void a_logout_does_not_return_to_an_unknown_page() throws Exception {
+        JsonNode tokens = tokensFor(App.WEB_BEHIND_GATEWAY, logIn(App.WEB_BEHIND_GATEWAY, "demo-client"));
+
+        assertThat(open(logoutTowards(PUBLIC_URL + "/autre", tokens).toUriString()).statusCode()).isEqualTo(400);
+    }
+
     @ParameterizedTest
     @EnumSource
     void a_login_without_pkce_is_refused(App app) throws Exception {
@@ -166,15 +200,34 @@ class LoginThroughGatewayTest {
         return returnAddressIn(response);
     }
 
-    /** Échange contre un jeton le code que Keycloak a mis dans l'adresse de retour. */
     private SignedJWT exchangeCode(App app, URI returnAddress) throws Exception {
+        return accessTokenIn(tokensFor(app, returnAddress));
+    }
+
+    /** Échange contre des jetons le code que Keycloak a mis dans l'adresse de retour. */
+    private JsonNode tokensFor(App app, URI returnAddress) throws IOException, InterruptedException {
         String code = UriComponentsBuilder.fromUri(returnAddress).build().getQueryParams().getFirst("code");
-        HttpResponse<String> response = submit(
-                HttpRequest.newBuilder(URI.create(REALM_URL + "/protocol/openid-connect/token")),
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(REALM_URL + "/protocol/openid-connect/token"));
+        if (app.origin != null) {
+            // Un navigateur l'ajoute lui-même. Keycloak refuse l'échange à une origine qu'il ne connaît pas.
+            request.header("Origin", app.origin);
+        }
+        HttpResponse<String> response = submit(request,
                 Map.of("grant_type", "authorization_code", "client_id", app.clientId, "redirect_uri", app.returnAddress,
                         "code", code, "code_verifier", PROOF));
         assertThat(response.statusCode()).isEqualTo(200);
-        return SignedJWT.parse(JsonMapper.shared().readTree(response.body()).path("access_token").asString());
+        return JsonMapper.shared().readTree(response.body());
+    }
+
+    private static SignedJWT accessTokenIn(JsonNode tokens) throws ParseException {
+        return SignedJWT.parse(tokens.path("access_token").asString());
+    }
+
+    /** L'adresse que le site ouvre pour déconnecter la personne, avec celle où il veut qu'elle revienne. */
+    private static UriComponentsBuilder logoutTowards(String returnAddress, JsonNode tokens) {
+        return UriComponentsBuilder.fromUriString(REALM_URL + "/protocol/openid-connect/logout")
+                .queryParam("id_token_hint", tokens.path("id_token").asString())
+                .queryParam("post_logout_redirect_uri", returnAddress);
     }
 
     private int statusOfAnOrderWith(SignedJWT token) throws IOException, InterruptedException {
@@ -238,16 +291,26 @@ class LoginThroughGatewayTest {
         }
     }
 
-    /** Les deux applis que Keycloak connaît, et l'adresse où il ramène la personne. */
+    /** Les deux applis que Keycloak connaît, et l'adresse où il ramène la personne. Le site web en a deux. */
     private enum App {
-        WEB("goodfood-web", GatewayTest.WEB_ORIGIN + "/"),
+        WEB("goodfood-web", GatewayTest.WEB_ORIGIN, "/"),
+        WEB_BEHIND_GATEWAY("goodfood-web", PUBLIC_URL, "/connexion/retour"),
         MOBILE("goodfood-mobile", "goodfood://callback");
 
         private final String clientId;
+        private final String origin;
         private final String returnAddress;
 
+        App(String clientId, String origin, String returnPath) {
+            this.clientId = clientId;
+            this.origin = origin;
+            this.returnAddress = origin + returnPath;
+        }
+
+        /** Hors d'un navigateur, une appli n'a pas d'origine. */
         App(String clientId, String returnAddress) {
             this.clientId = clientId;
+            this.origin = null;
             this.returnAddress = returnAddress;
         }
     }

@@ -1,0 +1,42 @@
+# Valeurs par défaut du sous-chart du site client.
+# Le chart parent (infra/helm) les remplace sous la clé « customer-web ».
+# Aucune adresse à régler : la gateway sert le site, qui déduit les siennes de la page ouverte
+# (apps/customer-web/src/config.ts).
+
+# Pas de HPA : ce sont des fichiers, demandés une fois par visite, puis gardés par le navigateur.
+replicaCount: 1
+
+image:
+  # Nom calculé par .github/workflows/cd.yml : ghcr.io/<dépôt en minuscules>/<module>.
+  repository: ghcr.io/goodfood-alexis-lukas-gabriel/goodfood/customer-web
+  # Les images de recette suivent la branche dev (décision D-11 du livret Scrum).
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Celui de nginx.conf (« listen »), et de l'adresse que la gateway appelle.
+port: 8080
+
+# Pause avant d'arrêter le pod, pour la même raison que la gateway (charts/spring-cloud-gateway/values.yaml).
+shutdownDelaySeconds: 5
+
+# Mesuré hors du cluster, deux fois : 5 à 9 Mio au repos, 12 au plus fort de 2 000 requêtes, 60 à la fois.
+resources:
+  requests:
+    # Très peu : toutes copies comprises, les services demandent déjà presque les 4 CPU du cluster
+    # (docs/recherches/kubernetes-autoscaling.md).
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    cpu: 200m
+    memory: 64Mi
+
+# La même page pour les deux : nginx répond ou ne répond pas, et il ne dépend de personne.
+probes:
+  liveness:
+    path: /healthz
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /healthz
+    periodSeconds: 5
+    failureThreshold: 3

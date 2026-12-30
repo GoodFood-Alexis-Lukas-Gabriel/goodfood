@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Le seul site que la gateway (WEB_ORIGIN) et Keycloak (client goodfood-web) acceptent en local.
+    // Hors de l'adresse de la gateway, la seule que celle-ci (WEB_ORIGIN) et Keycloak (client goodfood-web) acceptent.
     port: 5173,
     strictPort: true,
   },

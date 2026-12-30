@@ -6,9 +6,10 @@ Stack : **Vite, React 19, TypeScript et React Router 8**, connexion par Keycloak
 
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 
-> **État** : le parcours client (GF-56). Le site n'appelle que la gateway ; il tourne sur un poste avec `npm run dev`.
-> `npm test` joue le parcours de commande et contrôle l'accessibilité de ses pages, à chaque PR (GF-57). L'image, le chart
-> Helm et le même parcours dans un vrai navigateur viennent aussi avec GF-57.
+> **État** : le parcours client (GF-56), et le site dans Minikube (GF-57) : la gateway le sert sur
+> `http://localhost:8080`, à la même adresse que l'API ([ouvrir GoodFood](../../infra/minikube/README.md#ouvrir-goodfood)).
+> Pour le développer, il tourne sur un poste avec `npm run dev`. `npm test` joue le parcours de commande et contrôle
+> l'accessibilité de ses pages, à chaque PR. Le même parcours dans un vrai navigateur vient encore avec GF-57.
 
 ## Organisation
 
@@ -17,10 +18,13 @@ customer-web/
 ├── package.json             dépendances et commandes (détecté par la CI)
 ├── .nvmrc                   version de Node, lue par la CI
 ├── env.example              modèle de configuration locale
+├── Dockerfile               l'image : construite avec Node, servie par nginx
+├── .dockerignore            les seuls fichiers qui servent à la construire
+├── nginx.conf               ce que le navigateur garde, et ce que la page a le droit de charger
 ├── index.html               page unique, où React s'affiche
 └── src/
     ├── main.tsx             démarrage : routeur, connexion, panier
-    ├── App.tsx              les pages et leurs adresses
+    ├── App.tsx              les pages et leurs adresses (à reporter dans la gateway)
     ├── config.ts            adresses de la gateway et de Keycloak
     ├── auth/                connexion Keycloak, pages protégées
     ├── api/                 appels à la gateway ; generated/ : types tirés des contrats
@@ -82,7 +86,12 @@ part, à une version fixée, sans l'ajouter aux dépendances.
 
 Le formulaire d'adresse lit les pays livrés et les longueurs permises dans
 [`apis/events/address.v1.schema.json`](../../apis/events/address.v1.schema.json), importé tel quel. Le site a donc
-besoin du dossier `apis/` pour se construire : l'image de GF-57 partira de la racine du dépôt.
+besoin du dossier `apis/` pour se construire. Son image le reçoit à part, sous le nom `apis` ; à la main, depuis la
+racine du dépôt :
+
+```bash
+docker build --build-context apis=apis apps/customer-web
+```
 
 Les statuts d'une commande ne sont pas dans le contrat d'Order : ils sont recopiés dans `src/orders/orderStatus.ts`
 (dette DL-57 du livret).
@@ -107,10 +116,15 @@ npm run dev                  # http://localhost:5173
 
 Il faut aussi, sur le poste : Keycloak et son realm `goodfood` sur le port 8080
 ([`infra/keycloak`](../../infra/keycloak/README.md)), la [gateway](../../gateway/spring-cloud-gateway/README.md) sur
-8090, et les services qu'elle appelle, Catalog et Order. Le port 5173 est imposé : c'est le seul que Keycloak
-(client `goodfood-web`) et la gateway (`WEB_ORIGIN`) acceptent en local.
+8090, et les services qu'elle appelle, Catalog et Order. Le port 5173 est imposé : hors de l'adresse de la gateway,
+c'est le seul site que Keycloak (client `goodfood-web`) et la gateway (`WEB_ORIGIN`) acceptent.
 
-Avec GoodFood installé dans Minikube, la gateway et Keycloak répondent tous les deux sur `http://localhost:8080` : mettre
-cette adresse dans `VITE_GATEWAY_URL`, et garder `VITE_OIDC_AUTHORITY`.
+Avec GoodFood installé dans Minikube, la gateway et Keycloak répondent tous les deux sur `http://localhost:8080`, et le
+site y est déjà. Pour développer contre ce GoodFood-là, mettre cette adresse dans `VITE_GATEWAY_URL`, et garder
+`VITE_OIDC_AUTHORITY`.
 
-Vite écrit les variables `VITE_*` dans le code livré : elles ne doivent rien contenir de secret.
+Les variables `VITE_*` sont facultatives. Sans elles, le site appelle l'adresse qui le sert : c'est ce que fait l'image,
+et la même marche donc partout. En développement, `npm run dev` ne prévient pas si `VITE_GATEWAY_URL` manque : le site
+s'appelle lui-même, sur 5173, et rien ne répond comme prévu.
+
+Vite écrit ces variables dans le code livré : elles ne doivent rien contenir de secret.
