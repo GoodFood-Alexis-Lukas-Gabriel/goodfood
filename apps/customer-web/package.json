@@ -7,8 +7,9 @@
     "dev": "vite",
     "contracts": "npx --yes --ignore-scripts -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/catalog-service.v1.json -o src/api/generated/catalog.ts && npx --yes --ignore-scripts -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/order-service.v1.json -o src/api/generated/order.ts",
     "contracts:check": "npx --yes --ignore-scripts -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/catalog-service.v1.json -o src/api/generated/catalog.ts --check && npx --yes --ignore-scripts -p openapi-typescript@7.13.0 -p typescript@5.9.3 openapi-typescript ../../apis/openapi/order-service.v1.json -o src/api/generated/order.ts --check",
-    "lint": "oxlint --deny-warnings && npm run contracts:check",
+    "lint": "oxlint --deny-warnings && tsc -p tests && npm run contracts:check",
     "test": "vitest run --coverage",
+    "test:journey": "playwright test --config tests/playwright.config.ts",
     "build": "tsc -b && vite build",
     "preview": "vite preview"
   },
@@ -19,6 +20,8 @@
     "react-router": "^8.5.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",

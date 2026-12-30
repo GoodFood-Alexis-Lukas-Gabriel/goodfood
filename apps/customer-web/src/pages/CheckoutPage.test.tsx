@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,6 +58,9 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+/** La page change d'abord, puis le panier se vide, un instant après. */
+const expectEmptiedCart = () => waitFor(() => expect(localStorage.getItem(CART_STORAGE_KEY)).toBeNull())
+
 describe('CheckoutPage', () => {
   it('crée la commande avec le total attendu, puis ouvre son suivi et vide le panier', async () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ id: 'commande-1' }, { status: 201 }))
@@ -80,7 +83,7 @@ describe('CheckoutPage', () => {
       expectedTotal: 29,
       deliveryAddress: { street: '8 place du Théâtre', postalCode: '59800', city: 'Lille', country: 'FR', instructions: null },
     })
-    expect(localStorage.getItem('goodfood.cart')).toBeNull()
+    await expectEmptiedCart()
   })
 
   it("montre le refus d'Order, garde le panier et renvoie la même clé au nouvel essai", async () => {
@@ -180,6 +183,6 @@ describe('CheckoutPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Votre commande était déjà enregistrée' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Suivre la commande' })).toHaveAttribute('href', '/commandes/commande-1')
-    expect(localStorage.getItem(CART_STORAGE_KEY)).toBeNull()
+    await expectEmptiedCart()
   })
 })

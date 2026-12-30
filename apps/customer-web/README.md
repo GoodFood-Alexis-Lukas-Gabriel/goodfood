@@ -9,7 +9,7 @@ Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md
 > **État** : le parcours client (GF-56), et le site dans Minikube (GF-57) : la gateway le sert sur
 > `http://localhost:8080`, à la même adresse que l'API ([ouvrir GoodFood](../../infra/minikube/README.md#ouvrir-goodfood)).
 > Pour le développer, il tourne sur un poste avec `npm run dev`. `npm test` joue le parcours de commande et contrôle
-> l'accessibilité de ses pages, à chaque PR. Le même parcours dans un vrai navigateur vient encore avec GF-57.
+> l'accessibilité de ses pages, à chaque PR. Le même parcours est joué dans un vrai navigateur après chaque déploiement.
 
 ## Organisation
 
@@ -22,6 +22,7 @@ customer-web/
 ├── .dockerignore            les seuls fichiers qui servent à la construire
 ├── nginx.conf               ce que le navigateur garde, et ce que la page a le droit de charger
 ├── index.html               page unique, où React s'affiche
+├── tests/                   le parcours dans un vrai navigateur (Playwright)
 └── src/
     ├── main.tsx             démarrage : routeur, connexion, panier
     ├── App.tsx              les pages et leurs adresses (à reporter dans la gateway)
@@ -34,7 +35,10 @@ customer-web/
     └── components/          en-tête, chargement, erreurs
 ```
 
-Les tests sont à côté du code qu'ils vérifient (`cart.test.ts` à côté de `cart.ts`), comme le veut Vitest.
+Les tests de Vitest sont à côté du code qu'ils vérifient (`cart.test.ts` à côté de `cart.ts`). `tests/` ne contient que le
+parcours dans un vrai navigateur. Il demande un GoodFood installé :
+[comment le lancer](../../tests/end-to-end/README.md#le-parcours-par-les-écrans). Il cherche les textes des pages : en
+changer un sans lui met la CD au rouge.
 
 ## Le parcours
 
@@ -102,7 +106,7 @@ Il faut [Node.js](https://nodejs.org/) dans la version de [`.nvmrc`](.nvmrc). De
 
 ```bash
 npm ci              # installer les dépendances, une fois
-npm run lint        # oxlint, puis la vérification des types générés
+npm run lint        # oxlint, les types du parcours dans un navigateur, puis la vérification des types générés
 npm test            # Vitest, sans navigateur ni serveur, et la couverture dans coverage/ (lue par Sonar)
 npm run build       # vérification TypeScript, puis le site dans dist/
 ```

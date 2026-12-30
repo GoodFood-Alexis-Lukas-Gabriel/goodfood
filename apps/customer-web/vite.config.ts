@@ -9,6 +9,8 @@ export default defineConfig({
     strictPort: true,
   },
   test: {
+    // tests/ est le parcours dans un vrai navigateur : npm run test:journey le lance, pas Vitest.
+    include: ['src/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     // Les tests n'appellent ni la gateway ni Keycloak : ces adresses ne servent qu'à lire la configuration.

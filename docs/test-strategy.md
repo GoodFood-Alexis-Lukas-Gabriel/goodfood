@@ -400,14 +400,14 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
 - Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) passe par
-  l'API, pas par les écrans. Il joue le parcours nominal, de la connexion à la
-  remise du repas et à la clôture de la Saga, et le parcours du paiement refusé,
-  qui annule la commande. Le double clic est joué par la charge réduite. Il manque
-  le passage par les écrans du site, sur les moteurs de Chrome et de Safari, et
-  l'appli mobile du livreur. Pour OBS-3, il retrouve la commande dans les journaux
-  de la gateway et des cinq services qui la traitent, pas dans celui de Catalog, qui
-  n'écrit pas encore le `correlationId`. Sa preuve est le journal de l'étape : sans
-  écran, il n'y a ni capture ni vidéo d'un échec.
+  l'API, puis par les écrans du site, sur les moteurs de Chrome et de Safari. Les
+  deux jouent le parcours nominal, jusqu'à la remise du repas, et le parcours du
+  paiement refusé, qui annule la commande ; le moteur de Safari ne joue que le
+  premier. Il manque l'appli mobile du livreur : c'est l'API qui joue le livreur.
+  Pour OBS-3, le test par l'API retrouve la commande dans les journaux de la gateway
+  et des cinq services qui la traitent, pas dans celui de Catalog, qui n'écrit pas
+  encore le `correlationId`. La preuve d'un échec par les écrans est une capture,
+  sans la trace de Playwright : elle garderait les jetons, et la CD est publique.
 - Les [pannes provoquées](../tests/resilience/README.md) (§7) ne sont jouées qu'en
   partie. Ce qui est contrôlé après chaque déploiement :
   - APP-3, en partie : la Saga est tuée au milieu d'une commande, qui est payée une
@@ -425,9 +425,12 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   l'écriture et l'envoi. La preuve est le journal de l'étape.
 - **L'ordre des tests après le déploiement** n'est pas celui du schéma du §7, où la
   charge réduite vient en dernier. `cd.yml` joue la charge d'abord, puis le
-  parcours, puis les pannes. La charge contrôle qu'aucune requête n'échoue juste
-  après un déploiement : elle doit donc passer la première. Les pannes recréent les
-  pods : elles passent après les deux autres.
+  parcours par l'API, puis les pannes, puis le parcours par les écrans. La charge
+  contrôle qu'aucune requête n'échoue juste après un déploiement : elle doit donc
+  passer la première. Les pannes recréent les pods : elles passent après les deux
+  autres. Les écrans viennent en dernier, parce qu'il faut d'abord télécharger les
+  navigateurs : une panne du téléchargement ne cache alors le résultat d'aucun autre
+  test.
 - `tests/integration` ne contient encore qu'un README.
   Chaque service qui a du code a ses tests, mais seuls ceux de Catalog sont
   rattachés aux cas de ce document : AUTH-1 et la partie « rôle » d'AUTH-2.

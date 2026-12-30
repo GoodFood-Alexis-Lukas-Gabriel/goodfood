@@ -5,8 +5,8 @@ name: CD
 #   1. build a container image per module that has a Dockerfile, push to GHCR
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
 #   3. deploy to a throwaway Minikube via Helm, play a small load on it, then the
-#      end-to-end test, break services and check that they recover, install the
-#      monitoring, and show the cluster state
+#      end-to-end test, break services and check that they recover, order through the
+#      web site in real browsers, install the monitoring, and show the cluster state
 #
 # Runs only after code lands on dev or main (or a tag, or manual dispatch).
 # Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
@@ -187,6 +187,32 @@ jobs:
       # recreates them.
       - name: Break services and check that they recover
         run: bash tests/resilience/run-failures.sh
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: apps/customer-web/.nvmrc
+
+      # The only step that downloads browsers: placed after the failures, which a failed download
+      # would skip. --only-shell leaves out the full Chromium, which a headless test does not use.
+      - name: Install the browsers
+        working-directory: apps/customer-web
+        run: |
+          npm ci --ignore-scripts
+          node_modules/.bin/playwright install --with-deps --only-shell chromium webkit
+
+      - name: Order through the web site
+        run: bash tests/end-to-end/run-site.sh
+
+      # Only the screenshots: the other files Playwright writes may hold tokens, and anyone can
+      # download the artifacts of a public repository.
+      - name: Upload the screenshots of a failed journey
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: web-site-journey-screenshots
+          path: apps/customer-web/test-results/journey/**/*.png
+          if-no-files-found: ignore
+          retention-days: 90
 
       # After everything that tests GoodFood itself: if the monitoring fails, those results are
       # already there. Red when a service does not publish its metrics.
