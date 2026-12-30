@@ -62,4 +62,4 @@ await writeFile(
 </svg>
 `,
 )
-console.log(`${ways.length} rues, parcs et plans d'eau dessinés dans ${DRAWN_FILE.pathname}`)
+console.log(`Rues, parcs et plans d'eau dessinés dans ${DRAWN_FILE.pathname}`)
