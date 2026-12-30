@@ -29,7 +29,7 @@ describe('LoginPage', () => {
   })
 
   it('envoie vers Keycloak avec la page où revenir', async () => {
-    const login = vi.fn().mockResolvedValue(undefined)
+    const login = vi.fn(() => new Promise<void>(() => {}))
     renderLogin(signedIn({ customer: null, login }), '?retour=%2Fcommandes%2F42')
 
     await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
@@ -51,6 +51,33 @@ describe('LoginPage', () => {
     renderLogin(signedIn({ customer: null }), '', { failure: 'La connexion a échoué. Réessayez.' })
 
     expect(screen.getByRole('alert')).toHaveTextContent('La connexion a échoué')
+  })
+
+  it('le dit quand Keycloak ne répond pas, et laisse réessayer', async () => {
+    const login = vi
+      .fn(() => new Promise<void>(() => {}))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    renderLogin(signedIn({ customer: null, login }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le service de connexion ne répond pas')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+
+    expect(login).toHaveBeenCalledTimes(2)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('rend le bouton à la personne qui revient de Keycloak par « Précédent »', async () => {
+    // oidc-client-ts finit sa redirection sans erreur quand le navigateur montre de nouveau la page.
+    const login = vi.fn().mockResolvedValue(undefined)
+    renderLogin(signedIn({ customer: null, login }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeEnabled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('renvoie une personne déjà connectée vers la page demandée', () => {

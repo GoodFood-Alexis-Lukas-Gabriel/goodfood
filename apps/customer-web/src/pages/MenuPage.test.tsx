@@ -13,6 +13,7 @@ const menu = [
 ]
 
 const cartElsewhere: Cart = {
+  orderKey: 'cle-du-panier',
   restaurantId: 'r2',
   restaurantName: 'Sushi Bar',
   lines: [{ menuItemId: 's1', name: 'Maki', unitPrice: 8, quantity: 1 }],
@@ -55,6 +56,7 @@ describe('MenuPage', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Spaghetti Bolognese ajouté au panier.')
     expect(savedCart()).toEqual({
+      orderKey: expect.any(String),
       restaurantId: 'r1',
       restaurantName: 'Bella Pasta',
       lines: [{ menuItemId: 'm1', name: 'Spaghetti Bolognese', unitPrice: 12, quantity: 1 }],

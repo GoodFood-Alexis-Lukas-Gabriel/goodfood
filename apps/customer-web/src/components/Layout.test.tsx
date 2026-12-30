@@ -7,6 +7,7 @@ import { CART_STORAGE_KEY, renderPage, signedIn } from '../test/render'
 import { Layout } from './Layout'
 
 const cart: Cart = {
+  orderKey: 'cle-du-panier',
   restaurantId: 'r1',
   restaurantName: 'Bella Pasta',
   lines: [

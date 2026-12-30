@@ -1,13 +1,15 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../auth/authContext'
 import type { Cart } from '../cart/cart'
 import { CartProvider } from '../cart/CartProvider'
+import { CART_STORAGE_KEY } from '../test/render'
 import { CheckoutPage } from './CheckoutPage'
 
 const cart: Cart = {
+  orderKey: 'cle-du-panier',
   restaurantId: 'r1',
   restaurantName: 'Bella Pasta',
   lines: [
@@ -24,13 +26,14 @@ const auth: AuthContextValue = {
 }
 
 function renderCheckout() {
-  render(
+  return render(
     <AuthContext.Provider value={auth}>
       <CartProvider>
         <MemoryRouter initialEntries={['/commande']}>
           <Routes>
             <Route path="/commande" element={<CheckoutPage />} />
             <Route path="/commandes/:orderId" element={<p>Suivi de la commande</p>} />
+            <Route path="/panier" element={<p>Le panier</p>} />
           </Routes>
         </MemoryRouter>
       </CartProvider>
@@ -67,7 +70,7 @@ describe('CheckoutPage', () => {
     expect(await screen.findByText('Suivi de la commande')).toBeInTheDocument()
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://gateway.test/orders')
-    expect(init.headers['Idempotency-Key']).toMatch(/^[0-9a-f-]{36}$/)
+    expect(init.headers['Idempotency-Key']).toBe(cart.orderKey)
     expect(JSON.parse(init.body)).toEqual({
       restaurantId: 'r1',
       items: [
@@ -102,5 +105,81 @@ describe('CheckoutPage', () => {
     const firstKey = fetchMock.mock.calls[0][1].headers['Idempotency-Key']
     const secondKey = fetchMock.mock.calls[1][1].headers['Idempotency-Key']
     expect(secondKey).toBe(firstKey)
+  })
+
+  it("bloque le bouton pendant l'envoi : un double clic n'envoie qu'une commande", async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}))
+    vi.stubGlobal('fetch', fetchMock)
+    renderCheckout()
+
+    const user = await fillAddress()
+    await user.dblClick(screen.getByRole('button', { name: /Commander/ }))
+
+    expect(screen.getByRole('button', { name: 'Envoi de la commande…' })).toBeDisabled()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('renvoie au panier quand il est vide', () => {
+    localStorage.clear()
+    renderCheckout()
+
+    expect(screen.getByText('Le panier')).toBeInTheDocument()
+  })
+
+  it('garde le panier et propose de se reconnecter quand le jeton a expiré', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ title: 'Jeton refusé' }, { status: 401 })))
+    renderCheckout()
+
+    const user = await fillAddress()
+    await user.click(screen.getByRole('button', { name: /Commander/ }))
+    await user.click(await screen.findByRole('button', { name: 'Se reconnecter' }))
+
+    expect(auth.login).toHaveBeenCalledWith('/commande')
+    expect(localStorage.getItem(CART_STORAGE_KEY)).not.toBeNull()
+  })
+
+  it('renvoie la même clé depuis une page rechargée, quand la première réponse a été perdue', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(Response.json({ id: 'commande-1' }, { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const page = renderCheckout()
+    await (await fillAddress()).click(screen.getByRole('button', { name: /Commander/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur ne répond pas')
+
+    page.unmount()
+    renderCheckout()
+    await (await fillAddress()).click(screen.getByRole('button', { name: /Commander/ }))
+
+    expect(await screen.findByText('Suivi de la commande')).toBeInTheDocument()
+    const keys = fetchMock.mock.calls.map(([, init]) => init.headers['Idempotency-Key'])
+    expect(keys).toEqual([cart.orderKey, cart.orderKey])
+  })
+
+  it('garde le panier et sa clé quand la cliente quitte la page avant la réponse', async () => {
+    let answer: (response: Response) => void = () => {}
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { answer = resolve })))
+    renderCheckout()
+    const user = await fillAddress()
+    await user.click(screen.getByRole('button', { name: /Commander/ }))
+
+    await user.click(screen.getByRole('link', { name: 'Modifier le panier' }))
+    await act(async () => answer(Response.json({ id: 'commande-1' }, { status: 201 })))
+
+    expect(screen.getByText('Le panier')).toBeInTheDocument()
+    expect(localStorage.getItem(CART_STORAGE_KEY)).toContain(cart.orderKey)
+  })
+
+  it('mène à la commande existante quand Order dit que la clé a déjà servi, et vide le panier', async () => {
+    const conflict = { title: "Clé d'idempotence déjà utilisée", detail: 'Déjà servi.', orderId: 'commande-1' }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(conflict, { status: 409 })))
+    renderCheckout()
+
+    await (await fillAddress()).click(screen.getByRole('button', { name: /Commander/ }))
+
+    expect(await screen.findByRole('heading', { name: 'Votre commande était déjà enregistrée' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Suivre la commande' })).toHaveAttribute('href', '/commandes/commande-1')
+    expect(localStorage.getItem(CART_STORAGE_KEY)).toBeNull()
   })
 })

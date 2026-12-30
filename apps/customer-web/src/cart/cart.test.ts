@@ -23,6 +23,17 @@ describe('panier', () => {
     expect(sushiCart.lines.map((line) => line.menuItemId)).toEqual(['m9'])
   })
 
+  it('garde sa clé de commande tant que des plats y restent, et en prend une autre ensuite', () => {
+    const cart = addItem(null, bellaPasta, bolognese)
+    const emptied = setQuantity(cart, 'm1', 0)
+
+    expect(cart.orderKey).toMatch(/^[0-9a-f-]{36}$/)
+    expect(addItem(cart, bellaPasta, garlicBread).orderKey).toBe(cart.orderKey)
+    expect(setQuantity(cart, 'm1', 3).orderKey).toBe(cart.orderKey)
+    expect(addItem(cart, sakura, bolognese).orderKey).not.toBe(cart.orderKey)
+    expect(addItem(emptied, bellaPasta, bolognese).orderKey).not.toBe(cart.orderKey)
+  })
+
   it('retire le plat quand sa quantité passe à 0', () => {
     const cart = addItem(addItem(null, bellaPasta, bolognese), bellaPasta, garlicBread)
 
