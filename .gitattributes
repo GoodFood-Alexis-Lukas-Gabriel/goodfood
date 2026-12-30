@@ -5,3 +5,5 @@
 # Copied into a Linux image from the working tree (infra/jenkins/Dockerfile).
 infra/jenkins/* text eol=lf
 tests/**/*.sh text eol=lf
+# Types générés par openapi-typescript, toujours en LF : « npm run contracts:check » les compare octet par octet.
+apps/customer-web/src/api/generated/* text eol=lf

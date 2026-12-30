@@ -29,9 +29,9 @@ Windows) :
 3. Lancer la commande qu'il affiche à la fin, et garder ce terminal ouvert : GoodFood répond sur
    `http://localhost:8080`.
 
-Il n'y a pas encore de site : [montrer la connexion et la gateway](docs/login-and-gateway-demo.md) fait
-passer une première commande depuis un terminal. En cas de panne, le
-[README de Minikube](infra/minikube/README.md) dit quoi faire pour chaque message.
+Le [site client](apps/customer-web/README.md) n'est pas encore dans Minikube : il se lance à part, sur le poste. Sans
+lui, [montrer la connexion et la gateway](docs/login-and-gateway-demo.md) fait passer une première commande depuis un
+terminal. En cas de panne, le [README de Minikube](infra/minikube/README.md) dit quoi faire pour chaque message.
 
 ## Travailler avec l'IA
 
