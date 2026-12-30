@@ -56,6 +56,12 @@ spring:
               filters:
                 # Keycloak donne au site web les adresses à appeler, d'après celle qu'il lit dans l'en-tête Host.
                 - PreserveHostHeader
+            # En dernier : le site ne prend jamais une requête destinée à un service.
+            - id: customer-web
+              uri: ${CUSTOMER_WEB_URI}
+              predicates:
+                - Path=${customer-web.public-paths}
+                - Method=GET
   security:
     oauth2:
       resourceserver:
@@ -77,6 +83,12 @@ keycloak:
   # À l'essai, une requête qui relit les clés prend 16 ms en tout : 5 s laissent une large marge à un Keycloak chargé.
   # Un Keycloak muet fait ainsi attendre moins longtemps qu'un service muet (10 s).
   keys-response-timeout: 5s
+
+customer-web:
+  # Les pages du site (App.tsx) et ses fichiers, ouverts à tous en lecture. Une liste, et non « tout le reste » : un oubli
+  # est ainsi un refus, jamais une API ouverte. AccessTest vérifie que chaque page du site y est.
+  # Aucune API sous ces chemins : la gateway laisserait passer ses GET sans jeton.
+  public-paths: /,/connexion/**,/restaurants/**,/panier,/commande,/commandes/**,/assets/**,/favicon.svg
 
 server:
   port: 8080

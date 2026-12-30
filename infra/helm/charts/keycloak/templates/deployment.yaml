@@ -73,11 +73,11 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.admin.existingSecret }}
                   key: password
-            # Les trois variables que cite realm-export.json. Ne jamais mettre « optional » sur les
-            # Secrets : Keycloak garde tel quel le nom d'une variable absente, et le texte
-            # « ${DEMO_USERS_PASSWORD} » deviendrait le mot de passe des comptes.
+            # Avec KC_HOSTNAME, plus haut, les quatre variables que cite realm-export.json. Ne jamais
+            # mettre « optional » sur les Secrets : Keycloak garde tel quel le nom d'une variable
+            # absente, et le texte « ${DEMO_USERS_PASSWORD} » deviendrait le mot de passe des comptes.
             - name: WEB_ORIGIN
-              value: {{ required "global.webOrigin est obligatoire : l'adresse de l'appli web, avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.webOrigin | quote }}
+              value: {{ required "global.webOrigin est obligatoire : l'adresse du site en développement (npm run dev), avec http:// et le port. La donner dans infra/helm/values.yaml." .Values.global.webOrigin | quote }}
             - name: DEMO_USERS_PASSWORD
               valueFrom:
                 secretKeyRef:

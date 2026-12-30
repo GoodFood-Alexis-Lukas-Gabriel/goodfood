@@ -22,7 +22,7 @@ import reactor.netty.http.client.HttpClient;
 
 /**
  * Qui peut appeler la gateway : une personne avec un jeton de Keycloak, depuis le site web du projet ou hors d'un navigateur.
- * Les pages où elle obtient ce jeton sont ouvertes à tous.
+ * Les pages où elle obtient ce jeton sont ouvertes à tous, et celles du site aussi.
  * Le rôle et le propriétaire se vérifient dans les services ; seules les missions du livreur se vérifient aussi ici.
  */
 @Configuration
@@ -47,7 +47,10 @@ public class SecurityConfiguration {
 
     @Bean
     @Order(2)
-    SecurityWebFilterChain api(ServerHttpSecurity http, @Value("${WEB_ORIGIN}") String webOrigin) {
+    SecurityWebFilterChain api(
+            ServerHttpSecurity http,
+            @Value("${WEB_ORIGIN}") String webOrigin,
+            @Value("${customer-web.public-paths}") String[] webSitePaths) {
         CorsConfiguration cors = corsFor(webOrigin);
         return http
                 .authorizeExchange(exchanges -> exchanges
@@ -58,6 +61,8 @@ public class SecurityConfiguration {
                         .pathMatchers(HttpMethod.GET, "/delivery/deliveries/available", "/delivery/deliveries/mine")
                         .hasRole(COURIER)
                         .pathMatchers(HttpMethod.POST, "/delivery/deliveries/**").hasRole(COURIER)
+                        // Le site ne contient aucune donnée : c'est lui qui envoie la personne se connecter.
+                        .pathMatchers(HttpMethod.GET, webSitePaths).permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(Customizer.withDefaults())

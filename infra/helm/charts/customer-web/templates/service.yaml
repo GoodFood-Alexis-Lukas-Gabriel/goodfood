@@ -1,0 +1,15 @@
+# Dans le cluster seulement : de l'extérieur, le site ne s'ouvre que par la gateway (décision D-57 du livret Scrum).
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "customer-web.fullname" . }}
+  labels:
+    {{- include "customer-web.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "customer-web.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.port }}
+      targetPort: http

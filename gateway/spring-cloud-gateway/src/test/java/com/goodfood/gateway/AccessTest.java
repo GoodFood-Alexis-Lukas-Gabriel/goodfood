@@ -3,13 +3,19 @@ package com.goodfood.gateway;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.params.provider.Arguments.argumentSet;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.FieldSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -20,6 +26,9 @@ import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
 /** Qui passe la gateway, et qui est refusé. */
 @ExtendWith(OutputCaptureExtension.class)
 class AccessTest extends GatewayTest {
+
+    private static final Path WEB_SITE_PAGES = Path.of("../../apps/customer-web/src/App.tsx");
+    private static final Pattern PAGE_ADDRESS = Pattern.compile(" path=\"([^\"]+)\"");
 
     static final List<Arguments> REFUSED_TOKENS = List.of(
             argumentSet("expired", TestTokens.expired()),
@@ -102,6 +111,41 @@ class AccessTest extends GatewayTest {
         "POST, /payments/webhooks/other",
     })
     void nothing_else_of_payment_passes_without_token(HttpMethod method, String path) {
+        assertProblem(client.method(method).uri(path).exchange(), 401, "Authentification requise");
+    }
+
+    /** Qui recharge une page, ou colle son adresse, la demande à la gateway avant d'être connecté. */
+    @ParameterizedTest
+    @MethodSource("pagesOfTheWebSite")
+    void each_page_of_the_web_site_opens_without_token(String page) {
+        client.get().uri(page).exchange().expectStatus().isOk();
+
+        assertThat(FakeService.CUSTOMER_WEB.lastPath()).isEqualTo(page);
+    }
+
+    /** Lues dans le code du site : une page ajoutée là-bas et oubliée dans customer-web.public-paths est ainsi vue. */
+    static Stream<String> pagesOfTheWebSite() throws IOException {
+        // La seule adresse que le site écrit par une constante, rangée dans un autre fichier.
+        String code = Files.readString(WEB_SITE_PAGES).replace("path={CALLBACK_PATH}", "path=\"/connexion/retour\"");
+        assertThat(code).as("une autre page écrite par une constante, à traduire ici aussi").doesNotContain("path={");
+        List<String> pagesInTheCode = PAGE_ADDRESS.matcher(code).results()
+                .map(address -> address.group(1))
+                // Sa page « introuvable », pour toute autre adresse : la gateway, elle, refuse ce qu'elle ne connaît pas.
+                .filter(address -> !address.equals("*"))
+                .map(address -> address.replaceAll(":\\w+", "1"))
+                .toList();
+        assertThat(pagesInTheCode).as("pages trouvées dans %s", WEB_SITE_PAGES).isNotEmpty();
+        // L'accueil n'a pas d'adresse dans ce fichier.
+        return Stream.concat(Stream.of("/"), pagesInTheCode.stream());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "POST, /panier",
+        "GET,  /panier/1",
+        "GET,  /commandesx",
+    })
+    void nothing_else_of_the_web_site_passes_without_token(HttpMethod method, String path) {
         assertProblem(client.method(method).uri(path).exchange(), 401, "Authentification requise");
     }
 

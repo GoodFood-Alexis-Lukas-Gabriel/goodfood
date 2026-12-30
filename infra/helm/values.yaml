@@ -3,10 +3,11 @@
 
 # Helm donne « global » à tous les charts : ces deux adresses ne se règlent qu'ici.
 global:
-  # Celle que le navigateur et le téléphone ouvrent, connexion comprise. Keycloak l'écrit dans
+  # Celle que le navigateur et le téléphone ouvrent, site et connexion compris. Keycloak l'écrit dans
   # chaque jeton. Toujours avec le port, et sans « / » à la fin.
   publicUrl: http://localhost:8080
-  # Celle de l'appli web pendant le développement : Keycloak y renvoie après la connexion.
+  # Celle de l'appli web pendant le développement seulement (npm run dev) : Keycloak y renvoie après
+  # la connexion, et la gateway l'accepte. Le site installé ici s'ouvre par publicUrl.
   webOrigin: http://localhost:5173
 
 order-service:

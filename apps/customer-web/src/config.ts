@@ -1,16 +1,11 @@
 /**
- * Adresses que le site lit au lancement (voir env.example). Vite les écrit dans le code livré :
- * aucune n'est secrète.
+ * Adresses que le site lit au lancement. Dans le cluster, la gateway sert aussi le site : ses adresses se déduisent de
+ * celle de la page, et la même image marche partout. En développement, le site a sa propre adresse : voir env.example.
  */
-function required(name: string, value: string | undefined): string {
-  if (!value) {
-    throw new Error(`Configuration absente : définir ${name} (voir env.example).`)
-  }
-  return value
-}
+const gatewayUrl: string = import.meta.env.VITE_GATEWAY_URL || window.location.origin
 
 export const config = {
-  gatewayUrl: required('VITE_GATEWAY_URL', import.meta.env.VITE_GATEWAY_URL),
-  oidcAuthority: required('VITE_OIDC_AUTHORITY', import.meta.env.VITE_OIDC_AUTHORITY),
-  oidcClientId: required('VITE_OIDC_CLIENT_ID', import.meta.env.VITE_OIDC_CLIENT_ID),
+  gatewayUrl,
+  oidcAuthority: import.meta.env.VITE_OIDC_AUTHORITY || `${gatewayUrl}/realms/goodfood`,
+  oidcClientId: import.meta.env.VITE_OIDC_CLIENT_ID || 'goodfood-web',
 }

@@ -16,7 +16,7 @@ connexion passe par la gateway, à la même adresse que le reste de GoodFood :
 |---|---|
 | Les rôles, les comptes, et les applis qui ont le droit de connecter quelqu'un. Keycloak appelle cet ensemble un *realm* ; le nôtre s'appelle `goodfood` | [`realm-export.json`](../helm/charts/keycloak/realm-export.json), dans le chart de Keycloak : Helm ne lit pas un fichier rangé ailleurs |
 | La version de Keycloak, sa mémoire et ses sondes | [`values.yaml`](../helm/charts/keycloak/values.yaml), dans le même chart |
-| L'adresse publique de la connexion, et celle de l'appli web | `global`, dans [`infra/helm/values.yaml`](../helm/values.yaml) |
+| L'adresse publique de la connexion, et celle du site en développement | `global`, dans [`infra/helm/values.yaml`](../helm/values.yaml) |
 | Les mots de passe, et la clé qui signe les jetons | Trois Secrets du cluster, que le script tire au hasard au premier lancement |
 
 La base de Keycloak part avec son pod. Un pod neuf refait tout à partir du realm et des Secrets : un compte

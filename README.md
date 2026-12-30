@@ -26,12 +26,12 @@ Windows) :
 2. Installer GoodFood : `bash infra/minikube/deploy-goodfood.sh`. La première fois, il demande un
    [jeton GitHub](infra/minikube/README.md#le-jeton-github-au-premier-lancement), pour télécharger nos
    images.
-3. Lancer la commande qu'il affiche à la fin, et garder ce terminal ouvert : GoodFood répond sur
-   `http://localhost:8080`.
+3. Lancer la commande qu'il affiche à la fin, et garder ce terminal ouvert : le
+   [site client](apps/customer-web/README.md) s'ouvre sur `http://localhost:8080`, avec un
+   [compte de démonstration](infra/keycloak/README.md#les-comptes-de-démonstration).
 
-Le [site client](apps/customer-web/README.md) n'est pas encore dans Minikube : il se lance à part, sur le poste. Sans
-lui, [montrer la connexion et la gateway](docs/login-and-gateway-demo.md) fait passer une première commande depuis un
-terminal. En cas de panne, le [README de Minikube](infra/minikube/README.md) dit quoi faire pour chaque message.
+[Montrer la connexion et la gateway](docs/login-and-gateway-demo.md) fait passer une commande depuis un terminal, sans
+le site. En cas de panne, le [README de Minikube](infra/minikube/README.md) dit quoi faire pour chaque message.
 
 ## Travailler avec l'IA
 

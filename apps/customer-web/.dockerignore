@@ -1,0 +1,13 @@
+# Seul ce que le Dockerfile copie entre dans l'image. Un .env.local du poste, que Vite lirait, reste dehors.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig*.json
+!nginx.conf
+!public/
+!src/
+src/test/
+src/**/*.test.ts
+src/**/*.test.tsx
