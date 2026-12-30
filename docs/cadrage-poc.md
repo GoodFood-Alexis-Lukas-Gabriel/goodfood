@@ -96,7 +96,7 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 
 1. Répartition des cinq services obligatoires : décidée le 18/12/2026, et le 23/12/2026 pour la Saga (livret Scrum, D-01).
 2. Choix du runtime Jakarta EE : sans objet depuis le passage à Python (Django) (livret Scrum, D-09).
-3. Répartition des applications React Web et React Native : décidée le 23/12/2026 (livret Scrum, D-03).
+3. Répartition de l'application web et de l'application mobile : décidée le 23/12/2026 (livret Scrum, D-03).
 4. Technologie temps réel de Delivery Service : SSE, avec repli par polling, décidé le 23/12/2026 (livret Scrum, D-04).
 5. Provider d'itinéraire simulé : un trajet fixe à Lille, décidé le 23/12/2026 (livret Scrum, D-05).
 6. Responsable de RabbitMQ et des contrats AsyncAPI : décidé le 23/12/2026 (livret Scrum, D-06).
@@ -126,7 +126,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 - **Clés** : celles du projet Jira `GF`, reportées ici le 13/12/2026 à la place des clés indicatives d'origine, groupées par Epic (`GF-2xx` = EP-02…).
 - **Types** : `Story` (valeur démontrable), `Task` (travail technique sans démo directe), `Spike` (décision à instruire, boîte de temps).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
-- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Premier libre` = au premier qui a fini ses tickets (livret Scrum, D-03) · `Équipe` = responsabilité partagée.
+- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Équipe` = responsabilité partagée.
 - **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`.
 - **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service ne passe à `Terminé` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
@@ -142,7 +142,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-05 | Payment | Lukas | 10 | 1 → 3 |
 | EP-06 | Delivery | Lukas | 13,5 | 0 → 3 |
 | EP-07 | Web Client | Alexis | 7,5 | 1 → 3 |
-| EP-08 | Mobile Livreur | Premier libre | 8,5 | 0 → 3 |
+| EP-08 | Mobile Livreur | Gabriel | 8,5 | 0 → 3 |
 | EP-09 | Notification bonus | SB | 4,5 | 3 |
 | EP-10 | Plateforme | SB | 9 | 0 → 4 |
 | EP-11 | Qualité et sécurité | Équipe | 12,5 | 0 → 4 |
@@ -312,19 +312,19 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 
 ### 7.11 EP-08 — Mobile Livreur
 
-- **Objectif** : application React Native/Expo permettant de récupérer une mission, suivre un itinéraire, émettre des positions GPS et confirmer la livraison.
-- **Resp.** : Premier libre · **Stack** : `mobile` · **Dépend de** : GF-51, GF-52, GF-54, GF-29.
+- **Objectif** : application Android installée, faite avec Capacitor et React (livret Scrum, D-60), permettant de récupérer une mission, suivre un itinéraire, émettre des positions GPS et confirmer la livraison.
+- **Resp.** : Gabriel (D-03) · **Stack** : `mobile` · **Dépend de** : GF-51, GF-52, GF-54, GF-29.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
-| GF-58 | Spike | Valider l'approche mobile (React Native/Expo) avec l'intervenant | 0,5 | — | 0 | mobile |
+| GF-58 | Spike | Valider l'approche mobile (Capacitor, D-60) avec l'intervenant | 0,5 | — | 0 | mobile |
 | GF-59 | Story | Construire le parcours livreur minimal | 6 | GF-51, GF-52, GF-29 | 2 → 3 | mobile |
 | GF-60 | Task | Tester et préparer la démonstration mobile | 2 | GF-59, GF-54 | 3 | mobile |
 
 **Critères d'acceptation**
 
-- GF-58 — décision tracée : Expo confirmé (ou alternative validée) ; une simple page responsive n'est **pas** retenue sans validation explicite.
-- GF-59 — app RN/Expo : connexion livreur, liste des missions disponibles, détail d'une mission, acceptation, bouton de récupération, affichage de l'itinéraire, émission réelle ou simulée des positions GPS, affichage de la progression, bouton de confirmation de livraison, gestion de la perte de connexion. Le livreur récupère une commande créée depuis le web ; une mission ne peut être acceptée qu'une fois ; le déplacement est visible côté client ; le livreur peut clôturer la livraison.
+- GF-58 — décision tracée : Capacitor à la place d'Expo (D-60), à faire valider par l'intervenant ; une simple page responsive n'est **pas** retenue sans validation explicite.
+- GF-59 — app Android (Capacitor) : connexion livreur, liste des missions disponibles, détail d'une mission, acceptation, bouton de récupération, affichage de l'itinéraire, émission réelle ou simulée des positions GPS, affichage de la progression, bouton de confirmation de livraison, gestion de la perte de connexion. Le livreur récupère une commande créée depuis le web ; une mission ne peut être acceptée qu'une fois ; le déplacement est visible côté client ; le livreur peut clôturer la livraison.
 - GF-60 — test sur émulateur ou appareil physique ; validation du GPS simulé, de l'authentification, des changements de statut ; appareil/émulateur de secours prêt ; documentation de lancement.
 
 ### 7.12 EP-09 — Notification bonus

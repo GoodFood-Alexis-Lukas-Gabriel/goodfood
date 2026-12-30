@@ -1,6 +1,6 @@
 # courier-mobile
 
-Application mobile livreur React Native / Expo (missions, itinéraire, GPS, confirmation).
+Application mobile du livreur (missions, itinéraire, GPS, confirmation) : une appli Android, faite avec Capacitor et React. Pourquoi : [livret Scrum](../../docs/livret-scrum.md), D-60. Ce qu'elle doit respecter : [recherche](../../docs/recherches/mobile-app-stack.md).
 
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 

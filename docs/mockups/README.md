@@ -34,4 +34,4 @@ Sans maquette, à concevoir : la connexion (étape 1), les erreurs et les charge
 - **Perte de connexion** (étape 11) : aucun écran.
 - **Absents du plan** : les gains, l'historique, la signature ou le code du client, le signalement d'un problème.
 - **Connexion** : l'adresse et le mot de passe affichés sont inventés. Dans le POC, c'est Keycloak qui gère les identités.
-- **HTML** : il sert à regarder et à cliquer. L'application est en React Native, qui n'affiche pas ces pages : les écrans sont à réécrire.
+- **HTML** : il sert à regarder et à cliquer. Les écrans de l'application sont à réécrire en React ([livret](../livret-scrum.md), D-60).

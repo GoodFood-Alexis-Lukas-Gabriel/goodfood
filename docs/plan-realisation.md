@@ -59,7 +59,7 @@ Elle couvre :
 - ASP.NET Core/C# ;
 - les cinq microservices obligatoires ;
 - l'application web React ;
-- l'application mobile React Native/Expo ;
+- l'application mobile du livreur (Capacitor et React, D-60) ;
 - les travaux transverses qui ne sont pas déjà attribués au développeur Spring
   Boot.
 
@@ -409,7 +409,7 @@ Sous-tâches :
 
 Sous-tâches :
 
-1. créer l'application React Native/Expo ;
+1. créer l'application (Capacitor et React, D-60) ;
 2. écran de connexion livreur ;
 3. liste des missions disponibles ;
 4. détail d'une mission ;

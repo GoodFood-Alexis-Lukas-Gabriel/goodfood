@@ -886,7 +886,7 @@ Quatre pièges vus pendant ces essais :
 |---|---|
 | WebFlux ou WebMVC | WebFlux (§2) |
 | Jeton pour les tests après déploiement (RES-4, ZAP) | un troisième client, confidentiel ou avec `directAccessGrantsEnabled`, réservé au test ; les clients web et mobile gardent PKCE seul |
-| Mobile | « development build » Expo, pas Expo Go |
+| Mobile | « development build » Expo, pas Expo Go. Dépassé depuis le 30/12 : l'appli est faite avec Capacitor ([recherche](mobile-app-stack.md)) |
 | Sonar | option 1, tests et couverture compris, puis 2 (§8) |
 | Canal temps réel de Delivery | SSE ou relecture périodique, plutôt que WebSocket (§6) ; à fixer avec son auteur |
 
