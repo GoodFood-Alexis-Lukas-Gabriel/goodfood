@@ -37,7 +37,7 @@ Les Epics minimales sont :
 | EP-05 Payment | Stripe Sandbox et Mock | Lukas (D-01) |
 | EP-06 Delivery | Mission, GPS, MongoDB et temps réel | Lukas (D-01) |
 | EP-07 Web Client | Parcours de commande React | Alexis (D-03) |
-| EP-08 Mobile Livreur | Mission, itinéraire et livraison | Au premier qui a fini ses tickets (D-03) |
+| EP-08 Mobile Livreur | Mission, itinéraire et livraison | Gabriel (D-03) |
 | EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |
 | EP-10 Plateforme | Minikube, Helm et GitHub Actions | Développeur Spring Boot |
 | EP-11 Qualité et sécurité | Sonar, tests et scans | Responsabilité partagée |
