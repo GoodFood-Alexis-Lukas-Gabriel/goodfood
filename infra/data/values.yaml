@@ -28,7 +28,7 @@ mongodb:
   name: delivery-mongodb
   # Nom de la base et du compte.
   database: deliveries
-  image: mongo:8.0.40
+  image: mongo:9.0.9
   # Taille de son disque.
   storage: 1Gi
   resources:
