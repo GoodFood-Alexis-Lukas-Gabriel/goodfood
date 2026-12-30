@@ -1,4 +1,4 @@
-# Valeurs par défaut du chart des bases, de RabbitMQ et de Redis.
+# Valeurs par défaut du chart des bases (PostgreSQL et MongoDB), de RabbitMQ et de Redis.
 
 # Une instance PostgreSQL par ligne :
 #   <nom du Secret et du Service>: <nom de la base et du compte>
@@ -21,6 +21,24 @@ postgresql:
     limits:
       cpu: 500m
       memory: 256Mi
+
+# La base de Delivery, seul service sur MongoDB.
+mongodb:
+  # Nom du Secret et du Service, que lit le chart de Delivery (mongodb.existingSecret).
+  name: delivery-mongodb
+  # Nom de la base et du compte.
+  database: deliveries
+  image: mongo:8.0.40
+  # Taille de son disque.
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      # MongoDB prend jusqu'à 256 Mio pour son seul cache.
+      memory: 512Mi
 
 # Le cache de Catalog. Sans disque : redémarré, il est vide.
 redis:
@@ -95,3 +113,8 @@ rabbitmq:
       configure: '^(goodfood\.(events|commands|dlx)|saga-orchestrator\.events(\.retry|\.dlq)?)$'
       write: '^(amq\.default|goodfood\.(commands|dlx)|saga-orchestrator\.events(\.dlq)?)$'
       read: '^(goodfood\.(events|dlx)|saga-orchestrator\.events(\.retry)?)$'
+    delivery-service:
+      secret: delivery-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|delivery-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|delivery-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|delivery-service\.commands(\.retry)?)$'

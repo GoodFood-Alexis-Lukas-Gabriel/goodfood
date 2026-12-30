@@ -343,7 +343,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 | Une cliente débitée dont la livraison n'a pas pu être créée attend d'être remboursée à la main, sans être prévenue (partie d'APP-11, acceptée le 23/12) | Le cadrage (GF-42) et l'[architecture](architecture-technique.md) (§4) demandent une intervention manuelle, pas un remboursement automatique (D-23 et D-24 du [livret](livret-scrum.md#5-décisions-déquipe)) | Le remboursement automatique (GF-104), à avancer si Delivery refuse des adresses hors zone |
 | Le livreur confirme la livraison sans être à l'adresse | Le cadrage demande un bouton de confirmation de livraison (GF-59), sans preuve de livraison | Passage en production |
 | La cliente annule sa commande après le prélèvement | Le parcours minimal ([architecture](architecture-technique.md), §3) n'a pas d'annulation par la cliente | Une annulation ajoutée au parcours |
-| Positions GPS gardées sans limite de durée, ou encore envoyées après la fin de la mission | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe ni durée de conservation ni arrêt de la collecte. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
+| Positions GPS gardées sans limite de durée | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe pas de durée de conservation. Une position envoyée après la fin de la mission est refusée. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
 | Prix, devise ou TVA propres à chaque pays (France, Belgique, Luxembourg) | Un seul catalogue de démonstration préchargé (§3.1) | Plusieurs pays servis |
 | Un compte créé par inscription reçoit un rôle de trop (ancien AUTH-3) | Pas d'inscription : les comptes sont ceux du realm de démonstration (`demo-client`, `demo-livreur`, `demo-admin`, GF-30), et Customer Service est hors POC (§4) | Une inscription ouverte aux clients |
 | Un service compromis publie dans la file d'un autre, reçoit une copie de ses commandes, ou supprime un échange commun (partie retirée d'ISOL-1) | Le cadrage demande un compte par service pour PostgreSQL seulement (GF-72). RabbitMQ a quand même un compte par service, limité à ses files et aux échanges communs (GF-65, D-37) ; l'échange par défaut laisse encore publier dans toute file, le droit de lire `goodfood.commands` laisse recevoir une copie des commandes d'un autre, et le droit de créer un échange laisse aussi le supprimer | Passage en production |
@@ -589,11 +589,10 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Cas : Léa change l'identifiant de commande dans l'abonnement du canal temps
   réel et voit le livreur de Marc approcher de chez lui ; ou son jeton expire
   pendant le suivi et la connexion reste ouverte.
-- Probabilité 1 : la gateway, qui route le WebSocket (architecture §1), refuse
+- Probabilité 1 : la gateway, qui route le flux SSE (architecture §1), refuse
   d'office une connexion sans jeton une fois réglée. Changer l'abonnement d'un
   canal temps réel demande bien plus qu'un numéro dans une URL (AUTH-2) :
-  quasi aucun utilisateur n'y pensera. La technologie temps réel reste à
-  choisir.
+  quasi aucun utilisateur n'y pensera.
 - Impact 2 : une seule livraison vue par une autre personne, vite réglé, comme
   AUTH-2 ; le jeton expiré ne montre que sa propre livraison (impact 1). Il
   monterait à 3 si le canal diffusait toutes les positions à tous les abonnés.

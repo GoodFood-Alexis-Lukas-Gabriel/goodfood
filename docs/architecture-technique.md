@@ -6,11 +6,11 @@ Ces composants ne sont pas comptés comme microservices métier :
 
 | Composant | Rôle | Attribution |
 |---|---|---|
-| Spring Cloud Gateway | Routage, CORS, validation des JWT, corrélation des requêtes et routage WebSocket | Développeur Spring Boot |
+| Spring Cloud Gateway | Routage, CORS, validation des JWT, corrélation des requêtes et routage du flux temps réel (SSE, [livret](livret-scrum.md), D-04) | Développeur Spring Boot |
 | Keycloak | Gestion des utilisateurs, mots de passe, rôles et tokens OIDC/JWT | Développeur Spring Boot |
 | RabbitMQ | Échanges asynchrones et commandes de la Saga | Contrats : Alexis ; installation : développeur Spring Boot ([livret](livret-scrum.md), D-06) |
 | PostgreSQL | Données relationnelles isolées logiquement par service | Installation, avec les bases de Catalog et d'Order : développeur Spring Boot (GF-65) ; remise à zéro et sauvegarde : Alexis (GF-72) |
-| MongoDB | Missions et historique des positions GPS | Avec Delivery Service ; installation : Alexis (GF-72) |
+| MongoDB | Missions et historique des positions GPS | Installation, avec Delivery Service : Lukas (GF-55) ; remise à zéro et sauvegarde : Alexis (GF-72) |
 | Redis | Cache de Catalog, vide à chaque démarrage | Installation : développeur Spring Boot (GF-105) ; code du cache : Alexis (GF-106). [Livret](livret-scrum.md), D-51 et D-54 |
 | Minikube | Cluster Kubernetes local | Développeur Spring Boot |
 | Helm | Installation reproductible dans Minikube | Développeur Spring Boot |

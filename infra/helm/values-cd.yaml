@@ -32,6 +32,11 @@ payment-service:
     requests:
       cpu: 25m
 
+delivery-service:
+  resources:
+    requests:
+      cpu: 25m
+
 saga-orchestrator:
   resources:
     requests:
