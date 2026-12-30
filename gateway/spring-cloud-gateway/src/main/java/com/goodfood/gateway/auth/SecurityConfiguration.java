@@ -7,31 +7,63 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.security.oauth2.server.resource.autoconfigure.reactive.JwkSetUriReactiveJwtDecoderBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
 import reactor.netty.http.client.HttpClient;
 
-/** Qui peut appeler la gateway : une personne avec un jeton de Keycloak, depuis le site web du projet ou hors d'un navigateur. */
+/**
+ * Qui peut appeler la gateway : une personne avec un jeton de Keycloak, depuis le site web du projet ou hors d'un navigateur.
+ * Les pages où elle obtient ce jeton sont ouvertes à tous.
+ * Le rôle et le propriétaire se vérifient dans les services ; seules les missions du livreur se vérifient aussi ici.
+ */
 @Configuration
 public class SecurityConfiguration {
 
+    private static final String COURIER = "COURIER";
+
+    /** Tout passe, sans contrôle ni en-tête de sécurité ajouté : Keycloak protège lui-même ses pages. */
     @Bean
+    @Order(1) // Avant l'API, qui prend tous les autres chemins.
+    SecurityWebFilterChain keycloakPages(
+            ServerHttpSecurity http, @Value("${keycloak.public-paths}") String[] publicPaths) {
+        return http
+                .securityMatcher(ServerWebExchangeMatchers.pathMatchers(publicPaths))
+                .authorizeExchange(exchanges -> exchanges.anyExchange().permitAll())
+                // Le navigateur envoie le formulaire de connexion avec « Origin: null » : le CORS de l'API le refuserait.
+                .cors(ServerHttpSecurity.CorsSpec::disable)
+                .csrf(ServerHttpSecurity.CsrfSpec::disable)
+                .headers(ServerHttpSecurity.HeaderSpec::disable)
+                .build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityWebFilterChain api(ServerHttpSecurity http, @Value("${WEB_ORIGIN}") String webOrigin) {
         CorsConfiguration cors = corsFor(webOrigin);
         return http
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/livez", "/readyz", "/actuator/health/**", "/actuator/prometheus").permitAll()
+                        // Stripe n'a pas de jeton : Payment vérifie la signature de chaque webhook.
+                        .pathMatchers(HttpMethod.POST, "/payments/webhooks/stripe").permitAll()
+                        // Les missions du livreur. Delivery revérifie le rôle, puis que la mission est la sienne.
+                        .pathMatchers(HttpMethod.GET, "/delivery/deliveries/available", "/delivery/deliveries/mine")
+                        .hasRole(COURIER)
+                        .pathMatchers(HttpMethod.POST, "/delivery/deliveries/**").hasRole(COURIER)
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .jwt(Customizer.withDefaults())
                         // Un refus repart comme une erreur : ProblemDetailsErrorHandler écrit la réponse.
-                        .authenticationEntryPoint((exchange, refusal) -> Mono.error(refusal)))
+                        .authenticationEntryPoint((exchange, refusal) -> Mono.error(refusal))
+                        .accessDeniedHandler((exchange, refusal) -> Mono.error(refusal)))
                 // Réglé ici plutôt que par un bean CorsConfigurationSource, que Spring donne d'office à chaque chaîne.
                 .cors(spec -> spec.configurationSource(exchange -> cors))
                 // Le jeton est dans un en-tête, pas dans un cookie : un autre site ne peut pas le faire envoyer.

@@ -16,7 +16,7 @@ Le développeur Spring Boot prend en charge uniquement :
 - charts Helm ;
 - GitHub Actions ;
 - déploiement automatisé dans Minikube ;
-- installation de RabbitMQ (D-06, §2.1) et des bases de Catalog et d'Order ;
+- installation de RabbitMQ (D-06, §2.1), des bases de Catalog et d'Order, et de Redis (D-51) ;
 - configuration du HPA et de Metrics Server ;
 - gestion des secrets nécessaires à Keycloak, Mailjet et Stripe.
 

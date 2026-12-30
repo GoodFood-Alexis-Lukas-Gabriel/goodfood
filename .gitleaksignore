@@ -1,6 +1,12 @@
 # Constats de Gitleaks reconnus comme faux positifs, un par ligne, sous la forme
 # de leur empreinte (commit:fichier:règle:ligne). Chaque empreinte garde sa raison
 # juste au-dessus. Décision : docs/consignes-et-decisions.md, « Faux positif de Gitleaks ».
+#
+# Pour un faux positif qui va entrer dans dev, écrire fichier:règle:ligne, sans le commit :
+# la fusion en squash crée un autre commit, et l'empreinte complète ne marcherait plus. Le
+# contrôle secrets serait alors rouge sur toutes les PR, car il relit tout dev. La ligne
+# est celle du fichier à la fin de la PR. Si elle a bougé depuis le commit signalé,
+# écrire aussi l'ancienne : la PR relit ses propres commits, dev n'en voit que le résultat.
 
 # 20/12/2026 : exemple d'en-tête « Idempotency-Key: <UUID> » dans le README d'Order,
 # section « Créer une commande » (commit du 18/12/2026, GF-38). Ce n'est pas un secret :

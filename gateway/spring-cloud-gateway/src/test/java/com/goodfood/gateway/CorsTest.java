@@ -1,5 +1,6 @@
 package com.goodfood.gateway;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS;
 import static org.springframework.http.HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS;
 import static org.springframework.http.HttpHeaders.ACCESS_CONTROL_ALLOW_METHODS;
@@ -13,6 +14,7 @@ import static org.springframework.http.HttpHeaders.ORIGIN;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
 
 /** Quel site web peut appeler la gateway depuis un navigateur. */
 class CorsTest extends GatewayTest {
@@ -52,6 +54,16 @@ class CorsTest extends GatewayTest {
                 .expectHeader().doesNotExist(ACCESS_CONTROL_ALLOW_ORIGIN);
     }
 
+    /** Si la gateway croyait cet en-tête, elle prendrait le site inconnu pour elle-même. */
+    @Test
+    void a_forwarded_host_does_not_let_an_unknown_origin_in() {
+        client.get().uri("/orders/1")
+                .header(ORIGIN, "http://unknown.example")
+                .header("X-Forwarded-Host", "unknown.example")
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
     /**
      * Sans cet en-tête, le navigateur cache la réponse au site web, qui ne sait pas qu'il doit reconnecter la personne.
      * Deux cas, car Spring Security refuse par deux chemins : pas de jeton, puis un jeton illisible.
@@ -64,6 +76,30 @@ class CorsTest extends GatewayTest {
                 .header(AUTHORIZATION, authorization)
                 .exchange()
                 .expectStatus().isUnauthorized()
+                .expectHeader().valueEquals(ACCESS_CONTROL_ALLOW_ORIGIN, WEB_ORIGIN);
+    }
+
+    /** La page de connexion de Keycloak demande au navigateur de taire son adresse : son formulaire part ainsi. */
+    @Test
+    void a_form_with_a_null_origin_reaches_keycloak() {
+        String form = "/realms/goodfood/login-actions/authenticate";
+
+        client.post().uri(form)
+                .header(ORIGIN, "null")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .exchange()
+                .expectStatus().isOk();
+
+        assertThat(FakeService.KEYCLOAK.lastPath()).isEqualTo(form);
+    }
+
+    /** En double, le navigateur refuserait la réponse : le site web n'aurait jamais son jeton. */
+    @Test
+    void a_cors_header_from_keycloak_comes_out_once() {
+        client.post().uri("/realms/goodfood/protocol/openid-connect/token")
+                .header(ORIGIN, WEB_ORIGIN)
+                .exchange()
+                .expectStatus().isOk()
                 .expectHeader().valueEquals(ACCESS_CONTROL_ALLOW_ORIGIN, WEB_ORIGIN);
     }
 }

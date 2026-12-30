@@ -1,0 +1,35 @@
+# Configuration de Jenkins, lue à chaque démarrage par le greffon
+# configuration-as-code : rien ne se règle à la main dans l'interface.
+jenkins:
+  # Un build à la fois : les plafonds de mémoire de compose.yaml sont comptés pour un.
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          # Lu dans /run/secrets/JENKINS_ADMIN_PASSWORD (compose.yaml, « secrets »).
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+
+jobs:
+  # Un job qui suit le dépôt monté : une page par branche qui a un Jenkinsfile. Il
+  # cherche les nouveaux commits chaque minute, car personne ne le prévient.
+  - script: |
+      multibranchPipelineJob('goodfood') {
+        branchSources {
+          git {
+            id('goodfood')
+            remote('file://${REPO_MOUNT}')
+            includes('dev *GF-98*')
+          }
+        }
+        factory {
+          workflowBranchProjectFactory { scriptPath('infra/jenkins/Jenkinsfile') }
+        }
+        triggers {
+          periodicFolderTrigger { interval('1m') }
+        }
+      }

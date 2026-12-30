@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/initiate-payment.v1.schema.json",
+  "title": "InitiatePayment v1",
+  "description": "Commande envoyée par la Saga à Payment Service pour payer une commande. Aucune donnée de carte n'y figure.",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "InitiatePayment"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "amount",
+            "currency"
+          ],
+          "properties": {
+            "amount": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Montant TTC à payer, en euros, deux décimales : le totalAmount d'OrderPlaced."
+            },
+            "currency": {
+              "const": "EUR"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

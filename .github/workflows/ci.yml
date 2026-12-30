@@ -25,7 +25,7 @@ jobs:
       modules: ${{ steps.scan.outputs.modules }}
       count: ${{ steps.scan.outputs.count }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
       - id: scan
         run: |
           modules="$(bash .github/scripts/detect-modules.sh)"
@@ -41,7 +41,7 @@ jobs:
     name: charts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Read cluster settings
         id: cluster-settings
@@ -49,7 +49,7 @@ jobs:
           source infra/minikube/cluster-settings.sh
           echo "helm-version=$GOODFOOD_HELM_VERSION" >> "$GITHUB_OUTPUT"
 
-      - uses: azure/setup-helm@v4.3.1
+      - uses: azure/setup-helm@v5.1.0
         with:
           version: ${{ steps.cluster-settings.outputs.helm-version }}
 
@@ -60,9 +60,14 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
           source infra/minikube/cluster-settings.sh
-          helm lint --strict infra/data infra/helm/charts/*/
+          helm lint --strict infra/data infra/monitoring infra/helm/charts/*/
           helm template "$GOODFOOD_DATA_RELEASE" infra/data -f infra/data/values-cd.yaml > /dev/null
           helm template "$GOODFOOD_RELEASE" infra/helm -f infra/helm/values-cd.yaml > /dev/null
+          helm template "$GOODFOOD_MONITORING_RELEASE" infra/monitoring > /dev/null
+
+      # Helm copies these files into the cluster without reading them.
+      - name: Check the Prometheus alerts and the Grafana dashboard
+        run: bash infra/monitoring/check-files.sh
 
   build:
     name: build (${{ matrix.module.name }})
@@ -74,7 +79,7 @@ jobs:
       matrix:
         module: ${{ fromJson(needs.detect.outputs.modules) }}
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 21
         if: matrix.module.type == 'maven' || matrix.module.type == 'gradle'
@@ -83,6 +88,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # One cache per module. With a shared key, only the first job to finish saves
+          # its packages, and the others download theirs from Maven Central at every run.
+          cache-dependency-path: |
+            ${{ matrix.module.path }}/pom.xml
+            ${{ matrix.module.path }}/build.gradle*
 
       # The SDK version is defined once, in the module's global.json (required for .NET modules).
       - name: Set up .NET (module global.json)
@@ -103,55 +113,59 @@ jobs:
         if: matrix.module.type == 'python'
         run: pipx install uv==0.12.15
 
+      # Jenkins runs the same script (infra/jenkins/Jenkinsfile).
       - name: Build & test
-        working-directory: ${{ matrix.module.path }}
-        run: |
-          set -euxo pipefail
-          case "${{ matrix.module.type }}" in
-            maven)
-              mvn -B --no-transfer-progress verify ;;
-            gradle)
-              chmod +x ./gradlew && ./gradlew --no-daemon build ;;
-            dotnet)
-              dotnet restore
-              dotnet build --no-restore -c Release
-              dotnet test --no-build -c Release --logger "trx;LogFileName=test-results.trx" --results-directory TestResults ;;
-            node)
-              npm ci
-              npm run lint --if-present
-              npm test --if-present
-              npm run build --if-present ;;
-            python)
-              # --no-build: never run a dependency's setup script, only install prebuilt wheels.
-              uv sync --locked --no-build
-              uv run --locked --no-build ruff check .
-              uv run --locked --no-build pytest --junitxml=test-results/pytest.xml ;;
-          esac
+        run: bash .github/scripts/build-and-test.sh "${{ matrix.module.path }}" "${{ matrix.module.type }}"
 
+      # The next step only reads JUnit XML, and `dotnet test` writes TRX.
+      # Skipped when the build failed before the tests: there is no TRX file to convert.
+      - name: Convert .NET test results to JUnit
+        if: always() && hashFiles(format('{0}/TestResults/*.trx', matrix.module.path)) != ''
+        run: |
+          dotnet tool install trx2junit --version 2.1.0 --tool-path "$RUNNER_TEMP/dotnet-tools"
+          "$RUNNER_TEMP/dotnet-tools/trx2junit" "${{ matrix.module.path }}"/TestResults/*.trx
+
+      # annotate_only: the results go to the run's summary and failures to its annotations.
+      # A check of its own would need `checks: write`, and this job runs third-party code
+      # (dependencies, build plugins) that could then forge a green `secrets` or `ci-gate`.
       - name: Publish test report
         if: always()
-        uses: mikepenz/action-junit-report@v4.3.1
+        uses: mikepenz/action-junit-report@v6.7.1
         with:
           check_name: tests (${{ matrix.module.name }})
+          annotate_only: true
+          detailed_summary: true
+          failed_summary_logs: true
+          verbose_summary: false
           require_tests: false
           fail_on_failure: true
-          report_paths: |
-            ${{ matrix.module.path }}/**/surefire-reports/TEST-*.xml
-            ${{ matrix.module.path }}/**/test-results/**/*.xml
-            ${{ matrix.module.path }}/**/build/test-results/**/*.xml
+          # One pattern: with several, the action writes one summary line for each.
+          report_paths: ${{ matrix.module.path }}/**/{surefire-reports/TEST-*.xml,test-results/**/*.xml,TestResults/*.xml}
 
       - name: Upload test & coverage artifacts
         if: always()
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: test-output-${{ matrix.module.name }}
           path: |
             ${{ matrix.module.path }}/**/surefire-reports/**
             ${{ matrix.module.path }}/**/TestResults/**
+            ${{ matrix.module.path }}/**/test-results/**
             ${{ matrix.module.path }}/**/coverage/**
             ${{ matrix.module.path }}/**/target/site/jacoco/**
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 90
+
+  sonar:
+    needs: [detect, build]
+    # Runs without any module too, but not after failed tests: their coverage would be wrong.
+    if: >-
+      !cancelled() && needs.detect.result == 'success' && needs.build.result != 'failure'
+      && (github.base_ref == 'dev' || github.ref == 'refs/heads/dev')
+    uses: ./.github/workflows/sonar.yml
+    # Only the secret it needs, not `inherit`: the other secrets stay out of reach of its actions.
+    secrets:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   ci-gate:
     # Single status check to require in the branch protection ruleset.

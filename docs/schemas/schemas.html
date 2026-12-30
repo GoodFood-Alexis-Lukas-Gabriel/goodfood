@@ -21,13 +21,13 @@
       <use href="#shield" x="810" y="1021"/><text class="key" x="858" y="1050">contrôle de sécurité</text>
       <rect class="box planned" x="1146" y="1017" width="130" height="48" rx="10"/>
       <rect class="box planned-tag" x="1158" y="1022" width="106" height="38" rx="19"/><text class="planned-word" x="1211" y="1050">prévu</text>
-      <text class="key" x="1292" y="1050">décidé, pas encore exécuté (au 22/12/2026)</text>
+      <text class="key" x="1292" y="1050">décidé, pas encore exécuté (au 28/12/2026)</text>
     </g>
   </defs>
 </svg>
 <main>
   <h1>Schémas de la soutenance</h1>
-  <p class="meta">État du dépôt au 22/12/2026. Trait plein : a déjà tourné chez nous. Pointillés et « prévu » : décidé, pas encore exécuté à cette date.</p>
+  <p class="meta">État du dépôt au 28/12/2026. Trait plein : a déjà tourné chez nous. Pointillés et « prévu » : décidé, pas encore exécuté à cette date.</p>
   <p class="meta">Chaque schéma a ses notes, avec l'explication à dire, les questions probables et les preuves :</p>
   <ul class="meta">
     <li><a href="#devsecops-lifecycle">Cycle de vie DevSecOps</a>, notes : <a href="devsecops-lifecycle.md">devsecops-lifecycle.md</a></li>
@@ -119,21 +119,19 @@
         <text class="small" x="66" y="235">Tests 401/403, Quality Gate</text>
       </g>
       <g transform="translate(1438 722)">
-        <rect class="box planned" width="444" height="270" rx="14"/>
+        <rect class="box" width="444" height="270" rx="14"/>
         <text class="name" x="20" y="50">Publier</text>
-        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
         <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps</text>
-        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
         <use href="#shield" x="20" y="124"/>
         <text x="66" y="151">Image scannée<tspan x="66" dy="38">avant tout déploiement</tspan></text>
         <text class="small" x="66" y="235">Trivy, registre GHCR</text>
       </g>
       <g transform="translate(972 722)">
-        <rect class="box planned" width="444" height="270" rx="14"/>
+        <rect class="box" width="444" height="270" rx="14"/>
         <text class="name" x="20" y="50">Déployer</text>
-        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
         <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, puis MOA</text>
-        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
         <use href="#shield" x="20" y="124"/>
         <text x="66" y="151">Secrets hors de Git,<tspan x="66" dy="38">pods sans droits root</tspan></text>
         <text class="small" x="66" y="235">Helm sur Minikube</text>
@@ -148,13 +146,12 @@
         <text class="small" x="66" y="235">Trivy planifié, Dependabot</text>
       </g>
       <g transform="translate(40 722)">
-        <rect class="box planned" width="444" height="270" rx="14"/>
+        <rect class="box" width="444" height="270" rx="14"/>
         <text class="name" x="20" y="50">Surveiller</text>
-        <rect class="box planned-tag" x="326" y="14" width="106" height="40" rx="20"/><text class="planned-word" x="379" y="43">prévu</text>
         <use href="#person" x="22" y="69"/><text x="62" y="95">DevOps, sécurité</text>
-        <rect class="box security planned" x="12" y="112" width="420" height="146" rx="10"/>
+        <rect class="box security" x="12" y="112" width="420" height="146" rx="10"/>
         <use href="#shield" x="20" y="124"/>
-        <text x="66" y="151">Alerte en cas d'incident,<tspan x="66" dy="38">actions sensibles tracées</tspan></text>
+        <text x="66" y="151">Alerte en cas d'incident,<tspan x="66" dy="38">sur un tableau de bord</tspan></text>
         <text class="small" x="66" y="235">Prometheus, Grafana</text>
       </g>
 
@@ -179,7 +176,7 @@
       <text class="strong end" x="322" y="196">Control plane</text><text class="end" x="322" y="238">il décide</text>
       <path class="zone" d="M340 598H1538V992H340V724H92A8 8 0 0 1 84 716V620A8 8 0 0 1 92 612H340Z"/>
       <text class="strong end" x="322" y="658">Worker</text><text class="end" x="322" y="700">il exécute</text>
-      <rect class="planned-area" x="348" y="798" width="1182" height="188" rx="12"/>
+      <rect class="box" x="348" y="798" width="1182" height="188" rx="12"/>
 
       <!-- Le chemin d'une mise à jour, étapes 1 à 6. -->
       <path class="edge flow" marker-end="url(#tip-flow)" d="M256 490H326"/>
@@ -206,11 +203,10 @@
       <circle class="box step" cx="1182" cy="573" r="25"/><text class="number" x="1182" y="585">6</text>
 
       <g transform="translate(40 396)">
-        <rect class="box planned" width="214" height="188" rx="12"/>
-        <use href="#person" x="16" y="15"/><text class="strong" x="54" y="42">DevOps</text>
-        <text class="aside" x="14" y="83">helm upgrade</text>
-        <text class="strong" x="14" y="126">Order v2</text>
-        <rect class="box planned-tag" x="14" y="140" width="106" height="38" rx="19"/><text class="planned-word" x="67" y="168">prévu</text>
+        <rect class="box" width="214" height="188" rx="12"/>
+        <use href="#person" x="16" y="29"/><text class="strong" x="54" y="56">DevOps</text>
+        <text class="aside" x="14" y="103">helm upgrade</text>
+        <text class="strong" x="14" y="150">Order v2</text>
       </g>
 
       <g transform="translate(350 150)">
@@ -226,9 +222,8 @@
         <rect class="box" width="378" height="230" rx="12"/>
         <text class="part" x="18" y="40">Controller Manager</text>
         <text x="18" y="85">compare voulu et réel,<tspan x="18" dy="37">crée ce qui manque</tspan></text>
-        <rect class="box planned" x="12" y="133" width="354" height="87" rx="8"/>
+        <rect class="box" x="12" y="133" width="354" height="87" rx="8"/>
         <text class="strong" x="28" y="166">HPA</text>
-        <rect class="box planned-tag" x="250" y="138" width="106" height="36" rx="18"/><text class="planned-word" x="303" y="165">prévu</text>
         <text x="28" y="208">ajoute des pods au pic</text>
       </g>
       <g transform="translate(1150 150)">
@@ -260,7 +255,7 @@
         <text x="18" y="85">dirige le trafic<tspan x="18" dy="37">vers les pods prêts</tspan></text>
       </g>
 
-      <!-- Ce qui sera déployé. -->
+      <!-- Order, déployé. -->
       <g transform="translate(364 816)">
         <rect class="box" width="350" height="90" rx="10"/>
         <text class="strong" x="16" y="38">Pod Order v1</text>
@@ -277,13 +272,12 @@
         <text class="strong" x="16" y="38">Service Order</text>
         <text class="aside" x="16" y="76">une adresse qui reste</text>
       </g>
-      <rect class="box planned-tag" x="364" y="926" width="106" height="40" rx="20"/><text class="planned-word" x="417" y="955">prévu</text>
-      <text class="strong stop-word" x="500" y="956">Ce pod tombe : les étapes 3 à 6 se rejouent toutes seules</text>
+      <rect class="box" x="364" y="916" width="886" height="60" rx="10"/>
+      <text class="strong stop-word" x="380" y="956">Ce pod tombe : les étapes 3 à 6 se rejouent toutes seules</text>
       <text class="key strong stop-word end" x="1078" y="420">0 pod au lieu de 1</text>
       <g transform="translate(1612 816)">
-        <rect class="box planned" width="270" height="90" rx="10"/>
+        <rect class="box" width="270" height="90" rx="10"/>
         <use href="#person" x="16" y="12"/><text class="strong" x="52" y="38">Client</text>
-        <rect class="box planned-tag" x="154" y="8" width="106" height="38" rx="19"/><text class="planned-word" x="207" y="36">prévu</text>
         <text class="aside" x="16" y="77">par la gateway</text>
       </g>
 
@@ -342,13 +336,12 @@
       <text class="strong on-stage middle" x="538" y="126">Commit</text><text class="meaning on-stage middle" x="538" y="168">sur le poste</text>
       <path class="box stage done" d="M662 84H1008L1024 135L1008 186H662L678 135Z"/>
       <text class="strong on-stage middle" x="843" y="126">Pull request</text><text class="meaning on-stage middle" x="843" y="168">service par service</text>
-      <path class="box stage planned" d="M1036 84H1196L1212 135L1196 186H1036L1052 135Z"/>
-      <text class="strong middle" x="1124" y="126">Image</text>
-      <rect class="box planned-tag" x="1071" y="138" width="106" height="38" rx="19"/><text class="planned-word" x="1124" y="166">prévu</text>
-      <path class="box stage planned" d="M1224 84H1562L1578 135L1562 186H1224L1240 135Z"/>
-      <text class="strong middle" x="1401" y="126">Après déploiement</text>
-      <text class="meaning" x="1262" y="168">appli entière</text>
-      <rect class="box planned-tag" x="1434" y="138" width="106" height="38" rx="19"/><text class="planned-word" x="1487" y="166">prévu</text>
+      <path class="box stage done" d="M1036 84H1196L1212 135L1196 186H1036L1052 135Z"/>
+      <text class="strong on-stage middle" x="1124" y="146">Image</text>
+      <path class="box stage done" d="M1224 84H1562L1578 135L1562 186H1224L1240 135Z"/>
+      <text class="strong on-stage middle" x="1401" y="126">Après déploiement</text>
+      <text class="meaning on-stage" x="1254" y="168">appli entière</text>
+      <rect class="box planned-tag" x="1422" y="138" width="134" height="38" rx="19"/><text class="planned-word" x="1489" y="166">5 prévus</text>
       <rect class="box" x="1598" y="84" width="284" height="102" rx="12"/>
       <text class="strong middle" x="1740" y="126">En continu</text><text class="meaning middle" x="1740" y="168">à côté du chemin</text>
 
@@ -367,23 +360,23 @@
       <g transform="translate(662 693)"><rect class="box planned" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="52">accessibilité</text><rect class="box planned-tag" x="226" y="23" width="106" height="38" rx="19"/><text class="planned-word" x="279" y="51">prévu</text></g>
       <g transform="translate(662 791)"><rect class="box" width="346" height="84" rx="10"/><text class="cell strong" x="14" y="35">analyse<tspan class="regular"> du code,</tspan><tspan class="regular" x="14" dy="36">seuil de qualité</tspan></text></g>
 
-      <g transform="translate(1036 301)"><rect class="box planned" width="160" height="84" rx="10"/><text class="cell strong" x="16" y="35">scan<tspan class="regular"> de</tspan><tspan class="regular" x="16" dy="36">l'image</tspan></text></g>
+      <g transform="translate(1036 301)"><rect class="box" width="160" height="84" rx="10"/><text class="cell strong" x="16" y="35">scan<tspan class="regular"> de</tspan><tspan class="regular" x="16" dy="36">l'image</tspan></text></g>
 
-      <g transform="translate(1224 203)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">pannes<tspan class="regular"> provoquées,</tspan><tspan class="regular" x="16" dy="36">reprise sans doublon</tspan></text></g>
+      <g transform="translate(1224 203)"><rect class="box" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">pannes<tspan class="regular"> provoquées,</tspan><tspan class="regular" x="16" dy="36">reprise sans doublon</tspan></text></g>
       <g transform="translate(1224 301)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">isolation, scan<tspan class="regular"> de</tspan><tspan class="regular" x="16" dy="36">l'API en marche</tspan></text></g>
       <g transform="translate(1224 399)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">bout en bout,<tspan class="regular" x="16" dy="36">le parcours complet</tspan></text></g>
-      <g transform="translate(1224 497)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">charge<tspan class="regular"> réduite,</tspan><tspan class="regular" x="16" dy="36">sans erreur</tspan></text></g>
+      <g transform="translate(1224 497)"><rect class="box" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">charge<tspan class="regular"> réduite,</tspan><tspan class="regular" x="16" dy="36">sans erreur</tspan></text></g>
       <g transform="translate(1224 595)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">paiement<tspan class="regular"> avec</tspan><tspan class="regular" x="16" dy="36">Stripe de test</tspan></text></g>
       <g transform="translate(1224 693)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">web et mobile,<tspan class="regular" x="16" dy="36">réseau coupé</tspan></text></g>
       <g transform="translate(1224 791)"><rect class="box planned" width="338" height="84" rx="10"/><text class="cell strong" x="16" y="35">mise à jour,<tspan class="regular"> alertes,</tspan><tspan class="regular" x="16" dy="36">métriques</tspan></text></g>
 
       <g transform="translate(1598 301)"><rect class="box" width="284" height="84" rx="10"/><text class="cell strong" x="14" y="35">scans<tspan class="regular"> complets,</tspan><tspan class="regular" x="14" dy="36">chaque semaine</tspan></text></g>
-      <g transform="translate(1598 497)"><rect class="box planned" width="284" height="84" rx="10"/><text class="cell strong" x="16" y="33">pic, HPA</text><text class="cell" x="16" y="73">à la demande</text><rect class="box planned-tag" x="166" y="6" width="106" height="36" rx="18"/><text class="planned-word" x="219" y="33">prévu</text></g>
+      <g transform="translate(1598 497)"><rect class="box" width="284" height="84" rx="10"/><text class="cell strong" x="14" y="35">pic, HPA<tspan class="regular" x="14" dy="36">à la demande</tspan></text></g>
       <g transform="translate(1598 791)"><rect class="box planned" width="284" height="84" rx="10"/><text class="cell strong" x="16" y="33">mutation</text><text class="cell" x="16" y="73">chaque nuit</text><rect class="box planned-tag" x="166" y="6" width="106" height="36" rx="18"/><text class="planned-word" x="219" y="33">prévu</text></g>
 
       <!-- Ce qu'un échec arrête. -->
       <text class="cell strong stop-word" x="444" y="934">refusé<tspan class="regular" x="444" dy="38">contournable</tspan></text>
-      <text class="cell strong stop-word" x="676" y="934">pas de fusion<tspan class="regular" x="676" dy="38">règle de l'équipe</tspan></text>
+      <text class="cell strong stop-word" x="676" y="934">pas de fusion<tspan class="regular" x="676" dy="38">imposé par GitHub</tspan></text>
       <text class="cell strong stop-word" x="1044" y="934">image non<tspan x="1044" dy="38">déployée</tspan></text>
       <text class="cell strong stop-word" x="1240" y="934">pas de livraison<tspan class="regular" x="1240" dy="38">on corrige d'abord</tspan></text>
       <text class="cell strong" x="1612" y="934">rien ne s'arrête<tspan class="regular" x="1612" dy="38">une alerte part</tspan></text>
@@ -392,7 +385,7 @@
     </svg>
     <figcaption>
       <p class="message">Tests : les plus rapides arrêtent la fusion, les plus complets arrêtent la livraison.</p>
-      <p class="reading">De gauche à droite, le chemin d'un changement ; une barre rouge est une barrière. De haut en bas, une exigence de qualité par ligne, la plus importante en haut. En gras, le type de test. Quand le titre d'une colonne porte « prévu », toute la colonne l'est.</p>
+      <p class="reading">De gauche à droite, le chemin d'un changement ; une barre rouge est une barrière. De haut en bas, une exigence de qualité par ligne, la plus importante en haut. En gras, le type de test. Les cases en pointillés sont prévues ; en haut de la colonne « Après déploiement », leur nombre.</p>
     </figcaption>
   </figure>
 

@@ -1,0 +1,98 @@
+# Jenkins, et un second Docker où il lance ses builds : les conteneurs des tests et
+# les images construites y restent, à part du Docker du PC.
+#
+# À lancer avec start-jenkins.sh, qui donne les variables lues ici.
+name: goodfood-jenkins
+
+# Le dossier du dépôt dans Jenkins, écrit ici seulement.
+x-repo-mount: &repo_mount /repo
+
+services:
+  docker:
+    # La version de ce Docker n'est écrite que dans le Dockerfile.
+    build:
+      context: .
+      target: docker-engine
+    # Un Docker dans un conteneur demande tous les droits. Ce qu'un paquet piégé
+    # pourrait en faire : limite DL-27 de docs/livret-scrum.md.
+    privileged: true
+    # start-jenkins.sh additionne les mem_limit pour connaître la mémoire à demander.
+    # CI_TEST_ARGS, plus bas, doit garder un plafond sous celui-ci.
+    mem_limit: 3g
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - certs:/certs/client
+      # Au même chemin que dans Jenkins, qui demande à ce Docker de monter l'espace de
+      # travail d'un build.
+      - home:/var/jenkins_home
+      - data:/var/lib/docker
+
+  jenkins:
+    build:
+      context: .
+      args:
+        REPO_MOUNT: *repo_mount
+    mem_limit: 1536m
+    depends_on:
+      - docker
+    ports:
+      # Ouvert sur ce PC seulement, pas sur le réseau.
+      - "127.0.0.1:18080:8080"
+    # start-jenkins.sh attend que cette page réponde.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/login"]
+      interval: 5s
+      retries: 60
+    environment:
+      # -Xmx : la moitié du plafond, car Git, Gitleaks et Trivy tournent aussi ici.
+      # runSetupWizard : pas d'assistant de première installation, jenkins.yaml règle tout.
+      # ALLOW_LOCAL_CHECKOUT : le greffon git refuse sinon un dépôt du disque (DL-27).
+      JAVA_OPTS: >-
+        -Xmx768m
+        -Djenkins.install.runSetupWizard=false
+        -Dhudson.plugins.git.GitSCM.ALLOW_LOCAL_CHECKOUT=true
+      REPO_MOUNT: *repo_mount
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_CERT_PATH: /certs/client
+      DOCKER_TLS_VERIFY: "1"
+      # Les caches de Trivy et de NuGet, gardés d'un build à l'autre.
+      CI_CACHE_DIR: /var/jenkins_home/cache
+      TRIVY_SKIP_DB_UPDATE: ${TRIVY_SKIP_DB_UPDATE:-false}
+      # Options du conteneur où un module se construit et se teste :
+      # - un plafond de mémoire sous le mem_limit du second Docker, où il tourne : un build
+      #   qui le dépasse est arrêté seul, sans ce Docker ni les conteneurs des tests ;
+      # - la socket du second Docker, où les tests démarrent PostgreSQL et RabbitMQ, et le
+      #   groupe qui peut l'ouvrir ;
+      # - Ryuk, le conteneur de ménage de Testcontainers, sans tous les droits : avec eux, il
+      #   prend chaque périphérique du PC, et un casque éteint après le démarrage de Jenkins
+      #   l'empêche de démarrer (vu sous Linux, Docker sans root) ;
+      # - NuGetAudit, qui cherche en ligne les failles des paquets.
+      CI_TEST_ARGS: >-
+        --memory 2560m
+        -v /var/run/docker.sock:/var/run/docker.sock
+        --group-add 2375
+        -e TESTCONTAINERS_RYUK_CONTAINER_PRIVILEGED=false
+        -e NuGetAudit=${NUGET_AUDIT:-true}
+    secrets:
+      - JENKINS_ADMIN_PASSWORD
+    volumes:
+      - home:/var/jenkins_home
+      - certs:/certs/client:ro
+      - type: bind
+        source: ${REPO_GIT_DIR:?passer par start-jenkins.sh}
+        target: *repo_mount
+        read_only: true
+
+secrets:
+  # Donné par un fichier : dans l'environnement de Jenkins, un simple `env` lancé dans
+  # un build l'écrirait dans son journal.
+  JENKINS_ADMIN_PASSWORD:
+    environment: JENKINS_ADMIN_PASSWORD
+
+volumes:
+  # Historique, espaces de travail et caches de Jenkins.
+  home:
+  certs:
+  # Images et conteneurs du second Docker.
+  data:

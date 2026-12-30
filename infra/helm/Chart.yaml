@@ -4,13 +4,11 @@ description: Tous les services de GoodFood, installés ensemble - un chart par s
 type: application
 version: 0.1.0
 
-# Pas de « dependencies » : Helm installe de lui-même chaque chart posé dans charts/.
-# N'en déclarer un que pour pouvoir l'éteindre, par exemple un service bonus :
-#
-#   dependencies:
-#     - name: <service>
-#       version: "*"
-#       condition: <service>.enabled
-#
-# sans « repository », puisque le chart est dans ce dossier. Un chart déclaré ici mais absent
-# de charts/ fait échouer la commande.
+# Helm installe de lui-même chaque chart posé dans charts/. N'en déclarer un ici que pour pouvoir
+# l'éteindre, comme un service bonus : « condition » nomme la valeur qui l'allume ou l'éteint, dans
+# values.yaml. Sans « repository », puisque le chart est dans ce dossier. Un chart déclaré ici mais
+# absent de charts/ fait échouer la commande.
+dependencies:
+  - name: notification-service
+    version: "*"
+    condition: notification-service.enabled

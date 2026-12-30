@@ -1,0 +1,7 @@
+# Seuls pyproject.toml, uv.lock, .python-version et src/ entrent dans l'image (voir Dockerfile).
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!src/
+**/__pycache__/

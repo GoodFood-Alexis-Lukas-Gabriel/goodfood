@@ -8,8 +8,17 @@ spring:
         webflux:
           httpclient:
             connect-timeout: 2000 # en millisecondes
-            # Order attend Catalog jusqu'à 5 s : la gateway doit lui laisser plus de temps.
+            # PROVISOIRE : à mesurer de nouveau dans le cluster, avec tous les services.
+            # Laisse à un service le temps de donner lui-même son erreur : Order attend Catalog jusqu'à 5 s, et Delivery met
+            # jusqu'à 8 s si Keycloak est lent et MongoDB arrêtée. Une MongoDB figée le ferait attendre 33 s : là, c'est la
+            # gateway qui répond.
+            # Il s'arrête quand la réponse commence : il ne coupe pas un flux ouvert (suivi de livraison).
             response-timeout: 10s
+            pool:
+              # Kubernetes choisit une copie du service à l'ouverture d'une connexion, pas à chaque requête. Les rouvrir
+              # donne sa part à une nouvelle copie en 30 s au plus, soit deux mesures du processeur (une toutes les 15 s).
+              # Une réponse en cours n'est pas coupée : l'âge se vérifie quand la connexion est rendue ou reprise.
+              max-life-time: 30s
           # Le préfixe reste quand il nomme la ressource (orders), il part quand il nomme le service (catalog).
           routes:
             - id: catalog
@@ -40,6 +49,13 @@ spring:
                 - Path=/saga/**
               filters:
                 - StripPrefix=1
+            - id: keycloak
+              uri: ${KEYCLOAK_URI}
+              predicates:
+                - Path=${keycloak.public-paths}
+              filters:
+                # Keycloak donne au site web les adresses à appeler, d'après celle qu'il lit dans l'en-tête Host.
+                - PreserveHostHeader
   security:
     oauth2:
       resourceserver:
@@ -48,14 +64,25 @@ spring:
           # l'adresse interne sert à lire les clés qui vérifient sa signature.
           issuer-uri: ${PUBLIC_URL}/realms/goodfood
           jwk-set-uri: ${KEYCLOAK_URI}/realms/goodfood/protocol/openid-connect/certs
+          # Keycloak écrit aussi dans le jeton les services auxquels il est destiné : la gateway doit en être.
+          audiences: ${spring.application.name}
+          # Les rôles sont dans realm_access.roles. Spring les attend avec ce préfixe : COURIER y devient ROLE_COURIER.
+          authorities-claim-expressions: "[realm_access][roles]"
+          authority-prefix: ROLE_
 
 keycloak:
+  # Les pages de connexion et leurs images, ouvertes à tous. Rien d'autre de Keycloak n'est public : ni sa console
+  # d'administration (/admin), ni le realm qui la protège (/realms/master).
+  public-paths: /realms/goodfood/**,/resources/**
   # À l'essai, une requête qui relit les clés prend 16 ms en tout : 5 s laissent une large marge à un Keycloak chargé.
   # Un Keycloak muet fait ainsi attendre moins longtemps qu'un service muet (10 s).
   keys-response-timeout: 5s
 
 server:
   port: 8080
+  # Aucun proxy devant la gateway : n'importe qui peut écrire un en-tête X-Forwarded-*. Dans Kubernetes, Spring les croirait
+  # d'office, et un appel d'une origine inconnue passerait le contrôle CORS en se donnant pour la gateway.
+  request.header.forwarded.strategy: none
 
 management:
   server:
@@ -69,6 +96,12 @@ management:
       probes:
         # /livez et /readyz répondent sur le port 8080, celui qui sert les requêtes.
         add-additional-paths: true
+  metrics:
+    distribution:
+      slo:
+        # Tranches de durée des requêtes relayées : Prometheus en tire le temps de réponse de 95 % d'entre elles. Ce sont
+        # celles qu'ASP.NET Core donne à Catalog et Order, dont 1 s, la limite du test de charge.
+        "[spring.cloud.gateway.requests]": 5ms,10ms,25ms,50ms,75ms,100ms,250ms,500ms,750ms,1s,2500ms,5s,7500ms,10s
 
 logging:
   structured:

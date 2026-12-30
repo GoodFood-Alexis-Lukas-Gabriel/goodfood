@@ -41,7 +41,7 @@ Les Epics minimales sont :
 | EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |
 | EP-10 Plateforme | Minikube, Helm et GitHub Actions | Développeur Spring Boot |
 | EP-11 Qualité et sécurité | Sonar, tests et scans | Responsabilité partagée |
-| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Au premier qui a fini ses tickets, après le mobile (D-07) |
+| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Développeur Spring Boot (D-07) |
 | EP-13 Démonstration | Scénarios, support et répétition | Responsabilité partagée |
 
 Sous-tâches :
@@ -51,7 +51,7 @@ Sous-tâches :
 3. relier les dépendances ;
 4. estimer les éléments ;
 5. prioriser les éléments indispensables avant les bonus ;
-6. placer Mailjet après validation du parcours obligatoire ;
+6. placer les bonus après validation du parcours obligatoire ; seule Notification ne l'attend pas, et passe après les autres tickets du développeur Spring Boot (D-46) ;
 7. identifier clairement les tâches hors POC.
 
 ### Tâche : désigner les rôles Scrum
@@ -231,13 +231,12 @@ et `Terminé` reste manuel, après les preuves de la DoD.
   sans clé Jira ; `prepare-commit-msg` préfixe automatiquement depuis le nom de branche ;
   gitleaks bloque un secret avant le commit.
 - Job CI `jira-key` ([.github/workflows/pr-lint.yml](../.github/workflows/pr-lint.yml)) :
-  échoue si ni la branche ni le titre de PR ne portent de clé. Il signale sans
-  bloquer : les rulesets de `dev` et `main` l'exigent, mais l'offre GitHub Free
-  ne les applique pas sur un dépôt privé ([ci-cd.md](ci-cd.md) §3).
+  échoue si ni la branche ni le titre de PR ne portent de clé, et bloque alors la
+  fusion : les rulesets de `dev` et `main` l'exigent ([ci-cd.md](ci-cd.md) §3).
 - Revue croisée : [.github/CODEOWNERS](../.github/CODEOWNERS) nomme les relecteurs
-  (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`). Pour la même raison, GitHub
-  n'applique pas ce fichier : il ne demande aucune relecture et ne rend aucune
-  approbation obligatoire.
+  (`@Kizz4`, `@sogluk76`, `@AlexisMettendorff`), et GitHub leur demande une
+  relecture à chaque PR. L'approbation d'un autre membre n'est obligatoire que
+  vers `main`.
 
 ## 4. Risques et arbitrages
 
@@ -280,8 +279,11 @@ Scénario nominal :
 7. montrer le GPS ;
 8. livrer la commande ;
 9. montrer la Saga terminée ;
-10. montrer Minikube, Grafana et la pipeline réussie ;
+10. montrer Minikube, [Grafana](../infra/monitoring/README.md) et la pipeline réussie ;
 11. montrer Mailjet si le bonus est disponible.
+
+Les étapes 3 et 4 se jouent aussi sans le site, dans un terminal :
+[montrer la connexion et la gateway](login-and-gateway-demo.md).
 
 Scénarios d'échec :
 
@@ -289,6 +291,10 @@ Scénarios d'échec :
 2. pipeline bloquée par un test ou un Quality Gate ;
 3. redémarrage d'un pod ;
 4. éventuelle redelivery RabbitMQ sans doublon.
+
+Les scénarios 3 et 4 se jouent avec les
+[pannes provoquées](../tests/resilience/README.md), scènes `order-pod` et
+`redelivery`, avant d'ouvrir le site.
 
 Comparaison de deux solutions techniques, en trois minutes et hors du cluster :
 RabbitMQ et Kafka reçoivent les mêmes messages de la Saga. Le déroulé, la mémoire

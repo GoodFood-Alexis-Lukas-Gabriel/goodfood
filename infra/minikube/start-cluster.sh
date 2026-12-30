@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Démarre le cluster Minikube de GoodFood avec les réglages figés du fichier
-# chargé plus bas (versions, ressources, addons), puis attend que metrics-server
-# mesure les nœuds (kubectl top nodes). Les postes de l'équipe et la CD lancent
-# ce même script.
+# chargé plus bas (versions, ressources, addons), règle la durée entre deux mesures
+# de metrics-server, puis attend qu'il mesure les nœuds (kubectl top nodes). Les
+# postes de l'équipe et la CD lancent ce même script.
 #
 # Avant de démarrer, il vérifie, sans rien changer :
 #   - que les CPU et la mémoire demandés sont des nombres entiers ;
@@ -34,34 +34,31 @@ source "$settings_file"
 # shellcheck source=../startup-checks.sh
 source "$(dirname "$0")/../startup-checks.sh"
 
-# Marge laissée au système en plus de la mémoire demandée : celle que minikube
-# conseille de garder sur la mémoire totale (minikube v1.39.0,
-# cmd/minikube/cmd/start.go#validateRequestedMemorySize). Le script l'applique à
-# la mémoire libre et refuse de démarrer en dessous (décision 4 de GF-64, ligne
-# « Cluster Minikube » de docs/consignes-et-decisions.md) : quand une machine
-# Linux manque de mémoire, le noyau tue des programmes, Docker compris.
-MEMORY_MARGIN_MIB=1024
-
 # Délai d'attente des métriques : celui que minikube s'accorde pour --wait
 # (--wait-timeout, 6 min, cmd/minikube/cmd/start_flags.go).
 METRICS_TIMEOUT_SECONDS=360
 # Pause entre deux essais : la période de la sonde de disponibilité de l'addon
 # (deploy/addons/metrics-server/metrics-server-deployment.yaml.tmpl).
 METRICS_POLL_SECONDS=10
+# Essais pour changer le réglage de metrics-server : le premier `minikube kubectl` du
+# script télécharge kubectl, et le cluster vient de démarrer.
+METRICS_RESOLUTION_ATTEMPTS=3
 
 # Codes de sortie propres au script : EXIT_PRECHECK_REFUSED, chargé plus haut, et
-# celui-ci. D'après le code de minikube v1.39.0, `minikube start` ne rend que 1,
+# ces deux-ci. D'après le code de minikube v1.39.0, `minikube start` ne rend que 1,
 # 2 ou un code à partir de 10, et 3 à 7 sont réservés à `minikube status`, que le
-# script ne lance pas (pkg/minikube/reason/exitcodes.go) : ces deux codes ne se
+# script ne lance pas (pkg/minikube/reason/exitcodes.go) : ces trois codes ne se
 # confondent pas avec les siens.
-EXIT_METRICS_MISSING=4 # le cluster tourne, mais metrics-server n'a pas répondu à temps
+EXIT_METRICS_MISSING=4    # le cluster tourne, mais metrics-server n'a pas répondu à temps
+EXIT_METRICS_RESOLUTION=5 # le cluster tourne, mais metrics-server n'a pas pris la durée voulue
 
 # Règle pour les erreurs : avant `minikube start`, chaque contrôle est testé
 # (dans un if) et son échec passe par refuse_start, donc rend
 # EXIT_PRECHECK_REFUSED. Une variable locale se déclare sur une ligne à part :
 # `local x="$(…)"` cacherait le code de la commande. Seuls `minikube start` et la
 # limite de CPU posée juste après tournent sans test : sous set -e, leur code
-# devient celui du script.
+# devient celui du script. Ce qui suit attend metrics-server, et chaque échec a son
+# propre code : refuse_start dirait à tort « Rien n'a été modifié ».
 
 require_pinned_minikube() {
   local expected_version="v$GOODFOOD_MINIKUBE_VERSION"
@@ -71,19 +68,6 @@ require_pinned_minikube() {
   fi
   require_pinned_version minikube "$found_version" "$expected_version" "$settings_file" \
     "https://github.com/kubernetes/minikube/releases/tag/$expected_version"
-}
-
-# Garde la mémoire totale de Docker, en octets, dans docker_memory_bytes :
-# require_free_memory la compare à la demande. La valeur sert dans un calcul,
-# donc une réponse vide ou qui n'est pas un nombre entier vaut aussi un refus.
-require_docker_answering() {
-  local docker_refusal="Docker ne répond pas pour ton utilisateur. Voir « Prérequis » dans $readme_file."
-  if ! docker_memory_bytes="$(docker info --format '{{.MemTotal}}')"; then
-    refuse_start "$docker_refusal"
-  fi
-  case "$docker_memory_bytes" in
-    "" | *[!0-9]*) refuse_start "$docker_refusal" ;;
-  esac
 }
 
 # minikube garde les CPU et la mémoire d'un cluster existant, avec un simple
@@ -149,14 +133,14 @@ Deux sorties :
   fi
 }
 
-# Décision 4 de GF-64 (voir MEMORY_MARGIN_MIB) : refuser quand la mémoire libre
-# ne couvre pas la demande plus MEMORY_MARGIN_MIB. minikube ne regarde que des
-# mémoires totales : il refuse une demande plus grande que celle de Docker, mais
-# sans marge et sans dire où en donner plus à Docker
+# Décision 4 de GF-64 (voir MEMORY_MARGIN_MIB, dans infra/startup-checks.sh) :
+# refuser quand la mémoire libre ne couvre pas celle du cluster plus la marge.
+# minikube ne regarde que des mémoires totales : il refuse une demande plus grande
+# que celle de Docker, mais sans marge et sans dire où en donner plus à Docker
 # (cmd/minikube/cmd/start_flags.go#getMemorySize).
 # Sauté pour un cluster qui tourne déjà : il a déjà sa mémoire.
 # Lit existing_profiles, rempli par la lecture unique en bas du script.
-require_free_memory() {
+require_cluster_memory() {
   local profile_status
   if ! profile_status="$(jq -r --arg name "$GOODFOOD_MINIKUBE_PROFILE" \
       '.valid[] | select(.Name == $name) | .Status | ascii_downcase' <<<"$existing_profiles")"; then
@@ -175,48 +159,13 @@ require_free_memory() {
     return
   fi
 
-  local required_memory_mib=$((GOODFOOD_MINIKUBE_MEMORY_MIB + MEMORY_MARGIN_MIB))
   # Relancer avec moins de mémoire ne vaut que sans profil de ce nom : un profil
   # existant garde la sienne, et require_matching_profile refuserait l'écart.
   local or_relaunch_with_less_memory=""
   if [ -z "$profile_status" ]; then
     or_relaunch_with_less_memory=", ou relancer avec moins : GOODFOOD_MINIKUBE_MEMORY_MIB=<Mio> bash $0"
   fi
-
-  # MemAvailable (en Kio) se lit sous Linux. macOS n'a pas de /proc/meminfo, et
-  # le runtime de Git Bash n'y écrit pas MemAvailable
-  # (msys2-runtime, winsup/cygwin/fhandler/proc.cc#format_proc_meminfo).
-  local available_memory_kib="" field value
-  if [ -r /proc/meminfo ]; then
-    while read -r field value _; do
-      if [ "$field" = "MemAvailable:" ]; then
-        available_memory_kib="$value"
-        break
-      fi
-    done </proc/meminfo
-  fi
-  if [ -z "$available_memory_kib" ]; then
-    echo "Mémoire libre non mesurée sur ce système."
-  else
-    local available_memory_mib=$((available_memory_kib / 1024))
-    if [ "$available_memory_mib" -lt "$required_memory_mib" ]; then
-      refuse_start "Mémoire libre : $available_memory_mib Mio, pour $required_memory_mib demandés ($GOODFOOD_MINIKUBE_MEMORY_MIB, plus $MEMORY_MARGIN_MIB de marge pour le système).
-Libérer de la mémoire$or_relaunch_with_less_memory"
-    fi
-    echo "Mémoire libre : $available_memory_mib Mio, pour $required_memory_mib demandés avec la marge."
-  fi
-
-  # Docker Desktop fait tourner Docker dans une machine virtuelle qui n'a, par
-  # défaut, que la moitié de la mémoire du PC. Sous Windows avec WSL 2, cette
-  # limite ne se règle pas dans Docker Desktop, mais dans .wslconfig
-  # (docs.docker.com/desktop/settings-and-maintenance/settings, « Resources » ;
-  # learn.microsoft.com/windows/wsl/wsl-config, clé memory).
-  # docker_memory_bytes vient de require_docker_answering.
-  local docker_memory_mib=$((docker_memory_bytes / 1024 / 1024))
-  if [ "$docker_memory_mib" -lt "$required_memory_mib" ]; then
-    refuse_start "Docker n'a que $docker_memory_mib Mio en tout, pour $required_memory_mib demandés avec la marge.
-Donner plus de mémoire à Docker (réglages de Docker Desktop ; sous Windows avec WSL 2, clé memory de .wslconfig)$or_relaunch_with_less_memory"
-  fi
+  require_free_memory "$GOODFOOD_MINIKUBE_MEMORY_MIB" "$or_relaunch_with_less_memory"
 }
 
 # Lancé sans test (voir la règle pour les erreurs).
@@ -251,6 +200,53 @@ limit_cluster_cpus() {
   docker update --cpus="$GOODFOOD_MINIKUBE_CPUS" "$GOODFOOD_MINIKUBE_PROFILE" >/dev/null
 }
 
+# Des deux options --namespace, kubectl garde la dernière.
+metrics_server_kubectl() {
+  cluster_kubectl --namespace kube-system "$@"
+}
+
+# Change l'argument --metric-resolution de metrics-server. Il est cherché par son nom :
+# sa place dans la liste peut changer avec minikube.
+patch_metrics_resolution() {
+  local resolution_patch
+  if ! resolution_patch="$(metrics_server_kubectl get deployment metrics-server --output=json |
+    jq -c --arg resolution "$GOODFOOD_METRICS_RESOLUTION" '
+      .spec.template.spec.containers[0].args
+      | (map(startswith("--metric-resolution=")) | index(true)) as $position
+      | if $position == null then error("aucun argument --metric-resolution= dans metrics-server")
+        else [{op: "replace", path: "/spec/template/spec/containers/0/args/\($position)",
+               value: "--metric-resolution=\($resolution)"}] end')"; then
+    return 1
+  fi
+  metrics_server_kubectl patch deployment metrics-server --type=json --patch="$resolution_patch"
+}
+
+exit_without_metrics_resolution() {
+  printf '%s\n' \
+    "Le cluster tourne, mais metrics-server ne mesure pas toutes les $GOODFOOD_METRICS_RESOLUTION. Son Deployment :" \
+    "  minikube kubectl -p $GOODFOOD_MINIKUBE_PROFILE -- describe deployment/metrics-server -n kube-system --context $GOODFOOD_MINIKUBE_PROFILE" >&2
+  exit "$EXIT_METRICS_RESOLUTION"
+}
+
+# minikube remet les 60 s de l'addon à chaque `minikube start` : le réglage repasse donc
+# à chaque démarrage. `rollout status` attend que le nouveau pod remplace l'ancien, qui
+# répond jusque-là (maxUnavailable: 0 dans l'addon) : sans cette attente,
+# wait_for_metrics finirait sur l'ancien, encore à 60 s.
+set_metrics_resolution() {
+  local attempt=1
+  echo "Réglage de metrics-server : une mesure toutes les $GOODFOOD_METRICS_RESOLUTION..."
+  until patch_metrics_resolution; do
+    if [ "$attempt" -ge "$METRICS_RESOLUTION_ATTEMPTS" ]; then
+      exit_without_metrics_resolution
+    fi
+    attempt=$((attempt + 1))
+    sleep "$METRICS_POLL_SECONDS"
+  done
+  if ! metrics_server_kubectl rollout status deployment/metrics-server --timeout="${METRICS_TIMEOUT_SECONDS}s"; then
+    exit_without_metrics_resolution
+  fi
+}
+
 # `minikube start --wait=all` rend la main avant que metrics-server soit prêt,
 # et la preuve demandée par GF-64 est `kubectl top nodes` : on l'essaie jusqu'au
 # délai, mesuré par la variable SECONDS de bash, puis le script sort avec
@@ -281,7 +277,7 @@ print_summary() {
     "" \
     "Cluster $GOODFOOD_MINIKUBE_PROFILE prêt, avec les réglages de $settings_file :" \
     "  minikube v$GOODFOOD_MINIKUBE_VERSION, Kubernetes $GOODFOOD_MINIKUBE_KUBERNETES_VERSION, driver $GOODFOOD_MINIKUBE_DRIVER, runtime $GOODFOOD_MINIKUBE_CONTAINER_RUNTIME, CNI $GOODFOOD_MINIKUBE_CNI" \
-    "  $GOODFOOD_MINIKUBE_CPUS CPU, $GOODFOOD_MINIKUBE_MEMORY_MIB Mio de mémoire, addons : $GOODFOOD_MINIKUBE_ADDONS" \
+    "  $GOODFOOD_MINIKUBE_CPUS CPU, $GOODFOOD_MINIKUBE_MEMORY_MIB Mio de mémoire, addons : $GOODFOOD_MINIKUBE_ADDONS (une mesure toutes les $GOODFOOD_METRICS_RESOLUTION)" \
     "" \
     "$top_nodes_output" \
     "" \
@@ -297,15 +293,16 @@ require_whole_number GOODFOOD_MINIKUBE_MEMORY_MIB "$GOODFOOD_MINIKUBE_MEMORY_MIB
 # un kubectl de la version du cluster.
 require_tools "$readme_file" minikube jq docker
 require_pinned_minikube
-require_docker_answering
+require_docker_answering "$readme_file"
 # Une seule lecture, gardée dans existing_profiles : la commande interroge l'état
 # de chaque profil. Sans profil, elle rend deux listes vides.
 if ! existing_profiles="$(minikube profile list -o json)"; then
   refuse_start "minikube ne donne pas la liste de ses profils (minikube profile list -o json)."
 fi
 require_matching_profile
-require_free_memory
+require_cluster_memory
 start_cluster
 limit_cluster_cpus
+set_metrics_resolution
 wait_for_metrics
 print_summary

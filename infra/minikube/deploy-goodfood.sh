@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Installe GoodFood dans le cluster Minikube avec Helm, en deux releases l'une
-# après l'autre : les bases et RabbitMQ (infra/data), puis tous les services de la
-# branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ.
+# après l'autre : les bases, RabbitMQ et Redis (infra/data), puis tous les services de
+# la branche (infra/helm). Attend ensuite que chaque service lise sa file RabbitMQ, puis
+# affiche les images installées, la commande qui installe la supervision, à part
+# (infra/monitoring), et en dernier, si la gateway est là, celle qui ouvre GoodFood.
 # Les postes de l'équipe et la CD lancent ce même script.
 #
 #   bash infra/minikube/deploy-goodfood.sh [--build <service>]... [options de Helm]
@@ -23,6 +25,16 @@
 #   GHCR_USER, GHCR_TOKEN  compte GitHub et jeton pour télécharger ces images ;
 #                          sinon, le script les demande au clavier. Lus seulement
 #                          quand le cluster ne les a pas déjà
+#   MAILJET_API_KEY, MAILJET_API_SECRET, MAILJET_SENDER, MAILJET_DEMO_RECIPIENT
+#                          pour que Notification Service envoie de vrais e-mails,
+#                          avec --set notification-service.email.provider=mailjet :
+#                          les quatre, ou aucune. Lues seulement quand le cluster ne
+#                          les a pas déjà
+#   STRIPE_API_KEY, STRIPE_WEBHOOK_SECRET
+#                          pour que Payment passe par Stripe en mode test, avec
+#                          --set payment-service.payment.provider=stripe : les deux,
+#                          ou aucune. Contrôlées à chaque lancement, gardées
+#                          seulement quand le cluster ne les a pas déjà
 #
 # Les contrôles de départ passent tous avant le premier changement. Un refus sort
 # avec le code EXIT_PRECHECK_REFUSED, défini dans infra/startup-checks.sh ; une
@@ -38,30 +50,24 @@ readme_file=infra/minikube/README.md
 source "$settings_file"
 # shellcheck source=../startup-checks.sh
 source infra/startup-checks.sh
+# shellcheck source=../helm-release.sh
+source infra/helm-release.sh
 
 IMAGE_PULL_SECRET=ghcr-pull
+MAILJET_SECRET=notification-mailjet
+STRIPE_SECRET=payment-stripe
 RABBITMQ_POD=rabbitmq-0
 # De quoi réessayer plusieurs fois : les services le font toutes les 5 secondes.
 QUEUE_READER_TIMEOUT_SECONDS=60
+# Le plus long arrêt permis à un pod qui lit une file : celui de Payment
+# (terminationGracePeriodSeconds, dans son chart).
+REPLACED_PODS_TIMEOUT_SECONDS=60
 
 # localhost/ : sans nom de registre, Kubernetes chercherait l'image sur Docker Hub.
 LOCAL_IMAGE_REPOSITORY=localhost/goodfood
 # Une étiquette neuve à chaque lancement : sous la même, Helm ne verrait aucun
 # changement et garderait l'ancien pod.
 LOCAL_IMAGE_TAG="local-$(date +%Y%m%d-%H%M%S)"
-
-# Chaque commande qui vise le cluster passe par l'une de ces deux fonctions, qui
-# nomment le contexte et le namespace : le script ne dépend pas du contexte
-# courant de kubectl. `minikube kubectl -p` choisit la version de kubectl et
-# n'ajoute que --cluster (minikube v1.39.0, cmd/minikube/cmd/kubectl.go).
-cluster_kubectl() {
-  minikube kubectl -p "$GOODFOOD_MINIKUBE_PROFILE" -- \
-    --context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
-}
-
-cluster_helm() {
-  helm --kube-context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
-}
 
 # contains_word <mots séparés par des espaces> <mot>
 contains_word() {
@@ -84,22 +90,6 @@ build_command() {
     esac
     printf ' --build %s' "$word"
   done
-}
-
-require_pinned_helm() {
-  local expected_version="v$GOODFOOD_HELM_VERSION"
-  local found_version
-  if ! found_version="$(helm version --template '{{.Version}}')"; then
-    refuse_start "helm ne donne pas sa version (helm version)."
-  fi
-  require_pinned_version helm "$found_version" "$expected_version" "$settings_file" \
-    "https://github.com/helm/helm/releases/tag/$expected_version"
-}
-
-require_cluster_answering() {
-  if ! cluster_kubectl get nodes >/dev/null; then
-    refuse_start "Le cluster $GOODFOOD_MINIKUBE_PROFILE ne répond pas. Le démarrer : bash infra/minikube/start-cluster.sh"
-  fi
 }
 
 # Dossier du service, s'il a une image : la CD et ce script ne construisent que
@@ -237,6 +227,57 @@ require_ghcr_credentials() {
   fi
 }
 
+# Payment refuse aussi une clé réelle, mais seulement à son démarrage : elle serait
+# déjà dans le cluster. Aucun refus n'affiche la valeur reçue.
+require_stripe_test_values() {
+  local not_a_test_key="STRIPE_API_KEY n'est pas une clé secrète de test (sk_test_… ou rk_test_…)."
+  case "${STRIPE_API_KEY:-}" in
+    "" | sk_test_* | rk_test_*) ;;
+    sk_live_* | rk_live_*)
+      refuse_start "$not_a_test_key
+Une clé réelle ne se met jamais dans ce projet."
+      ;;
+    *) refuse_start "$not_a_test_key" ;;
+  esac
+  case "${STRIPE_WEBHOOK_SECRET:-}" in
+    "" | whsec_*) ;;
+    *) refuse_start "STRIPE_WEBHOOK_SECRET n'est pas un secret de webhook Stripe (whsec_…)." ;;
+  esac
+}
+
+# require_provider_values <Secret> <option de Helm> <section du README> <variables> [options reçues]
+# Refuse une partie seulement des valeurs d'un prestataire, et ce prestataire demandé
+# sans elles : Helm attendrait cinq minutes un pod à qui son Secret manque.
+# Ne voit que la forme du README, --set : ni un fichier de valeurs (-f), ni --set-json.
+require_provider_values() {
+  local secret="$1" provider_option="$2" readme_section="$3" variables="$4"
+  shift 4
+  local variable given_variables="" missing_variables=""
+  for variable in $variables; do
+    if [ -n "${!variable:-}" ]; then
+      given_variables="$given_variables $variable"
+    else
+      missing_variables="$missing_variables $variable"
+    fi
+  done
+
+  if secret_exists "$secret"; then
+    if [ -n "$given_variables" ]; then
+      echo "Pas lu :$given_variables. Le cluster a déjà ces valeurs. Pour en changer : « $readme_section » dans $readme_file."
+    fi
+    return
+  fi
+
+  local provider_requested=no
+  case "$*" in
+    *"$provider_option"*) provider_requested=yes ;;
+  esac
+  if [ -n "$missing_variables" ] && { [ -n "$given_variables" ] || [ "$provider_requested" = yes ]; }; then
+    refuse_start "« $readme_section » : il manque dans l'environnement :$missing_variables.
+Donner toutes les valeurs, ou aucune pour garder le simulateur : voir cette section dans $readme_file."
+  fi
+}
+
 # Construit l'image de chaque service de --build et la charge dans le cluster.
 # Elle y passe par un fichier au nom fixe : par son nom, minikube garderait sur le
 # poste une copie de chaque construction (~/.minikube/cache/images). `image load`
@@ -298,49 +339,27 @@ create_keycloak_secrets_if_missing() {
     create_secret keycloak-signing-key
 }
 
-# Pods qui ne sont ni prêts ni finis. Un Job raté laisse un pod par essai : seul le
-# dernier compte.
-unready_pods() {
-  cluster_kubectl get pods --output=json | jq -r '
-    [.items[]
-      | select(.status.phase != "Succeeded")
-      | select(any(.status.conditions[]?; .type == "Ready" and .status == "True") | not)]
-    | group_by(.metadata.ownerReferences[0].name)[]
-    | max_by(.metadata.creationTimestamp).metadata.name' | tr -d '\r'
+# Sans ces valeurs, pas de Secret : Notification Service garde son simulateur.
+# require_provider_values a vérifié qu'elles sont là toutes les quatre, ou aucune.
+create_mailjet_secret_if_given() {
+  if [ -n "${MAILJET_API_KEY:-}" ] && ! secret_exists "$MAILJET_SECRET"; then
+    jq -n '{"api-key": env.MAILJET_API_KEY, "api-secret": env.MAILJET_API_SECRET,
+            sender: env.MAILJET_SENDER, "demo-recipient": env.MAILJET_DEMO_RECIPIENT}' |
+      create_secret "$MAILJET_SECRET"
+    echo "Notification Service ne s'en sert qu'avec --set notification-service.email.provider=mailjet."
+  fi
+  unset MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
 }
 
-print_failure_details() {
-  local pod
-  printf '\n%s\n' "Pods et Job du namespace $GOODFOOD_NAMESPACE :"
-  cluster_kubectl get pods,jobs
-  printf '\n%s\n' "Derniers événements d'alerte, les plus récents en bas (certains peuvent venir d'un essai précédent) :"
-  cluster_kubectl get events --field-selector=type=Warning \
-    --sort-by=.metadata.creationTimestamp --no-headers | tail -n 20
-  for pod in $(unready_pods); do
-    printf '\n%s\n' "Derniers journaux de $pod :"
-    # 80 lignes : quand un droit est mal écrit, RabbitMQ en ajoute une cinquantaine
-    # après celle qui nomme le compte.
-    cluster_kubectl logs "$pod" --all-containers --tail=80
-  done
-}
-
-# install_release <release> <chart> [options de Helm]
-install_release() {
-  local release="$1" chart="$2" helm_code=0
-  shift 2
-  local environment_values="$chart/values-${GOODFOOD_ENVIRONMENT:-}.yaml"
-  if [ -f "$environment_values" ]; then
-    set -- -f "$environment_values" "$@"
+# Sans ces valeurs, pas de Secret : Payment garde son Mock. require_provider_values a
+# vérifié qu'elles sont là toutes les deux, ou aucune.
+create_stripe_secret_if_given() {
+  if [ -n "${STRIPE_API_KEY:-}" ] && ! secret_exists "$STRIPE_SECRET"; then
+    jq -n '{"api-key": env.STRIPE_API_KEY, "webhook-secret": env.STRIPE_WEBHOOK_SECRET}' |
+      create_secret "$STRIPE_SECRET"
+    echo "Payment ne s'en sert qu'avec --set payment-service.payment.provider=stripe."
   fi
-  # --reset-values : une commande sans --set reprendrait sinon ceux de la
-  # précédente (Helm v4.3.3, pkg/action/upgrade.go).
-  cluster_helm upgrade --install "$release" "$chart" \
-    --wait --timeout 5m --reset-values "$@" || helm_code=$?
-  if [ "$helm_code" -ne 0 ]; then
-    # `|| true` : un diagnostic incomplet ne remplace pas le code de Helm.
-    print_failure_details >&2 || true
-    exit "$helm_code"
-  fi
+  unset STRIPE_API_KEY STRIPE_WEBHOOK_SECRET
 }
 
 # Kubernetes donne ce compte à chaque pod qui n'en nomme pas : tous nos pods
@@ -414,11 +433,29 @@ print_missing_queue_readers() {
   echo "Que faire : « Si le déploiement échoue » dans $readme_file."
 }
 
-# Un service se dit prêt dès que sa base répond : `helm --wait` ne voit pas celui
-# que RabbitMQ refuse. Un lecteur sur sa file, si.
-# Deux limites, qui ne touchent aucun service aujourd'hui : celui qui ne ferait que
-# publier n'a pas de file, et serait attendu pour rien ; celui qui a deux files passe
-# dès que l'une est lue, même si RabbitMQ a refusé de créer l'autre.
+# wait_for_replaced_pods <services>
+# `helm --wait` n'attend pas la fin des anciens pods. Pendant la pause qui précède leur
+# arrêt (shutdownDelaySeconds), ils lisent encore leur file : comptés comme lecteurs, ils
+# cacheraient un nouveau pod que RabbitMQ refuse.
+wait_for_replaced_pods() {
+  local service_labels="app.kubernetes.io/name in (${1// /,})" deadline stopping_pods
+  deadline=$((SECONDS + REPLACED_PODS_TIMEOUT_SECONDS))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    stopping_pods="$(cluster_kubectl get pods --selector="$service_labels" --output=json |
+      jq '[.items[] | select(.metadata.deletionTimestamp)] | length' | tr -d '\r')"
+    if [ "$stopping_pods" = 0 ]; then
+      return
+    fi
+    sleep 1
+  done
+}
+
+# Order, Payment et la Saga se disent prêts dès que leur base répond : `helm --wait` ne
+# voit pas que RabbitMQ les refuse. Un lecteur sur leur file, si.
+# Deux limites. Un service qui ne ferait que publier n'a pas de file, et serait attendu
+# pour rien : aucun n'est dans ce cas. Un service qui a deux files passe dès que l'une est
+# lue, même si RabbitMQ a refusé de créer l'autre : Order en a deux, mais il les crée
+# ensemble, donc un refus arrête la lecture des deux.
 wait_for_queue_readers() {
   local services unread_queues deadline
   services="$(services_using_rabbitmq)"
@@ -427,6 +464,7 @@ wait_for_queue_readers() {
   fi
 
   printf '\n%s\n' "Attente d'un lecteur sur la file RabbitMQ de : $services"
+  wait_for_replaced_pods "$services"
   deadline=$((SECONDS + QUEUE_READER_TIMEOUT_SECONDS))
   while true; do
     unread_queues="$(queues_without_reader "$services")"
@@ -452,7 +490,7 @@ print_installed_images() {
       | .spec.template.spec.containers[].image' | tr -d '\r')"
   echo
   if [ -z "$images" ]; then
-    echo "Installé dans le cluster $GOODFOOD_MINIKUBE_PROFILE : les bases et RabbitMQ, mais aucun service."
+    echo "Installé dans le cluster $GOODFOOD_MINIKUBE_PROFILE : les bases, RabbitMQ et Redis, mais aucun service."
     return
   fi
 
@@ -484,6 +522,27 @@ print_installed_images() {
     echo "Attention : la base d'un service construit ici garde les migrations de ta branche. Avant de"
     echo "revenir à l'image de dev, la vider : « Vider une base » dans infra/data/README.md."
   fi
+}
+
+# L'adresse publique ne s'ouvre qu'avec une commande qui reste lancée : le script la
+# montre au lieu de la lancer. Elle nomme le profil, pour marcher quel que soit le
+# cluster courant.
+print_public_address_command() {
+  local gateway_service public_url local_port
+  gateway_service="$(cluster_kubectl get service "$GOODFOOD_GATEWAY_SERVICE" --ignore-not-found --output=name)"
+  if [ -z "$gateway_service" ]; then
+    return # pas de gateway dans cette branche : rien à ouvrir
+  fi
+  public_url="$(cluster_helm get values "$GOODFOOD_RELEASE" --all --output=json |
+    jq -r '.global.publicUrl' | tr -d '\r')"
+  # Le Service de la gateway porte le port de l'adresse publique, et le tunnel ouvre le même.
+  local_port="${public_url##*:}"
+
+  printf '\n%s\n\n' "Pour ouvrir GoodFood sur $public_url, lancer cette commande et garder le terminal ouvert :"
+  # --bind-address force le passage par SSH, seul à ouvrir localhost sur tous les postes : sous
+  # Linux, sans lui, minikube peut demander sudo et n'ouvrir que l'adresse du Service.
+  echo "  minikube tunnel -p $GOODFOOD_MINIKUBE_PROFILE --bind-address localhost"
+  printf '\n%s\n' "Le port $local_port de ce PC doit être libre avant de la lancer : s'il est pris, le libérer, puis la relancer. La suite : « Ouvrir GoodFood » dans $readme_file."
 }
 
 services_to_build=""
@@ -522,19 +581,28 @@ require_tools "$readme_file" minikube helm jq git openssl
 if [ -n "$services_to_build" ]; then
   require_tools "$readme_file" docker
 fi
-require_pinned_helm
+require_pinned_helm "$settings_file"
 require_cluster_answering
 choose_images
 require_published_images
 require_environment_values
+require_stripe_test_values
+require_provider_values "$MAILJET_SECRET" notification-service.email.provider=mailjet "Envoyer de vrais e-mails" \
+  "MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT" "$@"
+require_provider_values "$STRIPE_SECRET" payment-service.payment.provider=stripe "Payer avec Stripe" \
+  "STRIPE_API_KEY STRIPE_WEBHOOK_SECRET" "$@"
 require_ghcr_credentials
 
 build_and_load_images
 create_namespace_if_missing
 create_image_pull_secret_if_missing
 create_keycloak_secrets_if_missing
+create_mailjet_secret_if_given
+create_stripe_secret_if_given
 install_release "$GOODFOOD_DATA_RELEASE" infra/data
 give_pull_secret_to_pods
 install_services "$@"
 wait_for_queue_readers
 print_installed_images
+printf '\n%s\n' "Pour suivre GoodFood dans Grafana : bash infra/monitoring/install-monitoring.sh"
+print_public_address_command

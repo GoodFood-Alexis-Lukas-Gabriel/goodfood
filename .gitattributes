@@ -2,4 +2,6 @@
 *.sh text eol=lf
 .github/scripts/* text eol=lf
 .githooks/* text eol=lf
+# Copied into a Linux image from the working tree (infra/jenkins/Dockerfile).
+infra/jenkins/* text eol=lf
 tests/**/*.sh text eol=lf

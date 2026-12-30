@@ -1,0 +1,103 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "notification-service.fullname" . }}
+  labels:
+    {{- include "notification-service.labels" . | nindent 4 }}
+spec:
+  # Toujours un seul pod, l'ancien arrêté avant le nouveau : le service retient en mémoire les messages déjà traités,
+  # et deux pods ne partageraient pas cette mémoire (décision D-45 du livret Scrum).
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "notification-service.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "notification-service.labels" . | nindent 8 }}
+      {{- if .Values.metrics.prometheusAnnotations }}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: {{ .Values.port | quote }}
+        prometheus.io/path: /actuator/prometheus
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- include "notification-service.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: notification-service
+          image: {{ include "notification-service.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: management
+              containerPort: {{ .Values.port }}
+          env:
+            - name: SERVER_PORT
+              value: {{ .Values.port | quote }}
+            - name: JAVA_TOOL_OPTIONS
+              value: -XX:MaxRAMPercentage={{ .Values.java.maxRamPercentage }}
+            - name: SPRING_RABBITMQ_ADDRESSES
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.rabbitmq.existingSecret }}
+                  key: {{ .Values.rabbitmq.uriKey }}
+            - name: NOTIFICATION_RETRY_DELAY
+              value: {{ .Values.rabbitmq.retryDelay | quote }}
+            - name: NOTIFICATION_MAX_RETRIES
+              value: {{ .Values.rabbitmq.maxRetries | quote }}
+            - name: NOTIFICATION_PROVIDER
+              value: {{ .Values.email.provider | quote }}
+            {{- if eq .Values.email.provider "mailjet" }}
+            - name: MAILJET_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.email.existingSecret }}
+                  key: api-key
+            - name: MAILJET_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.email.existingSecret }}
+                  key: api-secret
+            - name: MAILJET_SENDER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.email.existingSecret }}
+                  key: sender
+            - name: MAILJET_DEMO_RECIPIENT
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.email.existingSecret }}
+                  key: demo-recipient
+            {{- end }}
+          startupProbe:
+            httpGet:
+              path: {{ .Values.probes.startup.path }}
+              port: management
+            periodSeconds: {{ .Values.probes.startup.periodSeconds }}
+            failureThreshold: {{ .Values.probes.startup.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: management
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: management
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            {{- include "notification-service.securityContext" . | nindent 12 }}
+          volumeMounts:
+            # Le système de fichiers est en lecture seule : Java écrit ses fichiers temporaires ici.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

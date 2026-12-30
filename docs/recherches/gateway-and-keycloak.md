@@ -24,7 +24,8 @@ Catalog et Order sur 8080 (API) et 8081 (métriques).
 
 « Essayé » : lancé le 22/12/2026 dans des conteneurs jetables, avec un projet
 et un realm d'essai qui ne sont pas gardés dans le dépôt. Une autre date est
-dite sur place. Dans Minikube, seul Keycloak a été essayé, le 23/12 (§5).
+dite sur place. Dans Minikube : Keycloak le 23/12 (§5), puis la gateway devant
+lui et devant les services le 25/12 (§9).
 
 ### 1. Versions
 
@@ -80,7 +81,7 @@ marqué obsolète.
 | Préfixe des propriétés | `spring.cloud.gateway.server.webflux.*` | `spring.cloud.gateway.server.webmvc.*` |
 | Serveur | Netty, pas de conteneur de servlets | Tomcat ou Jetty |
 | WebSocket | intégré, routes `ws://` ou `http://` | depuis 5.1.0 (20/11/2026), avec `spring-boot-starter-websocket` |
-| SSE | `text/event-stream` relayé (non essayé) | `text/event-stream` dans les types « streaming » par défaut |
+| SSE | `text/event-stream` relayé (essayé le 26/12, §6) | `text/event-stream` dans les types « streaming » par défaut |
 | Retrait de préfixe | filtre `StripPrefix` | filtre `StripPrefix` |
 | CORS global | propriétés `globalcors`, ou Spring Security | Spring MVC ou Spring Security (pas de `globalcors` dans la doc) |
 | Délais | `...webflux.httpclient.connect-timeout`, `response-timeout`, et par route | `spring.http.clients.connect-timeout`, `read-timeout` |
@@ -548,7 +549,7 @@ perdues et, sans clé fixe (§4), clés de signature renouvelées.
 | CORS | `.cors(...)` dans la chaîne de sécurité de l'API, avec sa configuration donnée sur place, jamais par un bean `CorsConfigurationSource` (§3) ; origine lue dans la configuration | essayé |
 | `Authorization` | transmis tel quel | essayé |
 | `X-Forwarded-*` | sans `trusted-proxies`, ceux du client sont **retirés** et aucun n'est ajouté | essayé |
-| Délais | `httpclient.connect-timeout: 2000` et `response-timeout: 10s` (Order attend Catalog 5 s) | essayé : `504` après 10,0 s quand le service ne répond pas |
+| Délais | `httpclient.connect-timeout: 2000` et `response-timeout: 10s` (Order attend Catalog 5 s) | essayé : `504` après 10,0 s quand le service ne répond pas ; s'arrête quand la réponse commence (essayé le 26/12) |
 | `401` | absent, mal formé, expiré ou mauvais émetteur | essayé |
 | Tolérance d'horloge | Spring 60 s (essayé : expiré de 30 s accepté, de 120 s refusé) ; .NET **5 min** par défaut : un service accepte plus longtemps que la gateway | 60 s essayé ; 5 min lu dans la source |
 | Santé et métriques | `management.server.port: 8081`, `health` et `prometheus` exposés et en `permitAll` | essayé : `UP` sur 8081, rien sur 8080 |
@@ -582,7 +583,9 @@ Chaîne de sécurité de l'API (celle des pages de Keycloak est à part, §3) :
   jeton répond `403` au lieu de `401` (essayé) ;
 - `permitAll` sur `/actuator/health/**`, `/actuator/prometheus` et la **route des
   webhooks Stripe** (AUTH-1 : seule sa signature la protège) ;
-- `hasRole("COURIER")` sur `/delivery/missions/**`, `authenticated()` ailleurs ;
+- `hasRole("COURIER")` sur les missions du livreur (`/delivery/deliveries/available`,
+  `/mine` et tous les `POST` : les chemins que Delivery a retenus),
+  `authenticated()` ailleurs ;
 - en-têtes CORS autorisés : `Authorization`, `Content-Type`, `X-Correlation-Id`,
   et ceux que les contrats ajoutent (`Idempotency-Key` pour Order).
 
@@ -607,9 +610,9 @@ comportements de Boot (essayé avec de faux services) :
   sort alors sous `org.springframework.web.HttpLogging`.
 
 **Contrôle d'accès dans les services (GF-31).** Order refuse déjà en `403` la
-commande d'un autre client, et Catalog le rôle `COURIER` (D-13). Il reste le
-`COURIER` sur `/delivery/missions/**`, à faire dans Delivery **et** dans la
-gateway.
+commande d'un autre client, et Catalog le rôle `COURIER` (D-13). Le `COURIER` sur
+les missions du livreur est vérifié dans Delivery (branche de Lukas) **et** dans
+la gateway (fait le 26/12/2026, D-43).
 
 **WebSocket.** Un navigateur ne peut pas poser `Authorization` sur un
 WebSocket : la gateway le refuserait en `401`. Et l'origine du web doit être
@@ -618,6 +621,7 @@ donnée à `spring.cloud.gateway.server.webflux.websocket.allowed-origins`, sino
 plus, l'en-tête passe avec `fetch`) ; ou WebSocket avec le jeton passé
 autrement (paramètre d'URL, à ne jamais journaliser, AUTH-4). Fermer la
 connexion à l'expiration du jeton (AUTH-5) revient à Delivery (DÉDUIT).
+Delivery a choisi SSE (branche de Lukas).
 
 **Noms des Services.** `http://catalog-service:8080` suppose que le nom de
 release contient le nom du chart. Avec l'umbrella `goodfood` de `cd.yml`, leurs
@@ -625,13 +629,64 @@ helpers donneraient `goodfood-catalog-service`, et `catalog.baseUrl` d'Order
 serait faux (le README Helm de ces branches le signale). Les adresses de la
 gateway viennent donc des `values`.
 
+#### Suivi de livraison en temps réel (GF-32)
+
+Essayé le 26/12/2026 sur un PC : le vrai Delivery (branche de Lukas, commit
+`c39b199`), avec une vraie MongoDB, derrière la vraie gateway. Processeur et
+mémoire limités comme dans leurs charts ; un faux Keycloak, dont on règle la
+lenteur ; pas de RabbitMQ.
+
+**Le délai ne coupe pas un flux ouvert.** `NettyRoutingFilter` l'applique à
+l'arrivée des en-têtes, pas au corps. Vu : flux silencieux pendant 16 s, puis
+MongoDB figée pendant 15 s ; le flux reprend sur la même connexion.
+
+**Combien de temps Delivery met-il à commencer sa réponse ?**
+
+| Cas | Réponse |
+|---|---|
+| une ouverture à la fois (200) | 7 ms en médiane, 58 ms au plus |
+| Delivery ou la gateway viennent de démarrer | 0,3 s au plus |
+| 50, 200, puis 500 ouvertures en même temps | 0,2 s, 0,7 s, puis 1,7 s au plus ; aucune refusée |
+| Keycloak met 4 s à donner ses clés | `200` après 4,0 s |
+| Keycloak muet | `503` après 5,0 s, le délai que Delivery lui laisse |
+| MongoDB arrêtée | `503` après 3,4 s |
+| Keycloak met 4,8 s, et MongoDB est arrêtée | `503` après 7,8 s : le plus long mesuré, sauf MongoDB figée |
+| MongoDB figée (elle ne ferme pas ses connexions) | `504` de la gateway après 10,0 s ; appelé directement, Delivery répond `503` après 33 s |
+
+- **Pourquoi garder 10 s** : plus court que 8 s, la gateway cacherait le `503` de
+  Delivery, qui nomme la cause, derrière son `504`. Sans délai, une MongoDB figée
+  ferait attendre le client une demi-minute.
+- **Ailleurs**, le délai par défaut va de 15 à 125 s, ou n'existe pas (Istio,
+  Traefik, HAProxy), et ne mesure pas partout la même chose. Heroku compte aussi
+  jusqu'au début de la réponse : 30 s. NGINX (60 s) compte un silence, Envoy
+  (15 s) la réponse entière : il couperait un flux. Nielsen Norman Group situe à
+  10 s la limite de l'attention d'une personne.
+- **Ce qui plaide pour moins de 10 s** : Amazon conseille de partir du temps
+  mesuré du service, et Google juge mauvais un délai de plusieurs ordres de
+  grandeur au-dessus du temps moyen. 10 s font environ 1 400 fois nos 7 ms. À
+  revoir avec les mesures du cluster.
+- **Réponse à 15 s** (MongoDB figée 15 s, puis remise en marche) : le client a
+  reçu `504` à 10 s, la réponse tardive de Delivery est perdue. Rouvert tout de
+  suite, le flux répond `200` dès que MongoDB revient ; son premier message est
+  l'état actuel (`DÉDUIT` du code de Delivery).
+- **Même endroit, heure plus récente** : c'est un nouveau message. Sans position
+  envoyée, il n'y a que le signe de vie de Delivery (15 s).
+- La gateway lit elle aussi les clés de Keycloak, avant d'appeler le service : ce
+  temps s'ajoute au délai (11,2 s mesurées, avec un Keycloak à 4 s et MongoDB
+  arrêtée).
+- **Service qui coupe en plein flux** : le client voit une connexion coupée, pas
+  une fin propre (test `RoutingTest`). Le journal de la gateway garde alors deux
+  lignes `ERROR` sans `correlationId`.
+- `streaming-media-types` réglé sur un autre type : chaque message passe quand
+  même tout de suite. Le test ne dépend donc pas de ce réglage.
+
 ### 7. Tests
 
 | Façon | Prouve | Ne prouve pas | Coût |
 |---|---|---|---|
 | `mockJwt()` avec `WebTestClient` | les règles d'accès par rôle, le routage | la signature, l'expiration, l'émetteur, ni que `Authorization` est transmis (essayé : absent à l'arrivée) | secondes |
 | Token signé par une clé de test et JWKS local | AUTH-1 entier : absent, mal signé, expiré, mauvais émetteur | la forme des tokens de Keycloak | secondes (essayé) |
-| Testcontainers avec Keycloak | le fichier realm s'importe, les trois utilisateurs, rôles, `aud`, `sub` | le montage des adresses dans le cluster | image à tirer, puis 10 à 20 s (DÉDUIT des démarrages mesurés ; non essayé) |
+| Testcontainers avec Keycloak | le fichier realm s'importe, les trois utilisateurs, rôles, `aud`, `sub` | le montage des adresses dans le cluster | image à tirer, puis 14 à 17 s (essayé le 25/12/2026, GF-29, avec la connexion à travers la gateway) |
 
 - **Recommandation** : clé locale pour la gateway, `mockJwt()` pour les règles
   de rôle, **un** test Testcontainers pour le fichier realm (GF-30).
@@ -682,6 +737,10 @@ Options :
 
 **Recommandation : 1 dans la PR du premier module**, puis 2 avec GF-74.
 
+L'option 1 est en place depuis la gateway (GF-28). Depuis GF-29, `sonar.yml` ne
+fait plus que compiler : le rapport de couverture vient du job `build` de
+`ci.yml`, dans le même run.
+
 **Image.** `cd.yml` ne construit que les modules qui ont un `Dockerfile` : des
 buildpacks demanderaient de changer le workflow. Dockerfile en deux étapes,
 essayé : démarre en lecture seule avec `/tmp`, prêt en 1,6 s, 207 Mio sous une
@@ -718,9 +777,63 @@ corrigée. Scan du 22/12/2026 :
 | `eclipse-temurin:21-jre-noble` | 2 |
 | `gcr.io/distroless/java21-debian13:nonroot` | 0 |
 
-La ligne `RUN apk upgrade` a été essayée sur la base seule, pas dans le
-`Dockerfile` complet. Distroless est l'autre bon choix (non essayé avec la
-gateway).
+Le 25/12/2026, la base seule est encore refusée (`busybox`, `libssl3`,
+`libcrypto3`) et l'image complète de la gateway, avec `apk upgrade`, a 0 faille.
+Distroless est l'autre bon choix (non essayé avec la gateway).
+
+### 9. La gateway dans Minikube
+
+**Essayé le 25/12/2026** (GF-29) : cluster jetable, chart installé par
+`infra/minikube/deploy-goodfood.sh`, avec Keycloak, Catalog, Order et Payment
+construits depuis la branche. Tout passe par `http://localhost:8080`, avec la
+commande `port-forward` que le script affichait alors. Depuis GF-68, il affiche
+`minikube tunnel`, et le Service de la gateway est un `LoadBalancer`
+([recherche](kubernetes-autoscaling.md)).
+
+| Essai | Résultat |
+|---|---|
+| connexion des trois comptes, par le client web et le client mobile | réussie, `iss` = `http://localhost:8080/realms/goodfood` |
+| `demo-client` lit les restaurants, commande, relit sa commande | `200`, `201`, `200` |
+| `demo-livreur` lit cette commande | `403`, rendu par Order |
+| sans jeton ; signature abîmée | `401` les deux fois |
+| `/admin/`, le realm `master` | `401` sans jeton, `404` avec |
+| cinq chemins piégés (`..`, `%2e%2e`, `..%2f`) sous `/realms/goodfood/` et `/resources/` | `400` |
+| Saga et Delivery, pas installés | `503`, les autres routes marchent |
+| Services du cluster | tous en `ClusterIP` : rien d'ouvert sans la commande |
+| le site web de la PR #68 (`b0b2905`), sans une ligne changée, dans Chromium | connexion, panier, commande affichée, aucune erreur dans la console |
+| Keycloak arrêté | un jeton déjà donné passe ; la page de connexion rend `503` ; la gateway reste prête |
+| Keycloak recréé deux fois de suite, un appel par seconde vers Catalog avec le même jeton | 40 appels, 40 fois `200`, en 41 s |
+| pod de la gateway supprimé | la commande `port-forward` ne sert plus ; relancée, le même jeton passe, 8 s en tout |
+
+Mémoire au repos (`kubectl top pod`) : 165 à 187 Mio pour la gateway, 522 à
+552 Mio pour Keycloak.
+
+Quatre pièges vus pendant ces essais :
+
+- **Dans Kubernetes, Spring croit les en-têtes `X-Forwarded-*` de l'appelant.** Il
+  reconnaît la plateforme à ses variables d'environnement et suppose un proxy
+  devant lui. Sur le cluster, `Origin: http://evil.example` avec
+  `X-Forwarded-Host: evil.example` passait le contrôle CORS (`401` au lieu de
+  `403`) ; le jeton restait exigé. Un site web n'aurait pas pu s'en servir : le
+  navigateur demande d'abord la permission d'envoyer cet en-tête, et la gateway la
+  refuse (`403`). Hors du cluster, rien ne se voyait. Corrigé par
+  `server.request.header.forwarded.strategy: none`, ce que la doc de Spring Boot
+  conseille sans proxy. Les tests qui partent de `GatewayTest` tournent maintenant
+  avec `spring.main.cloud-platform=kubernetes`.
+- **`apk upgrade` et le cache de la CD.** `cd.yml` garde les couches d'un run à
+  l'autre (`type=gha`). Celle d'`apk upgrade` y resterait tant que l'image de base
+  ne change pas, avec d'anciens correctifs, et Trivy refuserait un jour l'image
+  (DÉDUIT). `no-cache-filters: runtime` refait cette étape à chaque build ; essayé
+  sur un poste avec `--no-cache-filter runtime` : `apk upgrade` se relance, Maven
+  reste en cache.
+- **`OPTIONS` vers Keycloak.** Avant certains appels, un navigateur demande la
+  permission par une requête `OPTIONS`. La gateway y répond elle-même, sans
+  permission, et Keycloak ne la reçoit pas. Une page web ne peut donc pas appeler
+  `userinfo`. La connexion et l'échange du code ne la demandent pas : ils passent.
+- **Chromium 156 et une page fabriquée par Playwright** (`route.fulfill`) : elle
+  ne peut pas appeler `localhost` (« Permission was denied for this request to
+  access the `loopback` address space »). Servir la page depuis un vrai petit
+  serveur HTTP.
 
 ### Retenu pour GF-30, le 23/12/2026
 
@@ -732,9 +845,9 @@ gateway).
   dans un Secret, base vide (§3 et §4). Plus aucun refus de jeton, il reste une
   reconnexion (D-42, limite DL-40).
 - **Emplacement du fichier realm** : dans le chart de Keycloak (§4, D-42).
-- **Audience** : un mapper par service sur les deux clients (§4). Sa vérification
-  reste à activer, dans la gateway puis dans les services, avec leur auteur
-  (DL-10).
+- **Audience** : un mapper par service sur les deux clients (§4). La gateway
+  vérifie la sienne depuis GF-29. Reste à le faire dans les services, avec leur
+  auteur (DL-10).
 
 ### Points à décider
 
@@ -769,8 +882,28 @@ Lues le 22/12/2026.
   `AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet`, branche
   `dev` ; `BaseConfigurationManager.cs` et `ConfigurationManager.cs` de la version
   8.19.2 (relecture des clés).
+- En-têtes `X-Forwarded-*`, lus le 25/12/2026 : `CloudPlatform.java`,
+  `ServerPropertyAdapters.java` et la page « Deploying to the Cloud » de
+  `spring-projects/spring-boot` ; nom du réglage dans les métadonnées de
+  `spring-boot-web-server` 4.2.1. `no-cache-filters` : README de
+  `docker/build-push-action`.
 - Erreurs : `AbstractErrorWebExceptionHandler.java` (Spring Boot 4.2.1) et
   `DisconnectedClientHelper.java` (Spring Framework 7.1.1).
+- Suivi en temps réel, lus le 26/12/2026 : `NettyRoutingFilter.java`,
+  `NettyWriteResponseFilter.java` et `GatewayProperties.java` de
+  `spring-cloud/spring-cloud-gateway`, étiquette `v5.1.1`.
+- Délais d'attente ailleurs, lus le 26/12/2026 :
+  [Heroku](https://devcenter.heroku.com/articles/request-timeout),
+  [NGINX](https://nginx.org/en/docs/http/ngx_http_proxy_module.html),
+  [Envoy](https://www.envoyproxy.io/docs/envoy/latest/faq/configuration/timeouts),
+  [Istio](https://istio.io/latest/docs/tasks/traffic-management/request-timeouts/),
+  [Traefik](https://doc.traefik.io/traefik/reference/routing-configuration/http/load-balancing/serverstransport/),
+  [HAProxy](https://docs.haproxy.org/3.0/configuration.html),
+  [Cloudflare](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-524/)
+  (125 s),
+  [Amazon Builders' Library](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/),
+  [Google SRE Book](https://sre.google/sre-book/addressing-cascading-failures/),
+  [Nielsen Norman Group](https://www.nngroup.com/articles/response-times-3-important-limits/).
 - Clé fixe : `docs/documentation/server_admin/topics/realms/keys.adoc` et
   `RealmRepresentation.java` de `keycloak/keycloak`, étiquette `26.8.4`.
 - Realm appliqué par un outil : README (« Compatibility with Keycloak ») et
@@ -813,19 +946,25 @@ Lues le 22/12/2026.
 
 ## Limites
 
-- Dans Minikube, seul Keycloak a été essayé, avec le chart de GF-30 (§5). La
-  gateway, Catalog et Order l'ont été hors du cluster.
+- Les essais dans Minikube (§5 et §9) viennent d'un seul poste, sous Linux. La CD
+  installe aussi Keycloak, les services et la gateway sur un cluster neuf (run
+  [51816210735](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51816210735),
+  25/12/2026) : tous les pods sont prêts, mais elle ne s'y connecte pas.
 - Non essayés : téléphone, Windows, Firefox et Safari (seul Chromium l'a été),
-  Testcontainers, WebSocket, SSE, webhooks, `sonar.yml`.
-- Non essayés non plus : Order après deux recréations de Keycloak, une connexion
-  coupée au milieu d'une réponse, et une coupure venue du client (elle passerait
-  aussi par le `503` du §6, DÉDUIT).
+  WebSocket, webhooks.
+- Le délai de 10 s est provisoire : mesuré avec Delivery seul et sur un PC. À
+  refaire dans le cluster avec tous les services, quand Delivery sera dans `dev`.
+  Le suivi n'a pas encore été lu dans un navigateur.
+- Non essayés non plus : Order après deux recréations de Keycloak (Catalog l'a
+  été, §9), et ce qu'écrit le journal quand le client part avant la réponse (il
+  passerait par le `503` du §6, DÉDUIT). S'il quitte un flux ouvert, aucune ligne
+  d'erreur (vu le 26/12, plus de 1 000 fois).
 - Les durées et la mémoire viennent d'un poste, un seul lancement à chaque fois,
-  pas du nœud Minikube, sauf celles de l'essai de Keycloak dans Minikube (§5).
+  pas du nœud Minikube, sauf celles des essais dans Minikube (§5 et §9).
 - Les scans d'images changent chaque jour : revoir au moment de la PR.
 
 ## Pourra resservir pour
 
-GF-28, GF-29, GF-30, GF-31, GF-65 (umbrella), GF-67 (Secrets), GF-71
+GF-28, GF-29, GF-30, GF-31, GF-32, GF-65 (umbrella), GF-67 (Secrets), GF-71
 (contrats), GF-74 (Sonar), GF-80 (HPA), la connexion web et mobile (AUTH-6),
 Notification.

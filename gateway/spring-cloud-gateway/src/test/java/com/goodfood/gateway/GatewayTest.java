@@ -10,8 +10,13 @@ import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.test.web.reactive.server.WebTestClient.ResponseSpec;
 
-/** Base des classes de tests : la gateway entière, sur un port libre, devant de faux services, et de quoi l'appeler. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+/**
+ * Base des classes de tests : la gateway entière, sur un port libre, devant de faux services, et de quoi l'appeler.
+ * Spring change des réglages quand il se voit dans Kubernetes : les tests lui disent qu'il y est.
+ */
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "spring.main.cloud-platform=kubernetes")
 @AutoConfigureWebTestClient
 abstract class GatewayTest {
 

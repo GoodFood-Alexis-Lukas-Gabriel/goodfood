@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SagaOrchestrator/SagaOrchestrator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SagaOrchestrator.Tests/SagaOrchestrator.Tests.csproj" />
+  </Folder>
+</Solution>

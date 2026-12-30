@@ -1,0 +1,134 @@
+asyncapi: 3.0.0
+info:
+  title: GoodFood Payment Service, messages RabbitMQ
+  version: 1.0.0
+  description: |
+    Ce que Payment Service consomme et publie. Proposition du 23/12/2026 (GF-48), à valider par
+    l'équipe dans le cadre de GF-70. Conventions communes (exchanges, files, retries, DLQ,
+    enveloppe) : apis/asyncapi/README.md, proposées avec GF-39.
+
+    Règles proposées :
+    - Une réponse par commande : PaymentAuthorized ou PaymentFailed, jamais les deux. Elle peut
+      arriver en double (outbox) ; la Saga ignore un eventId déjà traité.
+    - La réponse reprend le correlationId et l'orderId de la demande.
+    - Payment réessaie lui-même auprès du prestataire, avec la même clé d'idempotence et un nombre
+      d'essais borné. La Saga ne renvoie pas InitiatePayment après un PaymentFailed : elle annule.
+    - Un nouvel InitiatePayment (autre eventId) pour une commande déjà payée ou refusée ne relance
+      rien : Payment republie sa réponse. Avec un autre montant, le message part en DLQ.
+
+    - Paiement en une fois (décision de GF-70) : InitiatePayment autorise et prélève. PaymentAuthorized
+      veut donc dire que le client est débité.
+
+    Points à trancher :
+    - UNAVAILABLE : Payment relit le statut puis annule chez le prestataire avant de répondre. Si
+      l'annulation échoue aussi, il l'écrit seulement dans ses logs : faut-il le dire à la Saga, pour
+      qu'elle passe en MANUAL_INTERVENTION (APP-4) ?
+    - Carte : InitiatePayment n'en transmet pas la référence, donc Stripe utilise une carte de test
+      fixe. La faire choisir par le client demanderait un champ de plus, jamais un numéro de carte.
+
+defaultContentType: application/json
+
+servers:
+  rabbitmq:
+    host: rabbitmq:5672
+    protocol: amqp
+    protocolVersion: 0.9.1
+    description: Broker du cluster Minikube. L'adresse réelle vient de la configuration.
+
+channels:
+  paymentCommands:
+    address: payment-service.commands
+    description: |
+      File de Payment Service, liée à l'exchange goodfood.commands par la routing key
+      payment.initiate. Erreur passagère : payment-service.commands.retry. Après 3 nouveaux essais ou
+      message non traitable : payment-service.commands.dlq, par l'exchange goodfood.dlx.
+    messages:
+      initiatePayment:
+        $ref: '#/components/messages/InitiatePayment'
+    bindings:
+      amqp:
+        is: queue
+        queue:
+          name: payment-service.commands
+          durable: true
+          exclusive: false
+          autoDelete: false
+
+  paymentAuthorized:
+    address: payment.authorized
+    description: Exchange goodfood.events, routing key payment.authorized.
+    messages:
+      paymentAuthorized:
+        $ref: '#/components/messages/PaymentAuthorized'
+    bindings:
+      amqp: &eventsExchange
+        is: routingKey
+        exchange:
+          name: goodfood.events
+          type: topic
+          durable: true
+          autoDelete: false
+
+  paymentFailed:
+    address: payment.failed
+    description: Exchange goodfood.events, routing key payment.failed.
+    messages:
+      paymentFailed:
+        $ref: '#/components/messages/PaymentFailed'
+    bindings:
+      amqp: *eventsExchange
+
+operations:
+  receiveInitiatePayment:
+    action: receive
+    channel:
+      $ref: '#/channels/paymentCommands'
+    summary: La Saga demande le paiement d'une commande (routing key payment.initiate).
+    messages:
+      - $ref: '#/channels/paymentCommands/messages/initiatePayment'
+
+  publishPaymentAuthorized:
+    action: send
+    channel:
+      $ref: '#/channels/paymentAuthorized'
+    summary: Publié une fois l'autorisation enregistrée (outbox).
+    messages:
+      - $ref: '#/channels/paymentAuthorized/messages/paymentAuthorized'
+
+  publishPaymentFailed:
+    action: send
+    channel:
+      $ref: '#/channels/paymentFailed'
+    summary: Publié une fois le refus, ou l'échec du dernier essai, enregistré (outbox).
+    messages:
+      - $ref: '#/channels/paymentFailed/messages/paymentFailed'
+
+components:
+  messages:
+    InitiatePayment:
+      name: InitiatePayment
+      title: Payer une commande
+      payload:
+        $ref: '../events/initiate-payment.v1.schema.json'
+      examples:
+        - name: commande-lille
+          payload:
+            $ref: '../events/examples/initiate-payment.v1.json'
+    PaymentAuthorized:
+      name: PaymentAuthorized
+      title: Paiement autorisé
+      payload:
+        $ref: '../events/payment-authorized.v1.schema.json'
+      examples:
+        - name: autorise
+          payload:
+            $ref: '../events/examples/payment-authorized.v1.json'
+    PaymentFailed:
+      name: PaymentFailed
+      title: Paiement refusé ou impossible
+      payload:
+        $ref: '../events/payment-failed.v1.schema.json'
+      examples:
+        - name: carte-refusee
+          payload:
+            $ref: '../events/examples/payment-failed.v1.json'

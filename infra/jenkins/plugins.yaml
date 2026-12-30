@@ -1,0 +1,243 @@
+# Greffons (extensions) installés dans l'image de Jenkins, versions du 22/12/2026.
+#
+# Les sept dont on se sert :
+#   workflow-aggregator     lire un Jenkinsfile
+#   git                     lire le dépôt
+#   docker-workflow         lancer une étape dans un conteneur
+#   configuration-as-code   configurer Jenkins avec jenkins.yaml
+#   job-dsl                 créer le job avec jenkins.yaml
+#   mstest                  lire les résultats des tests .NET (.trx)
+#   pipeline-graph-view     dessiner les étapes d'un build
+# Les autres sont leurs dépendances. Elles sont figées aussi : sinon, une image
+# reconstruite plus tard aurait d'autres versions.
+#
+# Pour les monter : « Mettre à jour » dans README.md.
+#
+# Format YAML, et pas la forme courte « nom:version » : Gitleaks y voit 27 fausses
+# clés d'API.
+plugins:
+  - artifactId: antisamy-markup-formatter
+    source:
+      version: "173.v680e3a_b_69ff3"
+  - artifactId: apache-httpcomponents-client-4-api
+    source:
+      version: "4.5.14-269.vfa_2321039a_83"
+  - artifactId: asm-api
+    source:
+      version: "9.11.1-226.vff833a_e4c58e"
+  - artifactId: authentication-tokens
+    source:
+      version: "1.144.v5ff4a_5ec5c33"
+  - artifactId: bootstrap5-api
+    source:
+      version: "5.3.9-1156.va_4c7fef67c56"
+  - artifactId: bouncycastle-api
+    source:
+      version: "2.30.1.87-312.v7904f076cdfd"
+  - artifactId: branch-api
+    source:
+      version: "2.1303.v9f3b_95dc329d"
+  - artifactId: caffeine-api
+    source:
+      version: "3.3.1-214.v18eb_56b_34920"
+  - artifactId: checks-api
+    source:
+      version: "441.v54e82638ca_71"
+  - artifactId: cloudbees-folder
+    source:
+      version: "6.1107.v31f8955765c8"
+  - artifactId: commons-lang3-api
+    source:
+      version: "3.21.0-122.v6a_ea_4fd34049"
+  - artifactId: commons-text-api
+    source:
+      version: "1.15.0-218.va_61573470393"
+  - artifactId: configuration-as-code
+    source:
+      version: "2160.v83dd55ee0c65"
+  - artifactId: credentials-binding
+    source:
+      version: "728.v902a_273b_8947"
+  - artifactId: credentials
+    source:
+      version: "1527.v7e6fddefd489"
+  - artifactId: display-url-api
+    source:
+      version: "2.226.vff1391f4a_9c4"
+  - artifactId: docker-commons
+    source:
+      version: "477.v289085a_b_6896"
+  - artifactId: docker-workflow
+    source:
+      version: "711.v9a_769b_0e1007"
+  - artifactId: durable-task
+    source:
+      version: "693.v48cb_3a_dd448a_"
+  - artifactId: echarts-api
+    source:
+      version: "6.1.0-1396.v0cc8ccf1dfee"
+  - artifactId: font-awesome-api
+    source:
+      version: "7.3.1-1013.v0835a_879ec6d"
+  - artifactId: git-client
+    source:
+      version: "6.7.3"
+  - artifactId: git
+    source:
+      version: "5.11.1"
+  - artifactId: gson-api
+    source:
+      version: "2.15.0-212.v085f60a_8093b_"
+  - artifactId: instance-identity
+    source:
+      version: "203.v15e81a_1b_7a_38"
+  - artifactId: ionicons-api
+    source:
+      version: "113.ve4e1b_0b_09616"
+  - artifactId: jackson-annotations2-api
+    source:
+      version: "2.23-28.v3db_d0f5f2387"
+  - artifactId: jackson2-api
+    source:
+      version: "2.22.4-449.v4ee9f4ec4123"
+  - artifactId: jackson3-api
+    source:
+      version: "3.3.1-111.v6000059532de"
+  - artifactId: jakarta-activation-api
+    source:
+      version: "2.1.4-1"
+  - artifactId: jakarta-mail-api
+    source:
+      version: "2.1.5-1"
+  - artifactId: jakarta-xml-bind-api
+    source:
+      version: "4.0.9-19.v2b_a_5b_44d9a_1c"
+  - artifactId: javax-activation-api
+    source:
+      version: "1.2.0-8"
+  - artifactId: jaxb
+    source:
+      version: "2.3.9-143.v5979df3304e6"
+  - artifactId: job-dsl
+    source:
+      version: "3759.v91c1108cc4dd"
+  - artifactId: joda-time-api
+    source:
+      version: "2.15.2-217.veb_c26565f52f"
+  - artifactId: jquery3-api
+    source:
+      version: "3.8.0-763.vde263c2767db_"
+  - artifactId: json-api
+    source:
+      version: "20261213-235.v45ea_a_9ef118b_"
+  - artifactId: junit
+    source:
+      version: "1458.1460.vd53b_087eeb_2c"
+  - artifactId: mailer
+    source:
+      version: "534.v1b_36f5864073"
+  - artifactId: mina-sshd-api-common
+    source:
+      version: "2.20.1-199.v8ce76b_c93542"
+  - artifactId: mina-sshd-api-core
+    source:
+      version: "2.20.1-199.v8ce76b_c93542"
+  - artifactId: mstest
+    source:
+      version: "1.0.5"
+  - artifactId: nimbus-jose-jwt-api
+    source:
+      version: "10.11.1-19.v408a_c5066329"
+  - artifactId: pipeline-build-step
+    source:
+      version: "609.v509153b_3e9ed"
+  - artifactId: pipeline-graph-view
+    source:
+      version: "1053.v9df19e6ceed2"
+  - artifactId: pipeline-groovy-lib
+    source:
+      version: "822.vc95f70dea_db_7"
+  - artifactId: pipeline-input-step
+    source:
+      version: "569.v0f8e151653c2"
+  - artifactId: pipeline-milestone-step
+    source:
+      version: "152.v6e22b_8cfc66c"
+  - artifactId: pipeline-model-api
+    source:
+      version: "2.2296.vdf475b_647b_d8"
+  - artifactId: pipeline-model-definition
+    source:
+      version: "2.2296.vdf475b_647b_d8"
+  - artifactId: pipeline-model-extensions
+    source:
+      version: "2.2296.vdf475b_647b_d8"
+  - artifactId: pipeline-stage-step
+    source:
+      version: "345.va_96187909426"
+  - artifactId: pipeline-stage-tags-metadata
+    source:
+      version: "2.2296.vdf475b_647b_d8"
+  - artifactId: plain-credentials
+    source:
+      version: "199.v9f8e1f741799"
+  - artifactId: plugin-util-api
+    source:
+      version: "7.1450.v332b_9d8a_c2df"
+  - artifactId: prism-api
+    source:
+      version: "1.30.0-873.v3e6ea_a_57b_3f2"
+  - artifactId: scm-api
+    source:
+      version: "732.v830c71a_cfed3"
+  - artifactId: script-security
+    source:
+      version: "1436.1438.v3dc5ef7d16f2"
+  - artifactId: snakeyaml-api
+    source:
+      version: "2.7-152.vc672728cf536"
+  - artifactId: snakeyaml-engine-api
+    source:
+      version: "3.2-18.v885ed7ff698f"
+  - artifactId: ssh-credentials
+    source:
+      version: "372.va_250881b_08cd"
+  - artifactId: structs
+    source:
+      version: "362.va_b_695ef4fdf9"
+  - artifactId: variant
+    source:
+      version: "70.va_d9f17f859e0"
+  - artifactId: woodstox-core-api
+    source:
+      version: "7.3.0-16.v017f30ed004c"
+  - artifactId: workflow-aggregator
+    source:
+      version: "608.v67378e9d3db_1"
+  - artifactId: workflow-api
+    source:
+      version: "1429.v7a_1b_efb_a_f7c5"
+  - artifactId: workflow-basic-steps
+    source:
+      version: "1135.va_71e373564a_3"
+  - artifactId: workflow-cps
+    source:
+      version: "4410.vb_cd9345ec5d5"
+  - artifactId: workflow-durable-task-step
+    source:
+      version: "1479.v56e587f413a_7"
+  - artifactId: workflow-job
+    source:
+      version: "1624.ve973eb_34e031"
+  - artifactId: workflow-multibranch
+    source:
+      version: "842.v3a_b_59b_57b_e6e"
+  - artifactId: workflow-scm-step
+    source:
+      version: "487.v41313a_96b_65d"
+  - artifactId: workflow-step-api
+    source:
+      version: "741.v5263d8b_93a_2b_"
+  - artifactId: workflow-support
+    source:
+      version: "1035.v6a_23b_e298a_5d"

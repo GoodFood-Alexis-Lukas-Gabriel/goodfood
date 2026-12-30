@@ -5,31 +5,29 @@ name: Sonar
 # Config lives in sonar-project.properties (sonar.qualitygate.wait=true).
 #
 # Bootstrap note: while SONAR_TOKEN is not set this job self-skips with a warning
-# so `dev` stays green. The dev ruleset requires "sonar"; the main ruleset does
-# not, because this workflow only runs for `dev` and the PRs that target it.
+# so `dev` stays green. The dev ruleset requires "sonar / sonar" (calling job / job);
+# the main ruleset does not, because ci.yml only calls it for `dev` and the PRs that target it.
 
 # SonarQube Cloud Free analyses only the main branch (`dev`) and the PRs
 # that target it (docs/sonar.md).
+# Called by ci.yml once the tests have run: download-artifact only sees the artifacts
+# of its own run, so coverage reports are out of reach of a separate workflow.
 on:
-  push:
-    branches: [dev]
-  pull_request:
-    branches: [dev]
-  workflow_dispatch:
+  workflow_call:
+    secrets:
+      SONAR_TOKEN:
+        # Not required: without it, the guard step skips the analysis with a warning.
+        required: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: sonar-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   sonar:
     name: sonar
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0  # full history for accurate blame / new-code detection
 
@@ -53,9 +51,8 @@ jobs:
           pattern: test-output-*
           path: ci-artifacts
 
-      # Sonar reads the compiled classes and the coverage report of a Java module.
-      # ci.yml writes both, but in another run, out of reach from here
-      # (docs/recherches/code-quality-gate.md): build and test the module again.
+      # Sonar reads the compiled classes of a Java module, and ci.yml does not publish
+      # them: compile the module again. Its coverage report is in the artifacts above.
       - name: Set up JDK 21
         if: steps.guard.outputs.run == 'true'
         uses: actions/setup-java@v6.3.0
@@ -63,18 +60,23 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          # Listing this workflow gives the job its own cache: the next step needs
+          # the packages of every module, and each cache of ci.yml holds one module.
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/sonar.yml
 
-      - name: Build and test the Maven modules
+      - name: Compile the Maven modules
         if: steps.guard.outputs.run == 'true'
         run: |
           paths="$(bash .github/scripts/detect-modules.sh | jq -r '.[] | select(.type == "maven") | .path')"
           for path in $paths; do
-            mvn -B --no-transfer-progress -f "$path/pom.xml" verify
+            mvn -B --no-transfer-progress -f "$path/pom.xml" compile
           done
 
       - name: SonarQube scan (waits for Quality Gate)
         if: steps.guard.outputs.run == 'true'
-        uses: SonarSource/sonarqube-scan-action@v6.0.0
+        uses: SonarSource/sonarqube-scan-action@v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           # An unset variable reads as an empty string, which the scanner rejects:

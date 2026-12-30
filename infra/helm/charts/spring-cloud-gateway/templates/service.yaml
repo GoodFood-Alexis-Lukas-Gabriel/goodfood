@@ -1,0 +1,20 @@
+# Expose seulement le port de l'API : le port de gestion (métriques, état de santé) reste joignable
+# sur le pod, mais rien ne le publie.
+apiVersion: v1
+kind: Service
+metadata:
+  # Sans le nom de la release, contrairement aux services : les scripts le cherchent sous ce nom
+  # (GOODFOOD_GATEWAY_SERVICE, dans infra/minikube/cluster-settings.sh).
+  name: spring-cloud-gateway
+  labels:
+    {{- include "spring-cloud-gateway.labels" . | nindent 4 }}
+spec:
+  # Le seul type que « minikube tunnel » ouvre sur le PC (infra/minikube/README.md).
+  type: LoadBalancer
+  selector:
+    {{- include "spring-cloud-gateway.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      # Le tunnel ouvre ce même port sur le PC : c'est donc celui de l'adresse publique.
+      port: {{ (required "global.publicUrl est obligatoire (infra/helm/values.yaml)" .Values.global.publicUrl) | splitList ":" | last }}
+      targetPort: http

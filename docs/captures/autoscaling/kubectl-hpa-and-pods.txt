@@ -1,0 +1,59 @@
+Sortie de « kubectl get hpa,pods -n goodfood » pendant le test de charge complet (tests/performance),
+nuit du 26 au 27/12/2026, cluster Minikube jetable de 4 CPU et 6 144 Mio, sous Linux.
+
+==== 23:57:35, AVANT : la charge vient de partir
+
+NAME                                                                REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/goodfood-catalog-service        Deployment/goodfood-catalog-service        cpu: 1%/80%   1         3         1          3m54s
+horizontalpodautoscaler.autoscaling/goodfood-spring-cloud-gateway   Deployment/goodfood-spring-cloud-gateway   cpu: 0%/80%   1         2         1          3m54s
+
+NAME                                                 READY   STATUS    RESTARTS   AGE
+pod/catalog-db-0                                     1/1     Running   0          4m19s
+pod/goodfood-catalog-service-6545b97f47-986fp        1/1     Running   0          3m54s
+pod/goodfood-keycloak-fc95db564-t977l                1/1     Running   0          3m54s
+pod/goodfood-notification-service-698ccc6c8d-ctq9s   1/1     Running   0          3m54s
+pod/goodfood-order-service-cf675f78-8g6rg            1/1     Running   0          3m54s
+pod/goodfood-payment-service-5f94897b49-nhmgl        1/1     Running   0          3m54s
+pod/goodfood-spring-cloud-gateway-6cfc49ddd-t7dbf    1/1     Running   0          3m54s
+pod/order-db-0                                       1/1     Running   0          4m19s
+pod/payment-db-0                                     1/1     Running   0          4m19s
+pod/rabbitmq-0                                       1/1     Running   0          4m19s
+
+==== 23:59:05, PENDANT : une minute après le début du pic
+
+NAME                                                                REFERENCE                                  TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/goodfood-catalog-service        Deployment/goodfood-catalog-service        cpu: 86%/80%    1         3         3          5m24s
+horizontalpodautoscaler.autoscaling/goodfood-spring-cloud-gateway   Deployment/goodfood-spring-cloud-gateway   cpu: 133%/80%   1         2         2          5m24s
+
+NAME                                                 READY   STATUS    RESTARTS   AGE
+pod/catalog-db-0                                     1/1     Running   0          5m49s
+pod/goodfood-catalog-service-6545b97f47-4pfqv        1/1     Running   0          54s
+pod/goodfood-catalog-service-6545b97f47-986fp        1/1     Running   0          5m24s
+pod/goodfood-catalog-service-6545b97f47-gnlgk        1/1     Running   0          24s
+pod/goodfood-keycloak-fc95db564-t977l                1/1     Running   0          5m24s
+pod/goodfood-notification-service-698ccc6c8d-ctq9s   1/1     Running   0          5m24s
+pod/goodfood-order-service-cf675f78-8g6rg            1/1     Running   0          5m24s
+pod/goodfood-payment-service-5f94897b49-nhmgl        1/1     Running   0          5m24s
+pod/goodfood-spring-cloud-gateway-6cfc49ddd-482bh    1/1     Running   0          54s
+pod/goodfood-spring-cloud-gateway-6cfc49ddd-t7dbf    1/1     Running   0          5m24s
+pod/order-db-0                                       1/1     Running   0          5m49s
+pod/payment-db-0                                     1/1     Running   0          5m49s
+pod/rabbitmq-0                                       1/1     Running   0          5m49s
+
+==== 00:02:47, APRÈS : deux minutes et demie après la fin du pic
+
+NAME                                                                REFERENCE                                  TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
+horizontalpodautoscaler.autoscaling/goodfood-catalog-service        Deployment/goodfood-catalog-service        cpu: 3%/80%   1         3         1          9m6s
+horizontalpodautoscaler.autoscaling/goodfood-spring-cloud-gateway   Deployment/goodfood-spring-cloud-gateway   cpu: 3%/80%   1         2         1          9m6s
+
+NAME                                                 READY   STATUS    RESTARTS   AGE
+pod/catalog-db-0                                     1/1     Running   0          9m31s
+pod/goodfood-catalog-service-6545b97f47-986fp        1/1     Running   0          9m6s
+pod/goodfood-keycloak-fc95db564-t977l                1/1     Running   0          9m6s
+pod/goodfood-notification-service-698ccc6c8d-ctq9s   1/1     Running   0          9m6s
+pod/goodfood-order-service-cf675f78-8g6rg            1/1     Running   0          9m6s
+pod/goodfood-payment-service-5f94897b49-nhmgl        1/1     Running   0          9m6s
+pod/goodfood-spring-cloud-gateway-6cfc49ddd-t7dbf    1/1     Running   0          9m6s
+pod/order-db-0                                       1/1     Running   0          9m31s
+pod/payment-db-0                                     1/1     Running   0          9m31s
+pod/rabbitmq-0                                       1/1     Running   0          9m31s

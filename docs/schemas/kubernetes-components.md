@@ -2,7 +2,7 @@
 
 ![Notre cluster Minikube, un seul nœud. En haut, le control plane : etcd, Controller Manager, Scheduler. Au milieu, l'API Server. En bas, le worker : metrics-server, kubelet, kube-proxy, puis les pods et le Service d'Order. Six étapes numérotées suivent une mise à jour ; des flèches rouges montrent un pod qui tombe et que Kubernetes remplace. À droite, ce qui changerait avec plusieurs nœuds.](kubernetes-components.png)
 
-Source du dessin : [schemas.html](schemas.html#kubernetes-components). État du dépôt au 22/12/2026.
+Source du dessin : [schemas.html](schemas.html#kubernetes-components). État du dépôt au 28/12/2026.
 
 **Le message :** on écrit l'état voulu, et Kubernetes y ramène la réalité tout seul.
 
@@ -62,7 +62,7 @@ Non : l'ancien pod s'arrête seulement quand le nouveau est prêt. Si le nouveau
 metrics-server mesure, et le HPA compare à la cible toutes les 15 secondes, puis change le nombre de pods. Chez nous, tous les pods se partagent une seule machine : on montre le mécanisme, pas une puissance sans limite.
 
 **« Où sont les données si le pod d'Order disparaît ? »**
-Pas dans ce pod. Elles sont dans la base du service, sur un volume qui vit plus longtemps que les pods (base prévue par GF-72).
+Pas dans ce pod. Elles sont dans la base du service, sur un volume qui vit plus longtemps que les pods. Chaque service a la sienne, installée par le chart `infra/data` avant les services.
 
 **« Le trafic passe-t-il par kube-proxy ? »**
 Non. kube-proxy écrit des règles réseau sur le nœud, et ce sont elles qui envoient chaque requête vers un pod prêt.
@@ -75,23 +75,14 @@ Avec les réglages par défaut, au bout de cinq minutes environ : Kubernetes att
 
 ## Pour montrer ces deux cas en direct
 
-- **Le pod qui tombe :** `kubectl delete pod <nom>`, avec `kubectl get pods --watch` dans un autre terminal. L'ordre arrive alors directement à l'API Server, sans venir du kubelet ; la suite est la même.
+- **Le pod qui tombe :** `kubectl delete pod <nom>`, avec `kubectl get pods --watch` dans un autre terminal. L'ordre arrive alors directement à l'API Server, sans venir du kubelet ; la suite est la même. Pour montrer aussi qu'aucune commande n'est perdue : `bash tests/resilience/run-failures.sh order-pod` ([mode d'emploi](../../tests/resilience/README.md)).
 - **La mise à jour :** donner une étiquette d'image nouvelle, celle du commit, que la CD publie. Avec la même étiquette `dev`, le Deployment ne change pas et aucun pod n'est remplacé (`DÉDUIT` du chart d'Order et de la documentation des Deployments).
 - **Un pod de plus passera :** Helm lance d'abord un Job de migration de la base. S'il échoue, la mise à jour s'arrête et l'ancienne version reste.
-- **La montée en charge :** attendre une à deux minutes avant de voir un pod de plus, car le metrics-server de Minikube ne mesure que toutes les 60 secondes ([note](../recherches/minikube-bootstrap.md)).
+- **La montée en charge :** `bash tests/performance/run-lunch-peak.sh`, avec `kubectl get hpa -n <namespace> --watch` dans un autre terminal ([mode d'emploi](../../tests/performance/README.md)). Un pod de plus n'arrive pas tout de suite : metrics-server mesure toutes les 15 secondes, le HPA compare au même rythme, puis le pod doit démarrer. À ce pic, la gateway et Catalog passent chacun à deux copies. Celle de Catalog est une avance : avec son cache, une seule suffirait encore ([limites](../../tests/performance/README.md#limites)).
 
-## Ce qui est « prévu », et ce qui lève la marque
+## Ce qui est « prévu »
 
-Tous les composants de Kubernetes dessinés en trait plein ont déjà tourné sur notre cluster. Ce qui manque est à nous :
-
-| Élément | Ce qui manque au 22/12/2026 | La marque tombe quand |
-|---|---|---|
-| `helm upgrade` d'Order, ses pods et son Service | Les charts de Catalog et d'Order sont écrits (PR #33 et #37), jamais installés. Il manque le chart commun (GF-65), les secrets (GF-67) et les bases (GF-72) | Order tourne sur le cluster, dans la CD ou en recette |
-| Un pod qui tombe et revient | À montrer (GF-81) | la démonstration a été jouée une fois |
-| HPA | Aucun HPA écrit ; les charts ont déjà les demandes de CPU et de mémoire dont il a besoin (GF-68, GF-80) | le nombre de pods a changé sous la charge |
-| Client par la gateway | Il manque l'image et le chart de la gateway (GF-29) | une commande est passée par la gateway |
-
-Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-schéma).
+Plus rien : tout ce qui est dans notre cluster a déjà tourné. Le panneau de droite, avec plusieurs nœuds, est une explication : le POC ne le fait pas.
 
 ## Preuves dans le dépôt
 
@@ -100,11 +91,11 @@ Pour retirer une marque sur le dessin : [README.md](README.md#mettre-à-jour-un-
 | API Server, etcd, Controller Manager, Scheduler, kube-proxy et metrics-server tournent sur notre cluster | [Run de la CD du 22/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51153079195) (branche de GF-64), étape « Cluster state » : tous à `1/1 Running`. Le kubelet n'y est pas : c'est un programme du nœud, pas un pod |
 | Un seul nœud | Même run, étape « Start Minikube » : `kubectl top nodes` n'en montre qu'un. Réglages du cluster : [cluster-settings.sh](../../infra/minikube/cluster-settings.sh) |
 | Minikube, en local, sans cloud | [Cadrage](../cadrage-poc.md#2-prérequis-obligatoires-du-poc) §2 ; D-11 : [livret](../livret-scrum.md#5-décisions-déquipe) §5 |
-| `helm upgrade` | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml) ; GF-65 : [cadrage](../cadrage-poc.md#713-ep-10--plateforme) §7.13 |
-| Pods et Service d'Order, tests de santé, Job de migration | Chart `infra/helm/charts/order-service/` (PR #37) |
-| Client par la gateway | [Architecture](../architecture-technique.md#1-composants-techniques-nécessaires) §1 |
-| metrics-server et HPA | « Démontrer le scaling » : [qualité et exploitation](../qualite-exploitation.md#tâche--démontrer-le-scaling) §3 |
-| Pod qui tombe et revient | « Démontrer la résilience » : [qualité et exploitation](../qualite-exploitation.md#tâche--démontrer-la-résilience) §3 |
+| `helm upgrade` | Job `deploy-minikube` de [cd.yml](../../.github/workflows/cd.yml), à chaque fusion dans `dev` : [run du 26/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/51989462108) |
+| Pods et Service d'Order, tests de santé, Job de migration | Chart `infra/helm/charts/order-service/` ; même run, étape « Cluster state » : Order à `1/1 Running` |
+| Client par la gateway | Pendant le test de charge du 26/12, 661 commandes sont passées par la gateway : [mesures](../recherches/load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux) |
+| metrics-server et HPA | Au même test, Catalog est passé de un à trois pods et la gateway de un à deux, puis tout est revenu à un : [sortie de `kubectl`](../captures/autoscaling/kubectl-hpa-and-pods.txt), [courbes](../captures/autoscaling/k6-lunch-peak-curves.png) |
+| Pod qui tombe et revient | [Run de la CD du 28/12](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/52225966042), étape « Break services and check that they recover » : le pod d'Order est supprimé pendant que des commandes partent, le nouveau est prêt 5 secondes plus tard. Le script et ses autres pannes : [tests/resilience](../../tests/resilience/README.md) |
 
 ## Sources sur Kubernetes
 

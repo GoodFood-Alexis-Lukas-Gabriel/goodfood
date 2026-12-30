@@ -31,7 +31,7 @@ channels:
     address: delivery-service.commands
     description: |
       File de Delivery Service, liée à l'exchange goodfood.commands par la routing key
-      delivery.create. Erreur passagère : delivery-service.commands.retry. Après 3 essais ou
+      delivery.create. Erreur passagère : delivery-service.commands.retry. Après 3 nouveaux essais ou
       message non traitable : delivery-service.commands.dlq, par l'exchange goodfood.dlx.
     messages:
       createDelivery:

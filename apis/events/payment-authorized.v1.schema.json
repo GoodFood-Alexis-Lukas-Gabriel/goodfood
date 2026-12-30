@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://goodfood.example/events/payment-authorized.v1.schema.json",
+  "title": "PaymentAuthorized v1",
+  "description": "Événement publié par Payment Service quand le paiement est autorisé. Lu par la Saga, qui lance la livraison.",
+  "allOf": [
+    {
+      "$ref": "envelope.v1.schema.json"
+    },
+    {
+      "properties": {
+        "eventType": {
+          "const": "PaymentAuthorized"
+        },
+        "eventVersion": {
+          "const": 1
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paymentId"
+          ],
+          "properties": {
+            "paymentId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Identifiant du paiement dans Payment Service."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

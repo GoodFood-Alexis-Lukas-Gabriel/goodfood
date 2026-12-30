@@ -45,8 +45,8 @@ done
 
 Quand un élément « prévu » a tourné pour la première fois :
 
-1. Dans `schemas.html`, retirer `planned` de la classe de son cadre, puis supprimer sa pastille (`planned-tag` et `planned-word`). La zone des pods, sur le schéma de Kubernetes, a la classe `planned-area` : la remplacer par `box`.
-2. Pour une colonne entière du schéma des tests, remplacer aussi `stage planned` par `stage done` dans son titre, et ajouter `on-stage` à la classe de ses textes.
+1. Dans `schemas.html`, retirer `planned` de la classe de son cadre, puis supprimer sa pastille (`planned-tag` et `planned-word`).
+2. Sur le schéma des tests, les cases de la colonne « Après déploiement » n'ont pas de pastille à elles : la pastille du titre donne leur nombre, suivi de « prévus ». Le baisser à chaque case qui a tourné, et supprimer la pastille avec la dernière.
 3. La date vaut pour les trois schémas : vérifier que les deux autres disent encore vrai, puis la changer aux deux endroits de la page (en tête et dans la légende) et dans les trois `.md`. Ajouter dans les notes du schéma changé le run qui le prouve.
 4. Refaire les trois images, puis les regarder : aucun texte coupé, aucune flèche sur un texte.
 

@@ -1,0 +1,37 @@
+<!doctype html>
+<!--/* Seulement le contenu de cet e-mail : le logo, le bandeau, le cadre et le pied sont dans email-layout.html.
+       Les lignes ajoutées dans le cadre portent leur propre style, couleurs comprises. */-->
+<html lang="fr" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email-layout :: layout(title=~{::title/text()}, intro=~{::intro}, eventLabel='Commande du', rows=~{::rows}, note=~{::note})}">
+<head>
+  <title>Votre commande est reçue</title>
+</head>
+<body>
+
+<th:block th:fragment="intro">Merci pour votre commande chez <strong th:text="${restaurantName}">GoodFood Lille Centre</strong>. En voici le détail.</th:block>
+
+<th:block th:fragment="rows">
+              <tr>
+                <td style="padding:0 18px;">
+                  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="color:#2d3436; font-family:Arial, Helvetica, sans-serif; font-size:15px; line-height:22px;">
+                    <tr>
+                      <th align="left" style="padding:8px 0; border-bottom:1px solid #dcd6f7; color:#636e72; font-size:13px; font-weight:normal;">Plat</th>
+                      <th align="right" style="padding:8px 0; border-bottom:1px solid #dcd6f7; color:#636e72; font-size:13px; font-weight:normal;">Prix</th>
+                    </tr>
+                    <tr th:each="item : ${items}">
+                      <td style="padding:10px 12px 10px 0; border-bottom:1px solid #f0eeff;" th:text="|${item.quantity} × ${item.productName}|">2 × Burger classique</td>
+                      <td align="right" style="padding:10px 0; border-bottom:1px solid #f0eeff;" th:text="${#numbers.formatCurrency(item.quantity * item.unitPrice)}">23,80&nbsp;€</td>
+                    </tr>
+                    <tr>
+                      <td style="padding:14px 12px 16px 0; font-size:17px; font-weight:bold;">Total</td>
+                      <td align="right" style="padding:14px 0 16px; color:#5a3fd9; font-size:19px; font-weight:bold;" th:text="${#numbers.formatCurrency(totalAmount)}">27,30&nbsp;€</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+</th:block>
+
+<th:block th:fragment="note">Le paiement est en cours de traitement : cet e-mail confirme la réception de la commande, pas son paiement.</th:block>
+
+</body>
+</html>
