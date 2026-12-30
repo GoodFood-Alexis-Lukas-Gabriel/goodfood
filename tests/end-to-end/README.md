@@ -10,8 +10,8 @@ Une commande passe par la gateway, la porte d'entrée, puis par Order, qui l'enr
 ces services se parlent par messages, dans RabbitMQ.
 
 C'est un script Bash, comme ceux d'`infra/`, avec les mêmes outils : rien de plus à installer. Pas de k6 ici : c'est un outil
-de charge, que nous lançons sous Linux seulement (décision D-52). Pas de navigateur ni de téléphone non plus : un test qui
-passe par les écrans s'ajoutera à celui-ci, il ne le remplacera pas.
+de charge, que nous lançons sous Linux seulement (décision D-52). Un second test, [`run-site.sh`](#le-parcours-par-les-écrans),
+commande par les écrans du site, dans un vrai navigateur : il s'ajoute à celui-ci, il ne le remplace pas.
 
 ## Lancer
 
@@ -89,17 +89,51 @@ est dans l'étape « End-to-end test ».
 
 ## Ce qui n'est pas testé
 
-- **Les écrans** : le site, sur les moteurs de Chrome et de Safari, et l'appli mobile du livreur.
+- **Les écrans** : ceux du site ont [leur propre test](#le-parcours-par-les-écrans). L'appli mobile du livreur n'en a pas encore.
 - **Deux livreurs qui acceptent la même mission, une position en retard, un livreur qui agit sur la mission d'un autre** : ce
   sont les tests de [Delivery](../../services/delivery-service/README.md) qui les contrôlent.
-- **Le double clic, et « payée une seule fois »** : c'est le [test de charge](../performance/README.md) qui les contrôle.
+- **« Payée une seule fois »** : c'est le [test de charge](../performance/README.md) qui le contrôle, en envoyant deux fois
+  chacune de ses commandes. Ici, seul `run-site.sh` double-clique, et il ne compte que les commandes envoyées.
 - **L'e-mail « commande annulée »** : Order n'annonce pas encore les annulations (décision D-26 du livret).
 - **L'identifiant de suivi chez Catalog** : Order le lui donne, mais Catalog ne l'écrit pas encore dans son journal.
 - **Stripe et Mailjet** : l'essai refuse de partir si l'un des deux est branché.
 
+## Le parcours par les écrans
+
+`run.sh` appelle l'API : une page cassée, un bouton qui n'envoie rien ou un site que la gateway ne sert plus le laissent au
+vert. `run-site.sh` ouvre le site dans un vrai navigateur et commande comme une cliente. Le livreur, lui, passe encore par
+l'API : son appli n'existe pas.
+
+```bash
+cd apps/customer-web && npm ci && npx playwright install chromium && cd ../..   # une seule fois
+bash tests/end-to-end/run-site.sh --project=chrome
+```
+
+**Prérequis** : ceux de `run.sh`, GoodFood ouvert, et Node.js dans la version de
+[`.nvmrc`](../../apps/customer-web/.nvmrc).
+
+Sans `--project=chrome`, `run-site.sh` joue aussi le parcours sur le moteur de Safari, à installer avec
+`npx playwright install webkit`. La CD joue les deux, après les pannes provoquées.
+
+| Parcours | Ce qu'il prouve | Moteurs |
+|---|---|---|
+| Se connecter, choisir un plat, **double-cliquer** sur « Commander », suivre la commande jusqu'à « Livrée », la retrouver dans « Mes commandes » | Le site, la gateway, Keycloak et les services marchent ensemble. Le double clic n'envoie qu'une commande | Chrome, Safari |
+| Recharger une page, puis se reconnecter d'un clic | La gateway ouvre une page du site par son adresse, et la connexion ramène au même endroit | Chrome |
+| Commander assez cher pour que le paiement soit refusé | La page dit « Annulée » | Chrome |
+
+Sur chaque page du site traversée (pas celle de Keycloak) : aucune faute d'accessibilité trouvée par axe, contraste compris.
+À la fin de chaque parcours : aucune erreur ni avertissement dans le navigateur, et aucun appel hors de l'adresse de GoodFood.
+
+- **Le code** est dans [`apps/customer-web/tests/`](../../apps/customer-web/tests), à côté du site qu'il vérifie.
+- **Un échec** affiche l'étape ratée et laisse une capture d'écran dans `apps/customer-web/test-results/journey/`. La CD joint
+  ces captures au run, rien d'autre : les autres fichiers de Playwright peuvent contenir un jeton, et la CD est publique.
+- **Ce qu'il laisse** : deux commandes livrées et une annulée dans la liste de `demo-client` (une seule livrée avec
+  `--project=chrome`), et autant de missions livrées au nom de `demo-livreur`.
+- **Changer un texte du site** qu'il cherche (« Se connecter », « Livrée »…) le met au rouge : corriger les deux ensemble.
+
 ## Lire le résultat
 
-La dernière ligne dit « Essai au vert » ou « Essai au rouge ».
+Pour `run.sh`, la dernière ligne dit « Essai au vert » ou « Essai au rouge ».
 
 | Code de sortie | Sens |
 |---|---|

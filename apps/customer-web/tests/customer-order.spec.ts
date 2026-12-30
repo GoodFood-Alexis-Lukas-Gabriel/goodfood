@@ -1,0 +1,148 @@
+import AxeBuilder from '@axe-core/playwright'
+import { test as base, expect, type Page } from '@playwright/test'
+import { advanceMission, waitForMission } from './courier.ts'
+
+/**
+ * Le parcours d'une cliente dans un vrai navigateur, contre le GoodFood installé (risque APP-7 de docs/test-strategy.md).
+ * Le journal de la CD est public. Quand un appel de Playwright échoue, il y écrit la valeur donnée à fill() et les adresses
+ * traversées : pendant la connexion, ce serait le mot de passe et le code de connexion. D'où evaluate() et expectPath().
+ */
+
+const pathOf = (page: Page) => new URL(page.url()).pathname
+
+/** À attendre en premier après Keycloak : page.url() n'écrit rien dans le journal, un expect sur la page si. */
+const expectPath = (page: Page, path: string) =>
+  expect.poll(() => pathOf(page), { message: 'page où ramène la connexion' }).toBe(path)
+
+/** Chaque test doit finir sans erreur JavaScript ni message dans la console, et sans avoir appelé une autre adresse. */
+const test = base.extend({
+  page: async ({ page, baseURL }, runTest) => {
+    const consoleMessages: string[] = []
+    const calledOrigins = new Set<string>()
+    page.on('console', (message) => {
+      const writtenByKeycloak = pathOf(page).startsWith('/realms/')
+      if (['error', 'warning'].includes(message.type()) && !writtenByKeycloak) {
+        consoleMessages.push(message.text())
+      }
+    })
+    page.on('pageerror', (error) => consoleMessages.push(error.message))
+    page.on('request', (request) => calledOrigins.add(new URL(request.url()).origin))
+
+    await runTest(page)
+
+    expect(consoleMessages, 'console du navigateur').toEqual([])
+    expect([...calledOrigins], 'adresses appelées').toEqual([baseURL])
+  },
+})
+
+async function expectAccessiblePage(page: Page, title: string) {
+  await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible()
+  // Le titre s'affiche avant les données : axe contrôlerait une page encore vide.
+  await expect(page.locator('.loading')).toHaveCount(0)
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  expect(violations.map((violation) => violation.id), `accessibilité de « ${title} »`).toEqual([])
+}
+
+async function signIn(page: Page) {
+  await page.goto('/')
+  await expectAccessiblePage(page, 'Connexion')
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+  await page.locator('#username').fill('demo-client')
+  await page.locator('#password').evaluate((field: HTMLInputElement, password) => {
+    field.value = password
+  }, process.env.DEMO_PASSWORD ?? '')
+  await page.locator('[type=submit]').click()
+  await expectPath(page, '/')
+  await expectAccessiblePage(page, 'Restaurants')
+}
+
+async function openFirstRestaurant(page: Page): Promise<string> {
+  const restaurantLink = page.getByRole('main').getByRole('listitem').getByRole('link').first()
+  const restaurantName = await restaurantLink.innerText()
+  await restaurantLink.click()
+  await expectAccessiblePage(page, restaurantName)
+  return restaurantName
+}
+
+const PAYMENT_LIMIT_EUROS = Number(process.env.PAYMENT_MOCK_LIMIT_EUROS)
+
+/** Un plat que le simulateur de paiement accepte seul, le plus cher possible : quelques parts suffisent pour un refus. */
+async function findPayableDish(page: Page) {
+  const dishes = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Ajouter/ }) })
+  const displayedPrices = await dishes.locator('.price').allInnerTexts()
+  const prices = displayedPrices.map((price) => Number.parseFloat(price.replace(',', '.')))
+  const price = Math.max(...prices.filter((displayedPrice) => displayedPrice <= PAYMENT_LIMIT_EUROS))
+  expect(price, `prix du plat, à ${PAYMENT_LIMIT_EUROS} € au plus`).toBeGreaterThan(Number(process.env.PRICE_FLOOR_EUROS))
+  return { price, addButton: dishes.nth(prices.indexOf(price)).getByRole('button') }
+}
+
+async function openCheckout(page: Page) {
+  await page.getByRole('link', { name: 'Voir le panier' }).click()
+  await expectAccessiblePage(page, 'Panier')
+  await page.getByRole('link', { name: 'Valider le panier' }).click()
+  await expectAccessiblePage(page, 'Adresse de livraison')
+  await page.getByLabel('Rue et numéro').fill('8 place du Théâtre')
+  await page.getByLabel('Code postal').fill('59800')
+  await page.getByLabel('Ville').fill('Lille')
+}
+
+const orderButton = (page: Page) => page.getByRole('button', { name: /^Commander pour/ })
+
+/** La page de suivi relit la commande seule : le statut doit changer sans la recharger. */
+const expectStatus = (page: Page, label: string) => expect(page.getByRole('status')).toContainText(label)
+
+test('commander, puis suivre la commande jusqu’à « Livrée »', { tag: '@safari' }, async ({ page }) => {
+  let sentOrders = 0
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === '/orders') sentOrders += 1
+  })
+  await signIn(page)
+  const restaurantName = await openFirstRestaurant(page)
+  const { addButton } = await findPayableDish(page)
+  await addButton.click()
+  await openCheckout(page)
+
+  await orderButton(page).dblclick()
+
+  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+  const orderPath = pathOf(page)
+  await expectStatus(page, 'Recherche d’un livreur')
+  const missionId = await waitForMission(orderPath.replace('/commandes/', ''))
+  await advanceMission(missionId, 'accept')
+  await advanceMission(missionId, 'pickup')
+  await expectStatus(page, 'En route vers vous')
+  await advanceMission(missionId, 'complete')
+  await expectStatus(page, 'Livrée')
+  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+  expect(sentOrders, 'commandes envoyées par le double clic').toBe(1)
+
+  await page.getByRole('link', { name: 'Mes commandes' }).click()
+  await expectAccessiblePage(page, 'Mes commandes')
+  await expect(page.locator(`main a[href="${orderPath}"]`)).toBeVisible()
+})
+
+test('retrouver sa page après un rechargement, sans retaper le mot de passe', async ({ page }) => {
+  await signIn(page)
+  const restaurantName = await openFirstRestaurant(page)
+  const restaurantPath = pathOf(page)
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Se connecter' }).click()
+
+  await expectPath(page, restaurantPath)
+  await expect(page.getByRole('heading', { name: restaurantName, level: 1 })).toBeVisible()
+})
+
+test('voir « Annulée » quand le paiement est refusé', async ({ page }) => {
+  await signIn(page)
+  const restaurantName = await openFirstRestaurant(page)
+  const { price, addButton } = await findPayableDish(page)
+  const refusedQuantity = Math.floor(PAYMENT_LIMIT_EUROS / price) + 1
+  await addButton.click({ clickCount: refusedQuantity })
+  await openCheckout(page)
+
+  await orderButton(page).click()
+
+  await expectStatus(page, 'Annulée')
+  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+})

@@ -2,8 +2,9 @@
 #
 # Lire la carte et commander dans le GoodFood installé, par la gateway, comme le site.
 #
-# Fichier chargé avec `source`, jamais lancé. Le chargent : run.sh, dans tests/end-to-end/, et
-# run-failures.sh, dans tests/resilience/. Charger infra/startup-checks.sh avant lui.
+# Fichier chargé avec `source`, jamais lancé. Le chargent : run.sh et run-site.sh, dans
+# tests/end-to-end/, et run-failures.sh, dans tests/resilience/. Charger infra/startup-checks.sh
+# avant lui.
 #
 # Remplies par le script qui le charge :
 #   public_url       adresse de GoodFood, sans « / » à la fin
