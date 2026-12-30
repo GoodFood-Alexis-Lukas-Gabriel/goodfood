@@ -17,6 +17,8 @@ export default defineConfig({
       VITE_OIDC_AUTHORITY: 'http://keycloak.test/realms/goodfood',
       VITE_OIDC_CLIENT_ID: 'goodfood-web',
     },
+    // Le résultat de chaque test, que la CI affiche dans le résumé du run et joint à celui-ci.
+    reporters: ['default', ['junit', { outputFile: 'test-results/vitest.xml' }]],
     // npm test mesure la couverture ; la CI envoie coverage/lcov.info à Sonar (sonar-project.properties).
     coverage: {
       provider: 'v8',
@@ -24,7 +26,8 @@ export default defineConfig({
       // Les types générés depuis apis/openapi/ et le code des tests ne sont pas à couvrir.
       exclude: ['src/api/generated/**', 'src/**/*.test.{ts,tsx}', 'src/test/**', 'src/vite-env.d.ts'],
       // Chemins écrits depuis la racine du dépôt : Sonar analyse tout le dépôt, et retrouve ainsi chaque fichier.
-      reporter: ['text-summary', ['lcov', { projectRoot: '../..' }]],
+      // « lcovonly » et non « lcov », qui écrit aussi des pages HTML que Sonar lirait comme du code.
+      reporter: ['text-summary', ['lcovonly', { projectRoot: '../..' }]],
     },
   },
 })

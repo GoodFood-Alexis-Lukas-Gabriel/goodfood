@@ -24,8 +24,8 @@ function StatusSteps({ status }: { status: string }) {
 }
 
 /**
- * La livraison, telle qu'Order la connaît. La position du livreur viendra de Delivery Service,
- * dont l'API n'existe pas encore (D-04 du livret).
+ * La livraison, telle qu'Order la connaît. La position du livreur viendra de Delivery Service
+ * (D-04 du livret), que le site ne lit pas encore (GF-109).
  */
 function DeliveryStatus({ status }: { status: string }) {
   const messages: Record<string, string> = {

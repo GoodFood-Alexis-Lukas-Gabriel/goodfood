@@ -50,8 +50,8 @@ Ce que le site ne fait pas encore :
 
 - **Choisir entre Stripe et le Mock** (étape 8) : Order ne propose pas ce choix (`PlaceOrderRequest` n'a pas de champ
   pour lui). Le plan ne le demande que « si le choix est exposé ».
-- **Montrer la position du livreur** (étape 10) : elle viendra de Delivery Service (GF-53, décision D-04). En attendant,
-  la page dit où en est la livraison d'après le statut de la commande.
+- **Montrer la position du livreur** (étape 10) : Delivery Service la donne (décision D-04), le site ne la lit pas encore
+  (GF-109). En attendant, la page dit où en est la livraison d'après le statut de la commande.
 - **Recevoir les changements de statut** : Order ne les pousse pas au navigateur. La page de suivi relit la commande
   toutes les 3 secondes, jusqu'à `DELIVERED` ou `CANCELLED`.
 
@@ -107,5 +107,8 @@ Il faut aussi, sur le poste : Keycloak et son realm `goodfood` sur le port 8080
 ([`infra/keycloak`](../../infra/keycloak/README.md)), la [gateway](../../gateway/spring-cloud-gateway/README.md) sur
 8090, et les services qu'elle appelle, Catalog et Order. Le port 5173 est imposé : c'est le seul que Keycloak
 (client `goodfood-web`) et la gateway (`WEB_ORIGIN`) acceptent en local.
+
+Avec GoodFood installé dans Minikube, la gateway et Keycloak répondent tous les deux sur `http://localhost:8080` : mettre
+cette adresse dans `VITE_GATEWAY_URL`, et garder `VITE_OIDC_AUTHORITY`.
 
 Vite écrit les variables `VITE_*` dans le code livré : elles ne doivent rien contenir de secret.

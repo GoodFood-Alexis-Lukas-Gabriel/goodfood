@@ -10,7 +10,7 @@ sans la recopier ici.
 > **État** : mise en place en cours (GF-74). Aujourd'hui, `sonar.yml` analyse
 > encore tout le dépôt comme un seul projet (`sonar-project.properties`), sur
 > `dev` et les PR qui la visent, avec la couverture que les tests des modules
-> Python (GF-92) et Java (GF-29) viennent de mesurer dans le même run ; il lit
+> Python (GF-92), Java (GF-29) et Node (GF-56) viennent de mesurer dans le même run ; il lit
 > `SONAR_TOKEN` et `SONAR_ORGANIZATION` ([ci-cd.md](ci-cd.md)). Avant l'analyse,
 > il compile les modules Maven, car Sonar lit aussi leurs classes compilées. Ce
 > fichier décrit la cible.
