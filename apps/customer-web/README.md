@@ -31,10 +31,10 @@ customer-web/
     ├── auth/                connexion Keycloak, pages protégées
     ├── api/                 appels à la gateway ; generated/ : types tirés des contrats
     ├── cart/                panier (règles dans cart.ts, état dans CartProvider)
-    ├── orders/              statuts d'une commande, suivi
+    ├── orders/              la page de suivi : étapes, phrases, commande en cours, livrée ou annulée
     ├── delivery/            le livreur en direct : flux, carte, badge
     ├── pages/               une page par écran
-    └── components/          en-tête, chargement, erreurs
+    └── components/          en-tête, menu de profil, icônes, chargement, erreurs
 ```
 
 Les tests de Vitest sont à côté du code qu'ils vérifient (`cart.test.ts` à côté de `cart.ts`). `tests/` ne contient que le
@@ -69,8 +69,9 @@ Ce que le site ne fait pas encore :
 Dès que Delivery a une mission pour la commande, la page `/commandes/:id` ouvre son
 [flux de suivi](../../services/delivery-service/README.md#temps-réel) (décision D-04) :
 
-- **La carte** apparaît à la première position du livreur et disparaît une fois la commande livrée. Son fond est une image
-  du centre de Lille rangée dans le site : la page n'appelle aucun fournisseur de cartes (décision D-58).
+- **La carte** occupe la page tant que la commande est en cours (décision D-59). Le trajet est en pointillés jusqu'à la
+  première position du livreur ; ensuite, la partie déjà faite est plus foncée. Son fond est une image du centre de Lille
+  rangée dans le site : la page n'appelle aucun fournisseur de cartes (décision D-58).
 - **Le badge** (décision D-49) : « En direct », en rouge ; puis « Hors direct », en gris, quand la dernière position a plus
   de 30 secondes. L'heure de cette position est toujours à côté. Aucun message d'erreur ne s'ajoute.
 - **Quand le flux se ferme** (jeton expiré, panne, réseau perdu), le site relit la livraison et rouvre un flux 3 secondes
@@ -80,12 +81,23 @@ Dès que Delivery a une mission pour la commande, la page `/commandes/:id` ouvre
 Tant que l'appli du livreur n'existe pas, une commande de Delivery
 [fait avancer le livreur](../../services/delivery-service/README.md#trajet-de-démonstration).
 
-Le trajet est écrit dans Delivery. S'il change, revoir le cadre dans `src/delivery/lilleMap.ts`, puis redessiner le fond
-(Internet requis) :
+Le trajet est écrit dans Delivery. S'il change, revoir le cadre et la partie à garder visible dans
+`src/delivery/lilleMap.ts`, puis redessiner le fond (Internet requis) :
 
 ```bash
 node scripts/draw-lille-streets.mjs
 ```
+
+## Les images du site
+
+- **Le logo** : celui des [maquettes](../../docs/mockups/README.md), redessiné en SVG. L'onglet n'en garde que les feuilles
+  (`public/favicon.svg`).
+- **Les fruits** des commandes livrées ou annulées : dessinés d'après l'écran de chargement du bloc 1. Une image par
+  humeur, en grand et pour téléphone (`src/orders/fruits-*.svg`).
+- **Les icônes** viennent de [Lucide](https://lucide.dev/). `Icon.tsx` recopie celles qui servent, avec leur
+  [licence](src/components/LICENSE-lucide.txt) à côté, au lieu d'ajouter une dépendance.
+- **Une image importée doit peser plus de 4 Ko.** En dessous, Vite l'écrit dans la page, et la règle de sécurité de
+  `nginx.conf` la refuse. Une icône plus petite se met dans `Icon.tsx`.
 
 ## Ce que le site garde, et où
 

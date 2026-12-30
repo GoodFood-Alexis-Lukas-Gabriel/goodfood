@@ -6,11 +6,15 @@ import { SILENCE_LIMIT_MS } from '../api/eventStream'
 import { OrderPage } from '../pages/OrderPage'
 import { ROUTE, STREAM, TRACKING, route, tracking, trackingStream } from '../test/delivery'
 import { renderPage, stubGateway } from '../test/render'
-import { LIVE_LIMIT_MS } from './CourierPosition'
+import { LIVE_LIMIT_MS } from './freshness'
+import { toMapPoint } from './lilleMap'
 import { RECONNECT_DELAY_MS } from './useCourierTracking'
 
 const NOW = new Date('2026-12-30T14:32:00Z')
 const MAP = { name: /^Carte/ }
+const COURIER_ON_MAP = { name: /^Carte : le livreur/ }
+
+const findTitle = (name: string) => screen.findByRole('heading', { name, level: 1 })
 
 const order = (status: string, id = 'o1') =>
   Response.json({
@@ -64,20 +68,32 @@ describe('suivi du livreur', () => {
   it('montre le livreur sur la carte, « En direct », dès sa première position', async () => {
     const stream = trackingStream()
     const { callsTo } = openOrder({ [STREAM]: stream.response })
-    expect(await screen.findByText('Un livreur apporte votre commande.')).toBeInTheDocument()
+    expect(await findTitle('Un livreur apporte votre commande.')).toBeInTheDocument()
     expect(screen.queryByText('En direct')).not.toBeInTheDocument()
-    expect(screen.queryByRole('img', MAP)).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', COURIER_ON_MAP)).not.toBeInTheDocument()
 
     await act(async () => stream.send(onTheWay()))
 
     expect(await screen.findByText('En direct')).toBeInTheDocument()
     expect(screen.getByText(timeOnPage(NOW.toISOString()))).toBeInTheDocument()
-    expect(screen.getByRole('img', MAP)).toBeInTheDocument()
+    expect(screen.getByRole('img', COURIER_ON_MAP)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: route.attribution })).toBeInTheDocument()
     // Le jeton voyage dans l'en-tête, jamais dans l'adresse.
     const [[url, request]] = callsTo(STREAM)
     expect(request?.headers).toMatchObject({ Authorization: 'Bearer jeton' })
     expect(url).not.toContain('jeton')
+  })
+
+  it('montre le trajet en pointillés tant que le livreur n’a pas envoyé sa position', async () => {
+    openOrder({
+      '/orders/o1': order('DELIVERY_PENDING'),
+      [TRACKING]: Response.json(tracking('AVAILABLE')),
+      [STREAM]: trackingStream().response,
+    })
+
+    expect(await screen.findByRole('img', { name: /^Carte : le trajet/ })).toBeInTheDocument()
+    expect(document.querySelector('.map-route-waiting')).not.toBeNull()
+    expect(document.querySelector('.map-courier')).toBeNull()
   })
 
   it('dit qu’un livreur a accepté, avant même que la commande soit en route', async () => {
@@ -87,21 +103,32 @@ describe('suivi du livreur', () => {
       [STREAM]: trackingStream().response,
     })
 
-    const message = await screen.findByText('Un livreur va chercher votre commande au restaurant.')
-    expect(message.closest('[aria-live="polite"]')).not.toBeNull()
+    expect(await findTitle('Un livreur va chercher votre commande au restaurant.')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Un livreur va chercher votre commande au restaurant.')
   })
 
   it('déplace le livreur à chaque position reçue', async () => {
     const stream = trackingStream()
     openOrder({ [STREAM]: stream.response })
-    const courierPlace = () => document.querySelector('.map-courier-live')?.getAttribute('cx')
+    const courierPlace = () => Number.parseFloat(document.querySelector<HTMLElement>('.map-courier-live')?.style.left ?? '')
 
     await act(async () => stream.send(onTheWay(route.start)))
-    await screen.findByRole('img', MAP)
+    await screen.findByRole('img', COURIER_ON_MAP)
     const firstPlace = courierPlace()
     await act(async () => stream.send(onTheWay(route.destination)))
 
-    await vi.waitFor(() => expect(Number(courierPlace())).toBeLessThan(Number(firstPlace)))
+    await vi.waitFor(() => expect(courierPlace()).toBeLessThan(firstPlace))
+  })
+
+  it('trace la partie du trajet déjà faite, du restaurant au livreur', async () => {
+    const stream = trackingStream()
+    openOrder({ [STREAM]: stream.response })
+    await act(async () => stream.send(onTheWay(route.destination)))
+    await screen.findByRole('img', COURIER_ON_MAP)
+
+    const travelledPoints = () => document.querySelector('.map-route:not(.map-route-ahead)')?.getAttribute('points')
+    const { x, y } = toMapPoint(route.destination)
+    await vi.waitFor(() => expect(travelledPoints()).toMatch(new RegExp(`.+ ${x},${y}$`)))
   })
 
   it('passe « Hors direct » quand le livreur se tait, puis revient « En direct »', async () => {
@@ -164,7 +191,7 @@ describe('suivi du livreur', () => {
     expect(callsTo(TRACKING).length).toBeGreaterThanOrEqual(3)
   })
 
-  it('montre le badge seul tant que le trajet manque, puis la carte', async () => {
+  it('montre le livreur sur les rues tant que le trajet manque, puis le trajet', async () => {
     openOrder({
       [TRACKING]: () => Response.json(onTheWay()),
       [ROUTE]: [new Response(null, { status: 503 }), Response.json(route)],
@@ -172,16 +199,19 @@ describe('suivi du livreur', () => {
     })
 
     expect(await screen.findByText('En direct')).toBeInTheDocument()
-    expect(screen.queryByRole('img', MAP)).not.toBeInTheDocument()
+    expect(screen.getByRole('img', COURIER_ON_MAP)).toBeInTheDocument()
+    expect(document.querySelector('.map-destination')).toBeNull()
+    // La licence des rues demande cette mention, même sans le trajet.
+    expect(screen.getByRole('link', { name: '© les contributeurs d’OpenStreetMap' })).toBeInTheDocument()
     await pass(RECONNECT_DELAY_MS)
-    expect(await screen.findByRole('img', MAP)).toBeInTheDocument()
+    await vi.waitFor(() => expect(document.querySelector('.map-destination')).not.toBeNull())
   })
 
   it('retire la carte dès que Delivery dit la commande livrée, sans attendre Order', async () => {
     const stream = trackingStream()
     const { callsTo } = openOrder({ [STREAM]: stream.response })
     await act(async () => stream.send(onTheWay()))
-    await screen.findByRole('img', MAP)
+    await screen.findByRole('img', COURIER_ON_MAP)
 
     await act(async () => {
       stream.send({ ...onTheWay(), status: 'DELIVERED' })
@@ -201,7 +231,7 @@ describe('suivi du livreur', () => {
       [TRACKING]: () => Response.json(onTheWay()),
       [STREAM]: trackingStream().response,
     })
-    await screen.findByRole('img', MAP)
+    await screen.findByRole('img', COURIER_ON_MAP)
 
     await pass(RECONNECT_DELAY_MS)
 
@@ -223,7 +253,7 @@ describe('suivi du livreur', () => {
 
   it('cesse de demander un suivi qui lui est refusé', async () => {
     const { callsTo } = openOrder({ [TRACKING]: new Response(null, { status: 403 }) })
-    await screen.findByText('Un livreur apporte votre commande.')
+    await findTitle('Un livreur apporte votre commande.')
 
     await pass(2 * RECONNECT_DELAY_MS)
 
@@ -238,7 +268,7 @@ describe('suivi du livreur', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Autre commande' }))
 
-    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Paiement accepté'))
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Votre paiement est accepté.'))
     expect(screen.queryByText(/Bon appétit/)).not.toBeInTheDocument()
   })
 

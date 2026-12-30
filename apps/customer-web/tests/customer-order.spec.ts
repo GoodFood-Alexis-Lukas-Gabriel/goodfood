@@ -88,8 +88,8 @@ async function openCheckout(page: Page) {
 
 const orderButton = (page: Page) => page.getByRole('button', { name: /^Commander pour/ })
 
-/** La page de suivi relit la commande seule : le statut doit changer sans la recharger. */
-const expectStatus = (page: Page, label: string) => expect(page.getByRole('status')).toContainText(label)
+/** La page de suivi relit la commande seule : la phrase doit changer sans la recharger. */
+const expectProgress = (page: Page, message: string) => expect(page.getByRole('status')).toContainText(message)
 
 test('commander, puis suivre la commande jusqu’à « Livrée »', { tag: '@safari' }, async ({ page }) => {
   let sentOrders = 0
@@ -107,21 +107,22 @@ test('commander, puis suivre la commande jusqu’à « Livrée »', { tag: '@saf
 
   await orderButton(page).dblclick()
 
-  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+  await expectProgress(page, 'Votre commande attend un livreur.')
+  await expectAccessiblePage(page, 'Votre commande attend un livreur.')
+  await expect(page.getByText(restaurantName)).toBeVisible()
   const orderPath = pathOf(page)
   const orderId = orderPath.replace('/commandes/', '')
-  await expectStatus(page, 'En attente du livreur')
   const missionId = await waitForMission(orderId)
   await advanceMission(missionId, 'accept')
   await advanceMission(missionId, 'pickup')
-  await expectStatus(page, 'En route vers vous')
+  await expectProgress(page, 'Un livreur apporte votre commande.')
   await sendPosition(missionId)
   await expect(page.getByText('En direct')).toBeVisible()
-  await expect(page.getByRole('img', { name: /^Carte/ })).toBeVisible()
-  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+  await expect(page.getByRole('img', { name: /^Carte : le livreur/ })).toBeVisible()
+  await expectAccessiblePage(page, 'Un livreur apporte votre commande.')
   await advanceMission(missionId, 'complete')
-  await expectStatus(page, 'Livrée')
-  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+  await expectProgress(page, 'Votre commande a été livrée.')
+  await expectAccessiblePage(page, 'Bon appétit !')
   expect(sentOrders, 'commandes envoyées par le double clic').toBe(1)
   // Le site relit l'état quand le flux se coupe : d'autres appels diraient que la position n'est pas venue par le flux.
   const trackingPath = `/delivery/deliveries/by-order/${orderId}`
@@ -130,6 +131,8 @@ test('commander, puis suivre la commande jusqu’à « Livrée »', { tag: '@saf
   await page.getByRole('link', { name: 'Mes commandes' }).click()
   await expectAccessiblePage(page, 'Mes commandes')
   await expect(page.locator(`main a[href="${orderPath}"]`)).toBeVisible()
+  await page.getByRole('button', { name: 'Mon compte' }).click()
+  await expect(page.getByRole('button', { name: 'Se déconnecter' })).toBeVisible()
 })
 
 test('retrouver sa page après un rechargement, sans retaper le mot de passe', async ({ page }) => {
@@ -144,9 +147,9 @@ test('retrouver sa page après un rechargement, sans retaper le mot de passe', a
   await expect(page.getByRole('heading', { name: restaurantName, level: 1 })).toBeVisible()
 })
 
-test('voir « Annulée » quand le paiement est refusé', async ({ page }) => {
+test('voir la commande annulée quand le paiement est refusé', async ({ page }) => {
   await signIn(page)
-  const restaurantName = await openFirstRestaurant(page)
+  await openFirstRestaurant(page)
   const { price, addButton } = await findPayableDish(page)
   const refusedQuantity = Math.floor(PAYMENT_LIMIT_EUROS / price) + 1
   await addButton.click({ clickCount: refusedQuantity })
@@ -154,6 +157,6 @@ test('voir « Annulée » quand le paiement est refusé', async ({ page }) => {
 
   await orderButton(page).click()
 
-  await expectStatus(page, 'Annulée')
-  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
+  await expectProgress(page, 'Votre commande a été annulée')
+  await expectAccessiblePage(page, 'Votre commande a été annulée')
 })

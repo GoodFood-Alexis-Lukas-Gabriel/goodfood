@@ -6,6 +6,11 @@ export function formatPrice(amount: number): string {
   return euros.format(amount)
 }
 
+/** « 1 article », « 3 articles ». */
+export function formatItemCount(count: number): string {
+  return `${count} article${count > 1 ? 's' : ''}`
+}
+
 export function formatDateTime(isoDate: string): string {
   return dateTime.format(new Date(isoDate))
 }

@@ -1,3 +1,5 @@
+import type { IconName } from '../components/Icon'
+
 /**
  * Statuts d'une commande, tels qu'Order les écrit (OrderStatusCodes, côté service). Le contrat
  * OpenAPI ne les liste pas encore : ils sont recopiés ici (dette DL-57 du livret).
@@ -6,12 +8,12 @@ export const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAID', 'DELIVERY_PENDING', 'I
 export type OrderStatus = (typeof ORDER_STATUSES)[number]
 
 /** Les étapes d'une commande qui se passe bien, dans l'ordre. */
-export const ORDER_STEPS: readonly { status: OrderStatus; label: string }[] = [
-  { status: 'PENDING_PAYMENT', label: 'Commande reçue' },
-  { status: 'PAID', label: 'Paiement accepté' },
-  { status: 'DELIVERY_PENDING', label: 'En attente du livreur' },
-  { status: 'IN_DELIVERY', label: 'En route' },
-  { status: 'DELIVERED', label: 'Livrée' },
+export const ORDER_STEPS: readonly { status: OrderStatus; label: string; icon: IconName }[] = [
+  { status: 'PENDING_PAYMENT', label: 'Commande reçue', icon: 'receipt-text' },
+  { status: 'PAID', label: 'Paiement accepté', icon: 'credit-card' },
+  { status: 'DELIVERY_PENDING', label: 'En attente du livreur', icon: 'clock' },
+  { status: 'IN_DELIVERY', label: 'En route', icon: 'motorbike' },
+  { status: 'DELIVERED', label: 'Livrée', icon: 'house' },
 ]
 
 const LABELS: Record<OrderStatus, string> = {

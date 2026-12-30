@@ -10,10 +10,10 @@
   --border: #e3ddef;
   --error: #b3261e;
   --error-light: #fdecea;
-  --success: #2e7d32;
   --live: #c62828;
   --radius: 12px;
   --shadow: 0 2px 8px rgb(60 40 110 / 8%);
+  --shadow-raised: 0 10px 32px rgb(44 37 64 / 18%);
 
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
@@ -27,6 +27,25 @@
 
 body {
   margin: 0;
+}
+
+/* L'en-tête, puis une page qui prend toute la hauteur restante. */
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.icon {
+  display: block;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 a {
@@ -81,15 +100,8 @@ h2 {
   border-bottom: 1px solid var(--border);
 }
 
-.logo {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--purple);
-  font-weight: 800;
-  font-size: 1.1rem;
-  line-height: 1;
-  text-decoration: none;
+.logo img {
+  display: block;
 }
 
 .site-header nav {
@@ -119,15 +131,64 @@ h2 {
   text-align: center;
 }
 
-.account {
+.profile-button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--purple-light);
+}
+
+.profile-button:hover,
+.profile-button:has(+ .profile-menu:popover-open) {
+  background: var(--purple);
+  color: #fff;
+}
+
+/* Le navigateur pose le menu ouvert au-dessus de toute la page, au milieu : ces marges le ramènent sous son icône. */
+.profile-menu {
+  position: absolute;
+  inset: 4.25rem 2rem auto auto;
+  width: 220px;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-raised);
+}
+
+.profile-menu p {
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.65rem;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.profile-menu button {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  color: var(--text-muted);
+  gap: 0.65rem;
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  color: var(--text);
+}
+
+.profile-menu .icon {
+  color: var(--purple);
 }
 
 /* Contenu */
 .page {
+  width: 100%;
   max-width: 1100px;
   margin: 0 auto;
   padding: 2rem;
@@ -155,8 +216,19 @@ h2 {
 
   .site-header {
     flex-wrap: wrap;
-    gap: 1rem;
-    padding: 0.75rem 1rem;
+    gap: 0.5rem 1rem;
+    padding: 0.7rem 1rem 0.6rem;
+  }
+
+  /* La navigation passe sous le logo et l'icône de profil. */
+  .site-header nav {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: space-between;
+  }
+
+  .profile-menu {
+    right: 1rem;
   }
 
   .page {
@@ -358,90 +430,289 @@ textarea {
   gap: 1rem;
 }
 
-/* Suivi de la commande */
-.steps {
-  list-style: none;
+/* Suivi de la commande : la page prend toute la place sous l'en-tête. */
+.page:has(> .order-in-progress, > .order-ending) {
+  display: grid;
+  flex: 1;
+  max-width: none;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
-.step {
-  padding: 0.4rem 0.9rem;
-  border-radius: 999px;
-  background: var(--purple-light);
+.order-origin {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+
+.order-details summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+/* Safari dessine sa flèche malgré list-style. */
+.order-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.order-details summary strong {
+  margin-left: auto;
+}
+
+.order-details summary .icon {
+  color: var(--purple);
+}
+
+.order-details[open] summary .icon {
+  rotate: 180deg;
+}
+
+.order-details ul.recap-lines {
+  margin-top: 0.8rem;
   color: var(--text-muted);
 }
 
-.step-done {
+.delivery-address {
+  display: flex;
+  gap: 0.75rem;
+  margin: 0.8rem 0 0;
+  color: var(--text-muted);
+}
+
+.delivery-address .icon {
+  color: var(--purple);
+}
+
+/* Commande en cours : la carte sur toute la page, un panneau posé dessus. */
+.order-in-progress {
+  --panel-width: 400px;
+  --panel-gap: 1.5rem;
+
+  position: relative;
+  padding: var(--panel-gap);
+}
+
+.order-panel {
+  position: relative;
+  width: var(--panel-width);
+  padding: 1.5rem;
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow-raised);
+}
+
+.order-panel h1 {
+  margin: 0.35rem 0 1.25rem;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.order-panel .order-details {
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--border);
+}
+
+.steps {
+  --dot: 38px;
+  --link: 0.85rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--link);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  color: var(--text-muted);
+}
+
+.step-dot {
+  /* Au-dessus des deux traits qui passent dessous. */
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--purple-light);
+  color: var(--purple);
+}
+
+/* Le trait qui relie une étape à la précédente, glissé sous leurs deux pastilles. */
+.step:not(:first-child)::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--dot) / 2 - 1.5px);
+  bottom: 50%;
+  width: 3px;
+  height: calc(var(--dot) + var(--link));
+  background: var(--border);
+}
+
+.step-done .step-dot,
+.step-current .step-dot {
   background: var(--purple);
   color: #fff;
 }
 
-.step-current {
-  background: var(--purple-dark);
-  color: #fff;
+.step-current .step-dot {
+  box-shadow: 0 0 0 5px var(--purple-light);
+}
+
+.step-done:not(:first-child)::before,
+.step-current:not(:first-child)::before {
+  background: var(--purple);
+}
+
+.step-done .step-label {
+  color: var(--text);
+}
+
+.step-current .step-label {
+  color: var(--purple-dark);
   font-weight: 700;
 }
 
-.delivery {
-  font-weight: 600;
-  color: var(--success);
-}
-
-/* Position du livreur */
+/* La carte. Ses dimensions et la partie à montrer viennent de lilleMap.ts, en mètres. */
 .courier-map {
-  position: relative;
-  margin: 1rem 0;
+  /* Ce que le panneau cache, à gauche. */
+  --covered: calc(var(--panel-width) + 2 * var(--panel-gap));
+
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  container-type: size;
 }
 
-.courier-map svg {
+.map-canvas {
+  --free-width: calc(100cqw - var(--covered));
+  /* La taille d'un mètre à l'écran : de quoi voir tout le trajet, sans jamais laisser de vide autour de la carte. */
+  --meter: max(
+    100cqw / var(--map-width),
+    100cqh / var(--map-height),
+    min(var(--free-width) / var(--area-width), 100cqh / var(--area-height))
+  );
+  --canvas-width: calc(var(--map-width) * var(--meter));
+  --canvas-height: calc(var(--map-height) * var(--meter));
+
+  position: absolute;
+  left: clamp(100cqw - var(--canvas-width), var(--covered) + var(--free-width) / 2 - var(--area-x) * var(--meter), 0px);
+  top: clamp(100cqh - var(--canvas-height), 50cqh - var(--area-y) * var(--meter), 0px);
+  width: var(--canvas-width);
+  height: var(--canvas-height);
+}
+
+.map-canvas > svg {
   display: block;
   width: 100%;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  height: 100%;
 }
 
-.courier-map figcaption {
-  margin-top: 0.25rem;
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-/* Sur la carte, l'unité est le mètre : 14 y dessine un trait large comme une rue. */
 .map-route {
   fill: none;
   stroke: var(--purple);
-  stroke-width: 14;
+  stroke-width: 7px;
   stroke-linecap: round;
   stroke-linejoin: round;
+  /* Le trait garde la même épaisseur quand la carte grandit. */
+  vector-effect: non-scaling-stroke;
+}
+
+.map-route-ahead {
+  stroke: #a893d6;
+}
+
+.map-route-waiting {
+  stroke: #8f77c6;
+  stroke-dasharray: 0.1 13;
+}
+
+.marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  translate: -50% -50%;
+  border-radius: 50%;
 }
 
 .map-start {
-  fill: var(--surface);
-  stroke: var(--purple-dark);
-  stroke-width: 10;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--purple-dark);
+  background: var(--surface);
+  color: var(--purple-dark);
 }
 
+.map-start .icon {
+  width: 17px;
+  height: 17px;
+}
+
+/* Une épingle : un carré tourné, dont le seul coin pointu tombe sur l'adresse. */
 .map-destination {
-  fill: var(--purple-dark);
-  fill-rule: evenodd;
+  translate: -50% -121%;
+  rotate: 45deg;
+  border-radius: 50% 50% 4px 50%;
+  background: var(--purple-dark);
+  color: #fff;
+  box-shadow: 3px 3px 8px rgb(44 37 64 / 30%);
+}
+
+.map-destination .icon {
+  rotate: -45deg;
 }
 
 .map-courier {
-  fill: var(--text-muted);
-  stroke: var(--surface);
-  stroke-width: 9;
+  width: 48px;
+  height: 48px;
+  border: 3px solid #fff;
+  background: var(--text-muted);
+  color: #fff;
+  box-shadow: 0 4px 12px rgb(44 37 64 / 35%);
 }
 
 .map-courier-live {
-  fill: var(--live);
+  background: var(--purple);
+  box-shadow:
+    0 0 0 10px rgb(107 78 168 / 22%),
+    0 4px 12px rgb(44 37 64 / 35%);
+}
+
+.map-courier .icon {
+  width: 27px;
+  height: 27px;
+}
+
+.courier-map figcaption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0.15rem 0.6rem;
+  border-top-left-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.78rem;
 }
 
 /* La position est-elle à jour (décision D-49 du livret) : discret, mais visible d'un coup d'œil. */
 .freshness {
-  display: inline-flex;
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
   align-items: center;
   gap: 0.5rem;
   margin: 0;
@@ -450,12 +721,6 @@ textarea {
   background: var(--surface);
   box-shadow: var(--shadow);
   font-size: 0.9rem;
-}
-
-.courier-map .freshness {
-  position: absolute;
-  top: 0.75rem;
-  left: 0.75rem;
 }
 
 .freshness strong {
@@ -468,6 +733,218 @@ textarea {
 
 .freshness .live {
   background: var(--live);
+}
+
+/* Commande livrée ou annulée : une phrase, le détail replié, et les fruits au bas de la page. */
+.order-ending {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 3.25rem;
+  overflow: hidden;
+  text-align: center;
+}
+
+.order-ending h1 {
+  margin: 1rem 0 0;
+  color: var(--purple-dark);
+  font-size: 3.2rem;
+  line-height: 1.15;
+}
+
+.order-ending .lead {
+  margin: 0.5rem 0 0.8rem;
+  font-size: 1.2rem;
+}
+
+.order-ending .order-details {
+  position: relative;
+  z-index: 1;
+  width: min(400px, 100% - 2rem);
+  margin: 0.8rem 0 1.5rem;
+  padding: 0.8rem 1.1rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.cancellation {
+  width: min(560px, 100% - 2rem);
+  margin-bottom: 1.6rem;
+  padding: 1.75rem 2rem 2rem;
+  border: 1px solid rgb(179 38 30 / 22%);
+  border-radius: 20px;
+  background: var(--error-light);
+}
+
+.cancellation .icon {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  color: var(--error);
+}
+
+.cancellation h1 {
+  margin-top: 0.6rem;
+  color: var(--error);
+  font-size: 1.75rem;
+}
+
+.cancellation p {
+  margin: 0.5rem 0 1.4rem;
+}
+
+.cancellation .button {
+  width: auto;
+  padding-inline: 2rem;
+}
+
+.fruit-scene {
+  position: relative;
+  width: 100%;
+  margin-top: auto;
+}
+
+.hills {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 260px;
+}
+
+.far-hill {
+  fill: #ebe5f8;
+}
+
+.near-hill {
+  fill: #ddd3f3;
+}
+
+.fruits {
+  position: relative;
+  margin: 0 auto;
+  background: center / contain no-repeat;
+}
+
+/* Les proportions sont celles des images. */
+.fruits-happy {
+  width: min(958px, 100%);
+  aspect-ratio: 1320 / 678;
+  background-image: url('./orders/fruits-happy.svg');
+}
+
+.fruits-sad {
+  width: min(810px, 100%);
+  aspect-ratio: 1320 / 488;
+  background-image: url('./orders/fruits-sad.svg');
+}
+
+/* Écran étroit : le panneau passe sous la carte. Même largeur que dans OrderInProgress.tsx. */
+@media (width < 1000px) {
+  .order-in-progress {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+  }
+
+  .courier-map {
+    --covered: 0px;
+
+    position: relative;
+    inset: auto;
+    height: min(100vw, 55dvh);
+  }
+
+  .map-route {
+    stroke-width: 4px;
+  }
+
+  .map-route-waiting {
+    stroke-dasharray: 0.1 8;
+  }
+
+  /* Le panneau mord sur le bas de la carte, pour y poser ses coins arrondis. */
+  .order-panel {
+    flex: 1;
+    width: auto;
+    margin-top: -22px;
+    padding: 1.25rem 1rem;
+    border-radius: 18px 18px 0 0;
+    box-shadow: none;
+  }
+
+  .courier-map figcaption {
+    bottom: 22px;
+    font-size: 0.7rem;
+  }
+
+  .order-panel h1 {
+    font-size: 1.35rem;
+  }
+
+  /* Les étapes sur une ligne, sans leurs noms : le titre dit déjà où en est la commande. Un lecteur d'écran les lit. */
+  .steps {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  .step {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .step:not(:first-child)::before {
+    left: auto;
+    right: 50%;
+    bottom: calc(var(--dot) / 2 - 1.5px);
+    width: 100%;
+    height: 3px;
+  }
+
+  .order-ending {
+    padding-top: 1.75rem;
+  }
+
+  .order-ending h1 {
+    font-size: 2.3rem;
+  }
+
+  .cancellation {
+    padding: 1.25rem 1.1rem;
+  }
+
+  .cancellation h1 {
+    font-size: 1.35rem;
+  }
+
+  .cancellation .button {
+    width: 100%;
+  }
+
+  .hills {
+    height: 150px;
+  }
+
+  .fruits-happy {
+    width: min(378px, 100%);
+    aspect-ratio: 1060 / 588;
+    background-image: url('./orders/fruits-happy-small.svg');
+  }
+
+  .fruits-sad {
+    width: min(328px, 100%);
+    aspect-ratio: 940 / 448;
+    background-image: url('./orders/fruits-sad-small.svg');
+  }
 }
 
 .order-list li {

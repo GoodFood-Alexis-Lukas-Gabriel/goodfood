@@ -17,13 +17,15 @@ le trajet.
 ## Suite du 30/12/2026 : le fond de carte (GF-109)
 
 Pour montrer ce trajet au client sans appeler un fournisseur de cartes (décision D-58), le site garde un dessin du centre de
-Lille, `apps/customer-web/src/delivery/lille-streets.svg` (37 Ko).
+Lille, `apps/customer-web/src/delivery/lille-streets.svg` (92 Ko, environ 44 Ko une fois compressé par nginx).
 
-- **Contenu** : les rues, les parcs et l'eau d'OpenStreetMap entre 3,0501 et 3,0735 de longitude, 50,6284 et 50,6404 de
+- **Contenu** : les rues, les parcs et l'eau d'OpenStreetMap entre 3,033 et 3,084 de longitude, 50,6264 et 50,6424 de
   latitude. Lus une fois par l'API Overpass, puis dessinés par `apps/customer-web/scripts/draw-lille-streets.mjs`.
+- **Cadre élargi le même jour** (GF-118) : la carte occupe maintenant toute la page de suivi. Le premier cadre, juste autour du
+  trajet, faisait 37 Ko.
 - **Le trajet tombe sur les rues** : il ne s'écarte pas de plus de 8 m d'une rue dessinée, et il se lit bien sur la carte.
 - **Licence** (ODbL) : la mention « © les contributeurs d'OpenStreetMap », avec un lien vers la page de licence, est permise
-  à côté de la carte. Le site la met juste dessous.
+  à côté de la carte. Le site la met dans un coin de la carte.
 - **Overpass refuse le nom que Node envoie de lui-même** (`User-Agent`, réponse 406) : le script en donne un autre.
 
 ## Sources

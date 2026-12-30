@@ -45,14 +45,17 @@ describe('Layout', () => {
     renderPage(<LayoutWithPage />, { at: '/', path: '/*', auth: signedIn({ customer: null }) })
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Se déconnecter' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mon compte' })).not.toBeInTheDocument()
   })
 
   it('vide le panier en déconnectant la personne', async () => {
     const logout = vi.fn().mockResolvedValue(undefined)
     renderPage(<LayoutWithPage />, { at: '/', path: '/*', cart, auth: signedIn({ logout }) })
 
-    await userEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
+    // jsdom n'ouvre pas le menu : on vérifie ici que son icône le désigne, et le parcours dans un vrai navigateur l'ouvre.
+    const signOut = screen.getByRole('button', { name: 'Se déconnecter', hidden: true })
+    expect(screen.getByRole('button', { name: 'Mon compte' })).toHaveAttribute('popovertarget', signOut.closest('[popover]')?.id)
+    await userEvent.click(signOut)
 
     expect(logout).toHaveBeenCalled()
     expect(localStorage.getItem(CART_STORAGE_KEY)).toBeNull()
