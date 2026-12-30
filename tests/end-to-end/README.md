@@ -117,18 +117,20 @@ Sans `--project=chrome`, `run-site.sh` joue aussi le parcours sur le moteur de S
 
 | Parcours | Ce qu'il prouve | Moteurs |
 |---|---|---|
-| Se connecter, choisir un plat, **double-cliquer** sur « Commander », suivre la commande jusqu'à « Livrée », la retrouver dans « Mes commandes » | Le site, la gateway, Keycloak et les services marchent ensemble. Le double clic n'envoie qu'une commande | Chrome, Safari |
+| Se connecter, choisir un plat, **double-cliquer** sur « Commander », suivre la commande et le livreur sur la carte jusqu'à « Livrée », la retrouver dans « Mes commandes » | Le site, la gateway, Keycloak et les services marchent ensemble. Le double clic n'envoie qu'une commande. La position du livreur arrive par le flux de Delivery, sans relecture | Chrome, Safari |
 | Recharger une page, puis se reconnecter d'un clic | La gateway ouvre une page du site par son adresse, et la connexion ramène au même endroit | Chrome |
 | Commander assez cher pour que le paiement soit refusé | La page dit « Annulée » | Chrome |
 
 Sur chaque page du site traversée (pas celle de Keycloak) : aucune faute d'accessibilité trouvée par axe, contraste compris.
 À la fin de chaque parcours : aucune erreur ni avertissement dans le navigateur, et aucun appel hors de l'adresse de GoodFood.
 
+Il ne voit pas le badge « Hors direct » : il faudrait attendre 30 secondes sans position. Les tests du site le couvrent.
+
 - **Le code** est dans [`apps/customer-web/tests/`](../../apps/customer-web/tests), à côté du site qu'il vérifie.
 - **Un échec** affiche l'étape ratée et laisse une capture d'écran dans `apps/customer-web/test-results/journey/`. La CD joint
   ces captures au run, rien d'autre : les autres fichiers de Playwright peuvent contenir un jeton, et la CD est publique.
 - **Ce qu'il laisse** : deux commandes livrées et une annulée dans la liste de `demo-client` (une seule livrée avec
-  `--project=chrome`), et autant de missions livrées au nom de `demo-livreur`.
+  `--project=chrome`), et autant de missions livrées au nom de `demo-livreur`, avec une position chacune.
 - **Changer un texte du site** qu'il cherche (« Se connecter », « Livrée »…) le met au rouge : corriger les deux ensemble.
 
 ## Lire le résultat

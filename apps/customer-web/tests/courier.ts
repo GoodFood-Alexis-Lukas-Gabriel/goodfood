@@ -8,10 +8,11 @@ import { expect } from '@playwright/test'
 const DELIVERY_ANSWER_TIMEOUT_MS = 12_000 // la gateway abandonne après 10 s, et le dit elle-même
 
 // Le fetch de Node, et pas le client HTTP de Playwright : quand un appel échoue, celui-ci écrit le jeton dans le journal.
-function callDelivery(method: 'GET' | 'POST', path: string, token = ''): Promise<Response> {
+function callDelivery(method: 'GET' | 'POST', path: string, token = '', body?: object): Promise<Response> {
   return fetch(`${process.env.PUBLIC_URL}/delivery/deliveries/${path}`, {
     method,
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
     signal: AbortSignal.timeout(DELIVERY_ANSWER_TIMEOUT_MS),
   })
 }
@@ -33,4 +34,14 @@ export async function waitForMission(orderId: string): Promise<string> {
 export async function advanceMission(missionId: string, action: 'accept' | 'pickup' | 'complete'): Promise<void> {
   const answer = await callDelivery('POST', `${missionId}/${action}`, process.env.COURIER_TOKEN)
   expect(answer.status, `le livreur : ${action}`).toBe(200)
+}
+
+/** Le livreur envoie sa position, relevée à l'instant : le départ du trajet que Delivery donne pour cette mission. */
+export async function sendPosition(missionId: string): Promise<void> {
+  const routeAnswer = await callDelivery('GET', `${missionId}/route`, process.env.COURIER_TOKEN)
+  expect(routeAnswer.status, 'trajet du livreur').toBe(200)
+  const { start } = await routeAnswer.json()
+  const position = { ...start, recordedAt: new Date().toISOString() }
+  const answer = await callDelivery('POST', `${missionId}/positions`, process.env.COURIER_TOKEN, position)
+  expect(answer.status, 'position du livreur').toBe(204)
 }

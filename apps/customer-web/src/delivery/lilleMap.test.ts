@@ -1,0 +1,9 @@
+import { expect, it } from 'vitest'
+import { LILLE_MAP, toMapPoint } from './lilleMap'
+
+const { west, east, north, south, width, height } = LILLE_MAP
+
+it('place le nord-ouest en haut à gauche de la carte, et le sud-est en bas à droite', () => {
+  expect(toMapPoint({ longitude: west, latitude: north })).toEqual({ x: 0, y: 0 })
+  expect(toMapPoint({ longitude: east, latitude: south })).toEqual({ x: width, y: height })
+})

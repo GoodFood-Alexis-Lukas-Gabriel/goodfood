@@ -2,8 +2,11 @@ import { Link, useParams } from 'react-router'
 import type { Address, Order } from '../api/orders'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Loading } from '../components/Loading'
+import { CourierPosition } from '../delivery/CourierPosition'
+import { deliveryMessage } from '../delivery/deliveryMessage'
+import { useCourierTracking } from '../delivery/useCourierTracking'
 import { formatDateTime, formatPrice } from '../format'
-import { ORDER_STEPS, isFinal, statusLabel, stepIndex } from '../orders/orderStatus'
+import { ORDER_STEPS, hasMission, isFinal, statusLabel, stepIndex } from '../orders/orderStatus'
 import { useOrderTracking } from '../orders/useOrderTracking'
 
 /** Les étapes de la commande, celle en cours mise en avant (maquette 07-order-tracking). */
@@ -23,18 +26,17 @@ function StatusSteps({ status }: { status: string }) {
   )
 }
 
-/**
- * La livraison, telle qu'Order la connaît. La position du livreur viendra de Delivery Service
- * (D-04 du livret), que le site ne lit pas encore (GF-109).
- */
-function DeliveryStatus({ status }: { status: string }) {
-  const messages: Record<string, string> = {
-    DELIVERY_PENDING: 'Votre commande attend un livreur.',
-    IN_DELIVERY: 'Un livreur apporte votre commande.',
-    DELIVERED: 'Votre commande a été livrée. Bon appétit !',
-  }
-  const message = messages[status]
-  return message ? <p className="delivery">{message}</p> : null
+/** La livraison : où elle en est, et le livreur sur la carte dès qu'il envoie sa position. */
+function DeliveryStatus({ order }: { order: Order }) {
+  const { missionStatus, position, route } = useCourierTracking(order.id, hasMission(order.status))
+  const message = deliveryMessage(order.status, missionStatus)
+  return (
+    <>
+      {/* Lu aussi par un lecteur d'écran : à l'acceptation de la mission, seule cette phrase change. */}
+      <div aria-live="polite">{message !== undefined && <p className="delivery">{message}</p>}</div>
+      {position !== null && <CourierPosition position={position} route={route} />}
+    </>
+  )
 }
 
 function formatAddress(address: Address): string {
@@ -92,7 +94,7 @@ export function OrderPage() {
         ) : (
           <>
             <StatusSteps status={order.status} />
-            <DeliveryStatus status={order.status} />
+            <DeliveryStatus key={order.id} order={order} />
           </>
         )}
 

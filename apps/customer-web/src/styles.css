@@ -11,6 +11,7 @@
   --error: #b3261e;
   --error-light: #fdecea;
   --success: #2e7d32;
+  --live: #c62828;
   --radius: 12px;
   --shadow: 0 2px 8px rgb(60 40 110 / 8%);
 
@@ -387,6 +388,86 @@ textarea {
 .delivery {
   font-weight: 600;
   color: var(--success);
+}
+
+/* Position du livreur */
+.courier-map {
+  position: relative;
+  margin: 1rem 0;
+}
+
+.courier-map svg {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.courier-map figcaption {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+/* Sur la carte, l'unité est le mètre : 14 y dessine un trait large comme une rue. */
+.map-route {
+  fill: none;
+  stroke: var(--purple);
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-start {
+  fill: var(--surface);
+  stroke: var(--purple-dark);
+  stroke-width: 10;
+}
+
+.map-destination {
+  fill: var(--purple-dark);
+  fill-rule: evenodd;
+}
+
+.map-courier {
+  fill: var(--text-muted);
+  stroke: var(--surface);
+  stroke-width: 9;
+}
+
+.map-courier-live {
+  fill: var(--live);
+}
+
+/* La position est-elle à jour (décision D-49 du livret) : discret, mais visible d'un coup d'œil. */
+.freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.2rem 0.6rem 0.2rem 0.2rem;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+}
+
+.courier-map .freshness {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+}
+
+.freshness strong {
+  padding: 0.05rem 0.5rem;
+  border-radius: 6px;
+  background: var(--text-muted);
+  color: #fff;
+  font-size: 0.8rem;
+}
+
+.freshness .live {
+  background: var(--live);
 }
 
 .order-list li {

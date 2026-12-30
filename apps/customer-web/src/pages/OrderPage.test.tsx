@@ -1,6 +1,7 @@
 import { act, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { REFRESH_INTERVAL_MS } from '../orders/useOrderTracking'
+import { deliveryRoutes, tracking } from '../test/delivery'
 import { renderPage, stubGateway } from '../test/render'
 import { OrderPage } from './OrderPage'
 
@@ -39,7 +40,11 @@ afterEach(() => {
 
 describe('OrderPage', () => {
   it('suit la commande étape par étape, puis cesse de la relire une fois livrée', async () => {
-    const gateway = stubGateway({ [ORDER]: [order('PAID'), order('IN_DELIVERY'), order('DELIVERED')] })
+    const gateway = stubGateway({
+      [ORDER]: [order('PAID'), order('IN_DELIVERY'), order('DELIVERED')],
+      ...deliveryRoutes(tracking('PICKED_UP')),
+    })
+    const orderReadings = () => gateway.mock.calls.filter(([url]) => url.endsWith(ORDER))
     renderOrder()
 
     // Le chargement porte lui aussi le rôle status : attendre d'abord la commande.
@@ -57,7 +62,7 @@ describe('OrderPage', () => {
     expect(screen.getByText(/Bon appétit/)).toBeInTheDocument()
 
     await nextRefresh()
-    expect(gateway).toHaveBeenCalledTimes(3)
+    expect(orderReadings()).toHaveLength(3)
   })
 
   it("dit qu'une commande annulée l'est, sans les étapes", async () => {
@@ -72,13 +77,14 @@ describe('OrderPage', () => {
   it('garde le dernier statut quand une lecture échoue, et réessaie', async () => {
     stubGateway({
       [ORDER]: [order('DELIVERY_PENDING'), new Response(null, { status: 503 }), order('IN_DELIVERY')],
+      ...deliveryRoutes(tracking('AVAILABLE')),
     })
     renderOrder()
     expect(await screen.findByText('Votre commande attend un livreur.')).toBeInTheDocument()
 
     await nextRefresh()
     expect(screen.getByText(/La mise à jour du statut a échoué/)).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Recherche d’un livreur')
+    expect(screen.getByRole('status')).toHaveTextContent('En attente du livreur')
 
     await nextRefresh()
     expect(screen.getByRole('status')).toHaveTextContent('En route vers vous')
