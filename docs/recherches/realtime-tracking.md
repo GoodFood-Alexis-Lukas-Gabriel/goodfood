@@ -25,6 +25,19 @@ Piste recommandée : **SSE, avec repli par polling**. Le flux ne va que du serve
 
 MongoDB : `with_transaction` demande un replica set. Garder la mission et ses événements dans un seul document l'évite.
 
+## Suite du 30/12/2026 : lire le flux dans un navigateur (GF-109)
+
+Essais avec Playwright 1.66, dans les moteurs de Chrome et de Safari, sur un serveur local qui imite Delivery.
+
+- **`fetch` rend chaque événement dès son arrivée**, avec le jeton dans l'en-tête `Authorization`.
+- **Moteur de Safari** : abandonner la lecture d'un flux à travers `TextDecoderStream` (`reader.cancel()`) laisse la connexion
+  ouverte. Six flux abandonnés ainsi bloquent la page. Lire le corps avec `getReader()` et décoder avec `TextDecoder` la
+  ferme dans les deux moteurs.
+- **Six connexions au plus vers une même adresse**, en HTTP/1.1 : avec six flux ouverts, la requête suivante attend la fin de
+  l'un d'eux (limite DL-64 du livret). Avec cinq, elle passe en 2 ms.
+- **Dans la console** : rien quand le flux se termine ou que la page l'abandonne ; une ligne d'erreur quand la connexion est
+  coupée, que le site ne peut pas éviter.
+
 ## Sources
 
 Lues avec Context7 le 23/12/2026 :
@@ -44,7 +57,9 @@ Lues avec Context7 le 23/12/2026 :
 
 ## Limites
 
-- Rien n'a été essayé à travers la gateway, qui n'existe pas encore. Le flux seul est testé dans Delivery Service (GF-53).
+- La recherche du 23/12 n'a rien essayé à travers la gateway. Depuis, GF-32 l'a fait
+  ([mesures](gateway-and-keycloak.md#suivi-de-livraison-en-temps-réel-gf-32)).
+- Les essais du 30/12 n'ont pas eu lieu sur un vrai Safari, ni sur un téléphone qui se met en veille.
 - De mémoire, sans source lue : ni `EventSource` ni `WebSocket` n'acceptent d'en-tête `Authorization` dans un navigateur, et
   les transactions MongoDB exigent un replica set.
 - La lecture d'un flux avec `fetch` dans React Native n'a pas été vérifiée. Elle ne sert que si le mobile affiche le suivi,

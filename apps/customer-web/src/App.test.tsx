@@ -4,6 +4,7 @@ import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 import type { Cart } from './cart/cart'
+import { deliveryRoutes, route, tracking } from './test/delivery'
 import { renderPage, signedIn, stubGateway } from './test/render'
 
 const restaurant = { id: 'r1', name: 'Bella Pasta', address: '8 place du Théâtre', city: 'Lille' }
@@ -82,6 +83,18 @@ describe('App', () => {
     await placeOrder(userEvent.setup())
 
     await expectAccessiblePage('Votre commande était déjà enregistrée')
+  })
+
+  it('montre le livreur sur une page accessible', async () => {
+    const position = { ...route.start, recordedAt: new Date().toISOString() }
+    stubGateway({
+      '/orders/o1': Response.json(order('IN_DELIVERY')),
+      ...deliveryRoutes(tracking('IN_TRANSIT', position)),
+    })
+    renderPage(<App />, { at: '/commandes/o1', path: '/*' })
+
+    expect(await screen.findByRole('img', { name: /^Carte/ })).toBeInTheDocument()
+    await expectAccessiblePage('Commande chez Bella Pasta')
   })
 
   it('montre une commande annulée sur une page accessible', async () => {

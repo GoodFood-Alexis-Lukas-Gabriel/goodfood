@@ -23,6 +23,7 @@ customer-web/
 ├── nginx.conf               ce que le navigateur garde, et ce que la page a le droit de charger
 ├── index.html               page unique, où React s'affiche
 ├── tests/                   le parcours dans un vrai navigateur (Playwright)
+├── scripts/                 le dessin du fond de carte, à la main
 └── src/
     ├── main.tsx             démarrage : routeur, connexion, panier
     ├── App.tsx              les pages et leurs adresses (à reporter dans la gateway)
@@ -31,6 +32,7 @@ customer-web/
     ├── api/                 appels à la gateway ; generated/ : types tirés des contrats
     ├── cart/                panier (règles dans cart.ts, état dans CartProvider)
     ├── orders/              statuts d'une commande, suivi
+    ├── delivery/            le livreur en direct : flux, carte, badge
     ├── pages/               une page par écran
     └── components/          en-tête, chargement, erreurs
 ```
@@ -49,7 +51,7 @@ changer un sans lui met la CD au rouge.
 | 4. Menu | `MenuPage` | `/restaurants/:id` |
 | 5. Panier | `CartPage` | `/panier` |
 | 6, 7. Récapitulatif, adresse, création de la commande | `CheckoutPage` | `/commande` |
-| 9, 10. Statut de la commande et de la livraison | `OrderPage` | `/commandes/:id` |
+| 9, 10. Statut de la commande, livreur en direct | `OrderPage` | `/commandes/:id` |
 | Commandes passées | `OrdersPage` | `/commandes` |
 
 Toutes les pages, sauf la connexion, exigent une personne connectée (`RequireAuth`). Les erreurs et les chargements
@@ -59,10 +61,31 @@ Ce que le site ne fait pas encore :
 
 - **Choisir entre Stripe et le Mock** (étape 8) : Order ne propose pas ce choix (`PlaceOrderRequest` n'a pas de champ
   pour lui). Le plan ne le demande que « si le choix est exposé ».
-- **Montrer la position du livreur** (étape 10) : Delivery Service la donne (décision D-04), le site ne la lit pas encore
-  (GF-109). En attendant, la page dit où en est la livraison d'après le statut de la commande.
 - **Recevoir les changements de statut** : Order ne les pousse pas au navigateur. La page de suivi relit la commande
   toutes les 3 secondes, jusqu'à `DELIVERED` ou `CANCELLED`.
+
+## Le livreur en direct
+
+Dès que Delivery a une mission pour la commande, la page `/commandes/:id` ouvre son
+[flux de suivi](../../services/delivery-service/README.md#temps-réel) (décision D-04) :
+
+- **La carte** apparaît à la première position du livreur et disparaît une fois la commande livrée. Son fond est une image
+  du centre de Lille rangée dans le site : la page n'appelle aucun fournisseur de cartes (décision D-58).
+- **Le badge** (décision D-49) : « En direct », en rouge ; puis « Hors direct », en gris, quand la dernière position a plus
+  de 30 secondes. L'heure de cette position est toujours à côté. Aucun message d'erreur ne s'ajoute.
+- **Quand le flux se ferme** (jeton expiré, panne, réseau perdu), le site relit la livraison et rouvre un flux 3 secondes
+  plus tard.
+- **Limite** : six pages de suivi ouvertes dans le même navigateur bloquent toutes les autres requêtes du site (DL-64).
+
+Tant que l'appli du livreur n'existe pas, une commande de Delivery
+[fait avancer le livreur](../../services/delivery-service/README.md#trajet-de-démonstration).
+
+Le trajet est écrit dans Delivery. S'il change, revoir le cadre dans `src/delivery/lilleMap.ts`, puis redessiner le fond
+(Internet requis) :
+
+```bash
+node scripts/draw-lille-streets.mjs
+```
 
 ## Ce que le site garde, et où
 
@@ -77,7 +100,7 @@ Ce que le site ne fait pas encore :
 
 ## Contrats
 
-Les types des réponses de Catalog et d'Order sont générés depuis [`apis/openapi/`](../../apis/openapi/README.md),
+Les types des réponses de Catalog, d'Order et de Delivery sont générés depuis [`apis/openapi/`](../../apis/openapi/README.md),
 qui fait foi, dans `src/api/generated/` : ne pas les modifier à la main.
 
 ```bash
@@ -120,7 +143,7 @@ npm run dev                  # http://localhost:5173
 
 Il faut aussi, sur le poste : Keycloak et son realm `goodfood` sur le port 8080
 ([`infra/keycloak`](../../infra/keycloak/README.md)), la [gateway](../../gateway/spring-cloud-gateway/README.md) sur
-8090, et les services qu'elle appelle, Catalog et Order. Le port 5173 est imposé : hors de l'adresse de la gateway,
+8090, et les services qu'elle appelle, Catalog, Order et Delivery. Le port 5173 est imposé : hors de l'adresse de la gateway,
 c'est le seul site que Keycloak (client `goodfood-web`) et la gateway (`WEB_ORIGIN`) acceptent.
 
 Avec GoodFood installé dans Minikube, la gateway et Keycloak répondent tous les deux sur `http://localhost:8080`, et le

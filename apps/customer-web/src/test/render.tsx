@@ -25,13 +25,16 @@ interface PageOptions {
   cart?: Cart
 }
 
-/** Rend une page comme dans le site : connexion, panier et routeur ; toute autre adresse affiche où l'on est arrivé. */
+/**
+ * Rend une page comme dans le site : connexion, panier et routeur ; toute autre adresse affiche où l'on est arrivé.
+ * `renewToken` donne un nouveau jeton à la page ouverte, comme toutes les 5 minutes dans le site.
+ */
 export function renderPage(page: ReactElement, { at, path, auth = signedIn(), cart }: PageOptions) {
   if (cart) {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart))
   }
-  return render(
-    <AuthContext.Provider value={auth}>
+  const inSite = (currentAuth: AuthContextValue) => (
+    <AuthContext.Provider value={currentAuth}>
       <CartProvider>
         <MemoryRouter initialEntries={[at]}>
           <Routes>
@@ -40,8 +43,11 @@ export function renderPage(page: ReactElement, { at, path, auth = signedIn(), ca
           </Routes>
         </MemoryRouter>
       </CartProvider>
-    </AuthContext.Provider>,
+    </AuthContext.Provider>
   )
+  const { rerender, unmount } = render(inSite(auth))
+  const renewToken = (accessToken: string) => rerender(inSite(signedIn({ customer: { ...customer, accessToken } })))
+  return { renewToken, unmount }
 }
 
 type Reply = Response | (() => Response)

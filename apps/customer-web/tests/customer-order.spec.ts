@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test as base, expect, type Page } from '@playwright/test'
-import { advanceMission, waitForMission } from './courier.ts'
+import { advanceMission, sendPosition, waitForMission } from './courier.ts'
 
 /**
  * Le parcours d'une cliente dans un vrai navigateur, contre le GoodFood installé (risque APP-7 de docs/test-strategy.md).
@@ -93,8 +93,11 @@ const expectStatus = (page: Page, label: string) => expect(page.getByRole('statu
 
 test('commander, puis suivre la commande jusqu’à « Livrée »', { tag: '@safari' }, async ({ page }) => {
   let sentOrders = 0
+  const trackingRequests: string[] = []
   page.on('request', (request) => {
-    if (request.method() === 'POST' && new URL(request.url()).pathname === '/orders') sentOrders += 1
+    const { pathname } = new URL(request.url())
+    if (request.method() === 'POST' && pathname === '/orders') sentOrders += 1
+    if (pathname.startsWith('/delivery/deliveries/by-order/')) trackingRequests.push(pathname)
   })
   await signIn(page)
   const restaurantName = await openFirstRestaurant(page)
@@ -106,15 +109,23 @@ test('commander, puis suivre la commande jusqu’à « Livrée »', { tag: '@saf
 
   await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
   const orderPath = pathOf(page)
-  await expectStatus(page, 'Recherche d’un livreur')
-  const missionId = await waitForMission(orderPath.replace('/commandes/', ''))
+  const orderId = orderPath.replace('/commandes/', '')
+  await expectStatus(page, 'En attente du livreur')
+  const missionId = await waitForMission(orderId)
   await advanceMission(missionId, 'accept')
   await advanceMission(missionId, 'pickup')
   await expectStatus(page, 'En route vers vous')
+  await sendPosition(missionId)
+  await expect(page.getByText('En direct')).toBeVisible()
+  await expect(page.getByRole('img', { name: /^Carte/ })).toBeVisible()
+  await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
   await advanceMission(missionId, 'complete')
   await expectStatus(page, 'Livrée')
   await expectAccessiblePage(page, `Commande chez ${restaurantName}`)
   expect(sentOrders, 'commandes envoyées par le double clic').toBe(1)
+  // Le site relit l'état quand le flux se coupe : d'autres appels diraient que la position n'est pas venue par le flux.
+  const trackingPath = `/delivery/deliveries/by-order/${orderId}`
+  expect(trackingRequests, 'suivi du livreur par un seul flux').toEqual([trackingPath, `${trackingPath}/stream`])
 
   await page.getByRole('link', { name: 'Mes commandes' }).click()
   await expectAccessiblePage(page, 'Mes commandes')

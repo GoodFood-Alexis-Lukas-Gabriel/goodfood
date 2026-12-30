@@ -41,10 +41,12 @@ export interface ApiRequest {
   method?: 'GET' | 'POST'
   body?: unknown
   headers?: Record<string, string>
+  /** Coupe la requête, et la connexion si la réponse est encore en cours. */
+  signal?: AbortSignal
 }
 
-/** Appelle la gateway avec le jeton de la personne, et rend le corps JSON de la réponse. */
-export async function apiRequest<T>(path: string, request: ApiRequest): Promise<T> {
+/** Appelle la gateway avec le jeton de la personne. Une réponse en erreur, ou aucune réponse, devient une ApiError. */
+export async function callGateway(path: string, request: ApiRequest): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     Authorization: `Bearer ${request.token}`,
@@ -60,6 +62,7 @@ export async function apiRequest<T>(path: string, request: ApiRequest): Promise<
       method: request.method ?? 'GET',
       headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      signal: request.signal,
     })
   } catch {
     throw new ApiError(NO_RESPONSE)
@@ -69,6 +72,12 @@ export async function apiRequest<T>(path: string, request: ApiRequest): Promise<
     const problem = await readProblem(response)
     throw new ApiError(response.status, problem.title ?? undefined, problem.detail ?? undefined, problem.orderId)
   }
+  return response
+}
+
+/** Appelle la gateway, et rend le corps JSON de la réponse. */
+export async function apiRequest<T>(path: string, request: ApiRequest): Promise<T> {
+  const response = await callGateway(path, request)
   return (await response.json()) as T
 }
 

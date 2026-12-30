@@ -14,16 +14,31 @@ recopiés dans `services/delivery-service/src/deliveries/demo_route.py`. Le serv
 Les données viennent d'OpenStreetMap : les afficher demande de citer ses contributeurs. L'API renvoie donc cette mention avec
 le trajet.
 
+## Suite du 30/12/2026 : le fond de carte (GF-109)
+
+Pour montrer ce trajet au client sans appeler un fournisseur de cartes (décision D-58), le site garde un dessin du centre de
+Lille, `apps/customer-web/src/delivery/lille-streets.svg` (37 Ko).
+
+- **Contenu** : les rues, les parcs et l'eau d'OpenStreetMap entre 3,0501 et 3,0735 de longitude, 50,6284 et 50,6404 de
+  latitude. Lus une fois par l'API Overpass, puis dessinés par `apps/customer-web/scripts/draw-lille-streets.mjs`.
+- **Le trajet tombe sur les rues** : il ne s'écarte pas de plus de 8 m d'une rue dessinée, et il se lit bien sur la carte.
+- **Licence** (ODbL) : la mention « © les contributeurs d'OpenStreetMap », avec un lien vers la page de licence, est permise
+  à côté de la carte. Le site la met juste dessous.
+- **Overpass refuse le nom que Node envoie de lui-même** (`User-Agent`, réponse 406) : le script en donne un autre.
+
 ## Sources
 
 - [Serveur de démonstration d'OSRM](https://router.project-osrm.org/route/v1/driving/3.0697,50.6366;3.0535,50.6312?overview=simplified&geometries=geojson&steps=true),
   lu une fois le 23/12/2026.
+- [API Overpass](https://overpass-api.de/api/interpreter), lue le 30/12/2026 ; la requête est dans le script.
+- [Règles d'attribution de la fondation OpenStreetMap](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines), lues le
+  30/12/2026.
 
 ## Limites
 
-- Le tracé suit les rues de loin : la simplification coupe les virages, et il n'a pas été regardé sur une carte.
-- L'obligation de citer OpenStreetMap (licence ODbL) est écrite de mémoire.
+- La simplification du trajet coupe les virages : de près, il quitte un peu la rue.
+- Le dessin est figé au 30/12/2026, et ne vaut que pour ce trajet (dette DL-63 du livret).
 
 ## Pourra resservir pour
 
-GF-54, GF-56 et GF-59 (affichage du trajet), et le jeu de données de la soutenance.
+GF-59 (affichage du trajet sur le téléphone du livreur), et le jeu de données de la soutenance.

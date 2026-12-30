@@ -125,6 +125,13 @@ Pour voir le livreur avancer sans téléphone, une fois le repas récupéré :
 uv run python src/manage.py simulate_courier <orderId> --duration 120
 ```
 
+Dans Minikube, avec les noms donnés dans [`infra/minikube`](../../infra/minikube/README.md) :
+
+```bash
+minikube kubectl -p <profil> -- --context <profil> -n <namespace> exec deployment/<release>-delivery-service -- \
+  python src/manage.py simulate_courier <orderId> --duration 120
+```
+
 ## Exploitation
 
 - **Un seul processus** : `run_service` lance l'API, les flux de suivi, les messages de la Saga et les métriques.

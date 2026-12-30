@@ -11,13 +11,12 @@ que montrer au client, et au bout de combien de temps ? Que font les autres plat
 souci, avec l'heure de la dernière position toujours à côté, et sans message d'erreur (décision D-49 du
 [livret Scrum](../livret-scrum.md)).
 
-**Proposé pour commencer**, à confirmer en faisant la page de suivi (GF-56) et l'appli du livreur (GF-59) : la durée, les
-mots et le cas sans badge.
+**Pour commencer**, codé tel quel dans la page de suivi (GF-109). La durée reste à confirmer avec l'appli du livreur (GF-59).
 
 | Dernière position (`lastPosition.recordedAt`) | Badge | À côté |
 |---|---|---|
 | Il y a moins de 30 s | rouge, « En direct » | son heure |
-| Il y a plus de 30 s, que le flux soit ouvert ou coupé | gris, « Hors direct » | « Dernière position à 14 h 32 » |
+| Il y a plus de 30 s, que le flux soit ouvert ou coupé | gris, « Hors direct » | « Dernière position à 14:32 » |
 | Aucune, ou commande livrée | pas de badge | |
 
 - **Une seule règle suffit** : téléphone muet, flux coupé ou service en panne, la dernière position vieillit dans les trois
@@ -74,4 +73,4 @@ Lues le 26/12/2026, chiffres relus dans la page, sauf Uber et Radar (lus à trav
 
 ## Pourra resservir pour
 
-GF-56 (page de suivi), GF-59 (envoi de la position par l'appli du livreur), GF-60.
+GF-59 (envoi de la position par l'appli du livreur), GF-60.

@@ -9,7 +9,7 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number]
 export const ORDER_STEPS: readonly { status: OrderStatus; label: string }[] = [
   { status: 'PENDING_PAYMENT', label: 'Commande reçue' },
   { status: 'PAID', label: 'Paiement accepté' },
-  { status: 'DELIVERY_PENDING', label: 'Recherche d’un livreur' },
+  { status: 'DELIVERY_PENDING', label: 'En attente du livreur' },
   { status: 'IN_DELIVERY', label: 'En route' },
   { status: 'DELIVERED', label: 'Livrée' },
 ]
@@ -17,7 +17,7 @@ export const ORDER_STEPS: readonly { status: OrderStatus; label: string }[] = [
 const LABELS: Record<OrderStatus, string> = {
   PENDING_PAYMENT: 'Paiement en cours',
   PAID: 'Paiement accepté',
-  DELIVERY_PENDING: 'Recherche d’un livreur',
+  DELIVERY_PENDING: 'En attente du livreur',
   IN_DELIVERY: 'En route vers vous',
   DELIVERED: 'Livrée',
   CANCELLED: 'Annulée',
@@ -34,6 +34,11 @@ export function statusLabel(status: string): string {
 /** Une commande livrée ou annulée ne change plus : inutile de la relire. */
 export function isFinal(status: string): boolean {
   return status === 'DELIVERED' || status === 'CANCELLED'
+}
+
+/** Delivery a une mission pour cette commande : Order attend de le savoir pour écrire DELIVERY_PENDING. */
+export function hasMission(status: string): boolean {
+  return status === 'DELIVERY_PENDING' || status === 'IN_DELIVERY'
 }
 
 /** Rang de l'étape atteinte dans ORDER_STEPS, ou -1 pour un statut hors du parcours (annulée, inconnu). */
