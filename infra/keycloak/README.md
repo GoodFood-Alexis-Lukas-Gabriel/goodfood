@@ -126,6 +126,7 @@ en mémoire et acceptent encore ce qu'elle a signé (essayé avec Catalog) :
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-spring-cloud-gateway"
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-order-service"
+cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-delivery-service"
 ```
 
 Les mots de passe se changent comme la clé, avec `keycloak-demo-users` ou `keycloak-admin` à la place de

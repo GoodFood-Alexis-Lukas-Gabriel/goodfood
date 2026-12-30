@@ -450,8 +450,8 @@ wait_for_replaced_pods() {
   done
 }
 
-# Order, Payment et la Saga se disent prêts dès que leur base répond : `helm --wait` ne
-# voit pas que RabbitMQ les refuse. Un lecteur sur leur file, si.
+# Order, Payment, Delivery et la Saga se disent prêts dès que leur base répond : `helm --wait`
+# ne voit pas que RabbitMQ les refuse. Un lecteur sur leur file, si.
 # Deux limites. Un service qui ne ferait que publier n'a pas de file, et serait attendu
 # pour rien : aucun n'est dans ce cas. Un service qui a deux files passe dès que l'une est
 # lue, même si RabbitMQ a refusé de créer l'autre : Order en a deux, mais il les crée

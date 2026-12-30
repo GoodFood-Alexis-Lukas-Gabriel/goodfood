@@ -176,11 +176,8 @@ jobs:
           source infra/minikube/cluster-settings.sh
           minikube tunnel -p "$GOODFOOD_MINIKUBE_PROFILE" --bind-address localhost > "$RUNNER_TEMP/tunnel.log" 2>&1 &
 
-      # Delivery is not in dev yet: the warning goes away with the second half of GF-76.
-      - name: End-to-end test, up to the payment
-        run: |
-          bash tests/end-to-end/run.sh
-          echo "::warning title=Delivery not tested::The end-to-end test stops at the payment (GF-76)."
+      - name: End-to-end test
+        run: bash tests/end-to-end/run.sh
 
       # After the small load, which must find the pods as the deployment left them: this step
       # recreates them.

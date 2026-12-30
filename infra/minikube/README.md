@@ -202,8 +202,8 @@ export MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
 bash infra/minikube/deploy-goodfood.sh --set notification-service.email.provider=mailjet
 ```
 
-Chaque commande passée envoie alors un e-mail, toujours à l'adresse de démonstration (décision D-47 du
-[livret](../../docs/livret-scrum.md)).
+Chaque commande passée envoie alors un e-mail, et un second une fois livrée, toujours à l'adresse de démonstration
+(décision D-47 du [livret](../../docs/livret-scrum.md)).
 
 - **Les fois suivantes**, la dernière ligne suffit : le cluster garde les quatre valeurs dans son Secret
   `notification-mailjet`.
@@ -290,8 +290,8 @@ panne comme pour un téléchargement trop long.
 
 #### RabbitMQ refuse un service
 
-Order, Payment et la Saga se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
-elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
+Order, Payment, Delivery et la Saga se disent prêts dès que leur base répond, même quand RabbitMQ les refuse.
+Notification, elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
 aussi avoir l'air saine. La raison est dans le
 journal de RabbitMQ, plus claire que dans celui du service. Le script la montre quand une file reste sans
 lecteur. Pour la chercher à un autre moment, par exemple quand un service ne publie rien :
@@ -410,7 +410,8 @@ restent d'un lancement à l'autre.
 | `ghcr-pull` | Le script, avec le jeton tapé | Tous les pods | [Le jeton GitHub](#le-jeton-github-au-premier-lancement) |
 | `keycloak-admin`, `keycloak-demo-users`, `keycloak-signing-key` | Le script, au hasard | Keycloak | [La clé et les mots de passe de Keycloak](../keycloak/README.md#la-clé-qui-signe-les-jetons) |
 | `catalog-db`, `order-db`, `payment-db`, `saga-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
-| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq`, `saga-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
+| `delivery-mongodb` | Le chart `infra/data`, au hasard | La base et Delivery | Repartir d'un cluster neuf : `minikube delete -p <profil>`, puis le script. L'effacer seul ne suffit pas : [la base garde l'ancien mot de passe](../data/README.md#mongodb) |
+| `order-rabbitmq`, `payment-rabbitmq`, `delivery-rabbitmq`, `notification-rabbitmq`, `saga-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
 | `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
 | `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
 | `catalog-redis` | Le chart `infra/data`, au hasard | Redis et Catalog | [Changer le mot de passe de Redis](#changer-le-mot-de-passe-de-redis) |
@@ -423,8 +424,8 @@ Un Secret n'est pas chiffré dans le cluster : qui peut y lancer `kubectl` peut 
 
 ### Changer un compte RabbitMQ
 
-Pour Order et Payment, quatre étapes. Avec Order pour exemple, et les mêmes options que d'habitude à chaque lancement
-du script :
+Pour Order, Payment, Delivery et la Saga, quatre étapes. Avec Order pour exemple, et les mêmes options que d'habitude
+à chaque lancement du script :
 
 1. Effacer le Secret du compte :
 

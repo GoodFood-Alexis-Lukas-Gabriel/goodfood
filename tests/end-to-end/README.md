@@ -1,19 +1,17 @@
 # Le parcours d'une commande : le test de parcours complet
 
 Chaque service peut passer ses propres tests alors que plus aucune commande n'aboutit : il suffit qu'Order écrive `orderId`
-quand la Saga attend `order_id`. Ce test le voit. Il se connecte, puis passe deux vraies commandes dans le GoodFood installé,
-par la gateway, comme le fera le site (risque APP-7 de la [stratégie de tests](../../docs/test-strategy.md)).
+quand la Saga attend `order_id`. Ce test le voit. Il se connecte comme un client et comme un livreur, puis passe deux vraies
+commandes dans le GoodFood installé, par la gateway, comme le font le site et l'appli du livreur (risque APP-7 de la
+[stratégie de tests](../../docs/test-strategy.md)). L'une va jusqu'à la remise du repas, l'autre a son paiement refusé.
 
 Une commande passe par la gateway, la porte d'entrée, puis par Order, qui l'enregistre. La
 [Saga](../../docs/saga-state-machine.md) demande ensuite le paiement à Payment, puis la livraison à Delivery. À partir d'Order,
 ces services se parlent par messages, dans RabbitMQ.
 
-**Pour l'instant, le test s'arrête au paiement.** Il manque la livraison : Delivery n'est pas encore dans `dev` (limite DL-56 du
-[livret](../../docs/livret-scrum.md)).
-
 C'est un script Bash, comme ceux d'`infra/`, avec les mêmes outils : rien de plus à installer. Pas de k6 ici : c'est un outil
-de charge, que nous lançons sous Linux seulement (décision D-52). Pas de navigateur non plus : le site n'est pas encore dans
-`dev`. Un test qui passe par les écrans s'ajoutera à celui-ci, il ne le remplacera pas.
+de charge, que nous lançons sous Linux seulement (décision D-52). Pas de navigateur ni de téléphone non plus : un test qui
+passe par les écrans s'ajoutera à celui-ci, il ne le remplacera pas.
 
 ## Lancer
 
@@ -30,17 +28,25 @@ de charge, que nous lançons sous Linux seulement (décision D-52). Pas de navig
 Quand tout va bien, il affiche ceci. Les identifiants et les durées changent à chaque essai :
 
 ```text
-ok     connexion de demo-client
+ok     connexion de demo-client et de demo-livreur
 ok     carte de GoodFood Bruxelles Louise : Burger classique à 12.90 €
-ok     commande de 12.90 € créée : 6f0c…
-ok     commande payée : PAID en 3 s
-ok     commande de 103.20 € créée : 91ab…
-ok     commande annulée : CANCELLED en 2 s
+ok     commande de 12.90 € créée : 01a2…
+ok     commande payée : PAID en 2 s
+ok     mission de livraison créée en 1 s : 8da8…
+ok     mission acceptée par demo-livreur : ACCEPTED
+ok     repas récupéré au restaurant : PICKED_UP
+ok     commande en livraison : IN_DELIVERY en 1 s
+ok     livreur suivi en direct par demo-client, du restaurant à l'adresse de livraison
+ok     repas remis au client : DELIVERED
+ok     commande livrée, Saga close : DELIVERED en 1 s
+ok     commande de 103.20 € créée : 01a2…
+ok     commande annulée : CANCELLED en 3 s
 ok     paiement refusé par le simulateur, pas en panne : DECLINED
-ok     e-mail simulé pour la commande 6f0c…
+ok     e-mail simulé « Votre commande GoodFood est reçue »
+ok     e-mail simulé « Votre commande GoodFood est livrée »
+ok     même identifiant de suivi dans les journaux : spring-cloud-gateway order-service saga-orchestrator payment-service delivery-service notification-service
 
-PAS TESTÉ : la livraison et la clôture de la Saga (Delivery n'est pas installé).
-Essai au vert, jusqu'au paiement seulement.
+Essai au vert.
 ```
 
 ### Dans la CD
@@ -53,35 +59,42 @@ gh workflow run cd.yml --ref <branche>
 ```
 
 Cette seule commande part de zéro : un Minikube neuf, l'installation de GoodFood, la petite charge, puis ce test. Le résultat
-est dans l'étape « End-to-end test, up to the payment ». Tant que la livraison n'est pas testée, la page du run porte aussi un
-avertissement, « Delivery not tested ».
+est dans l'étape « End-to-end test ».
 
 ## Ce qui est testé
 
 | Étape | Ce qu'elle prouve |
 |---|---|
-| Connexion de `demo-client` | L'installation a créé les comptes, et la page de connexion marche par la gateway |
+| Connexion de `demo-client`, puis de `demo-livreur` | L'installation a créé les comptes, et la page de connexion marche par la gateway |
 | Lecture d'une carte | Le catalogue est chargé, et le jeton est accepté |
-| Une commande d'un seul plat, qui doit passer à `PAID` | Order, la Saga et Payment se comprennent |
+| Une commande d'un seul plat, qui doit être payée | Order, la Saga et Payment se comprennent |
+| Une mission de livraison, que le client trouve par sa commande | La Saga et Delivery se comprennent |
+| Le livreur accepte la mission, puis récupère le repas : la commande doit passer à `IN_DELIVERY` | Order suit la livraison |
+| Le client ouvre le flux de suivi, le livreur envoie une nouvelle position : le client doit la recevoir sans rien redemander | Le suivi en direct traverse la gateway |
+| Le livreur remet le repas : la commande doit passer à `DELIVERED` | La Saga est close : Order ne prend ce statut que sur son ordre |
 | Le même plat, en assez grand nombre pour que le paiement soit refusé : la commande doit passer à `CANCELLED` | Un paiement refusé annule la commande |
 | `DECLINED` dans le journal de Payment, pour cette commande | Le simulateur l'a vraiment refusée. Un prestataire en panne annule aussi la commande : le statut seul ne dit pas lequel des deux |
-| L'e-mail « commande reçue », écrit par le simulateur de Notification | Notification reçoit les commandes |
+| Les e-mails « commande reçue » et « commande livrée », écrits par le simulateur de Notification | Notification reçoit les messages d'Order et de Delivery |
+| Le même identifiant de suivi (`correlationId`), dans les journaux de la gateway, d'Order, de la Saga, de Payment, de Delivery et de Notification | Une commande se suit d'un service à l'autre (risque OBS-3) |
 
 - **Le simulateur de paiement, le Mock, répond d'après le montant** : il accepte une petite commande, en refuse une plus chère,
   et fait comme s'il ne répondait pas au-delà ([ses seuils](../../services/payment-service/README.md#choisir-le-prestataire)).
   Le test choisit donc la quantité d'après le prix du plat.
-- **Chaque commande a 60 secondes** pour arriver au bon statut. C'est moins que les 90 secondes après lesquelles la Saga
-  abandonne une étape (décision D-28 du livret). Un statut qui vient après `PAID` est accepté aussi.
+- **Chaque étape a 60 secondes** pour arriver au bon statut. C'est moins que les 90 secondes après lesquelles la Saga
+  abandonne une étape (décision D-28 du [livret](../../docs/livret-scrum.md)). Pour la commande payée, `DELIVERY_PENDING` est
+  accepté aussi : la mission se crée tout de suite après le paiement.
+- **Les deux positions sont le départ et l'arrivée du trajet de démonstration**, demandé à Delivery (décision D-05).
 - **Notification est un bonus.** Éteinte, elle ne met pas l'essai au rouge : il affiche « Notification n'est pas installée :
-  e-mail pas testé. »
+  e-mails pas testés. »
 
 ## Ce qui n'est pas testé
 
-- **La livraison, les positions du livreur et la clôture de la Saga.** Le jour où Delivery sera installé, l'essai restera vert,
-  et sa ligne « PAS TESTÉ » dira que la suite est à écrire (GF-76).
 - **Les écrans** : le site, sur les moteurs de Chrome et de Safari, et l'appli mobile du livreur.
+- **Deux livreurs qui acceptent la même mission, une position en retard, un livreur qui agit sur la mission d'un autre** : ce
+  sont les tests de [Delivery](../../services/delivery-service/README.md) qui les contrôlent.
 - **Le double clic, et « payée une seule fois »** : c'est le [test de charge](../performance/README.md) qui les contrôle.
 - **L'e-mail « commande annulée »** : Order n'annonce pas encore les annulations (décision D-26 du livret).
+- **L'identifiant de suivi chez Catalog** : Order le lui donne, mais Catalog ne l'écrit pas encore dans son journal.
 - **Stripe et Mailjet** : l'essai refuse de partir si l'un des deux est branché.
 
 ## Lire le résultat
@@ -108,7 +121,7 @@ La dernière ligne dit « Essai au vert » ou « Essai au rouge ».
 ### Si l'essai est au rouge
 
 Il s'arrête au premier échec. Il affiche alors l'étape ratée, l'état des pods et, à partir de la première commande, ce qu'Order,
-la Saga, Payment et Notification ont écrit pendant le test. Exemple, quand la Saga ne comprend plus le message d'Order :
+la Saga, Payment, Delivery et Notification ont écrit pendant le test. Exemple, quand la Saga ne comprend plus le message d'Order :
 
 ```text
 ÉCHEC  commande payée : toujours PENDING_PAYMENT après 60 s
@@ -125,6 +138,8 @@ fail: SagaOrchestrator.Messaging.SagaEventConsumer[0]
 
 --- payment-service, pendant ce test
 
+--- delivery-service, pendant ce test
+
 --- notification-service, pendant ce test
 {…,"message":"E-mail simulé, rien n'est envoyé : …","orderId":"6f0c…",…}
 
@@ -137,11 +152,17 @@ Saga écrit aussi à propos de commandes plus anciennes : ne regarder que les li
 
 | Ce qu'on voit | Où chercher |
 |---|---|
-| « ÉCHEC  connexion de demo-client » | La raison est juste au-dessus, avec « Rien n'a été modifié. » : aucune commande n'est encore passée. Les comptes : [`infra/keycloak/`](../../infra/keycloak/README.md#les-comptes-de-démonstration) |
-| « carte : aucun plat disponible à plus de … », ou « 201 et un identifiant attendus, réponse … » | Le code de la réponse : [les erreurs de la gateway](../../gateway/spring-cloud-gateway/README.md#erreurs). `000` : personne n'a répondu, le tunnel est peut-être fermé. `200` pour la carte : elle n'a plus de plat au bon prix. Les journaux de Catalog et de la gateway ne s'affichent jamais : les lire avec la commande donnée sous ce tableau |
+| « ÉCHEC  connexion de demo-client », ou de demo-livreur | La raison est juste au-dessus, avec « Rien n'a été modifié. » : aucune commande n'est encore passée. Les comptes : [`infra/keycloak/`](../../infra/keycloak/README.md#les-comptes-de-démonstration) |
+| « carte : aucun plat disponible à plus de … », ou « 201 et un identifiant attendus, réponse … » | Le code de la réponse : [les erreurs de la gateway](../../gateway/spring-cloud-gateway/README.md#erreurs). `000` : personne n'a répondu, le tunnel est peut-être fermé. `200` pour la carte : elle n'a plus de plat au bon prix. Les journaux de Catalog et de la gateway ne s'affichent pas ici : les lire avec la commande donnée sous ce tableau |
 | « commande payée : CANCELLED » | Le journal de Payment : `DECLINED`, le paiement est refusé ; `UNAVAILABLE`, le simulateur a fait comme s'il ne répondait pas |
-| « commande annulée : toujours PAID », ou « pas de DECLINED » | Les seuils du simulateur ont changé : [`mock_provider.py`](../../services/payment-service/src/payments/mock_provider.py) |
-| « e-mail simulé : rien pour la commande … » | Le journal de Notification, affiché en dernier. « Échec du traitement » ou « Message mis en DLQ » : la raison est à côté. Rien pour cette commande : le message d'Order n'est pas arrivé. Un e-mail y est pourtant : la phrase « E-mail simulé » a changé |
+| « commande annulée : toujours DELIVERY_PENDING », ou « pas de DECLINED » | Les seuils du simulateur ont changé : [`mock_provider.py`](../../services/payment-service/src/payments/mock_provider.py) |
+| « mission de livraison : aucune … » | Réponse `404` : Delivery n'a pas reçu la demande, ou ne l'a pas comprise. Comparer les journaux de la Saga et de Delivery. `503` : Delivery ou sa base, MongoDB, ne répond pas |
+| « mission acceptée … », « repas récupéré … », « repas remis … » ou « trajet du livreur … : 200 … attendu » | Le champ `code` de la réponse, ou les [erreurs de la gateway](../../gateway/spring-cloud-gateway/README.md#erreurs) |
+| « position du livreur : 204 attendu » | Réponse `400` : la position est illisible, ou datée de plus d'une minute après l'heure du cluster. L'horloge du poste avance peut-être |
+| « suivi en direct : … puis … attendus » | Seulement la première position : le flux est ouvert, mais il ne transmet plus rien. Seulement la seconde : il a mis plus de 8 secondes à s'ouvrir, relancer une fois. Aucune : le code de la réponse, puis le journal de Delivery, qui dit si sa base a coupé le flux |
+| « commande en livraison » ou « commande livrée … : toujours … » | Delivery a changé la mission, mais son message n'est pas allé jusqu'à Order. Pour `DELIVERED`, il passe par la Saga |
+| « suivi dans les journaux : … » | Ce service a perdu l'identifiant de suivi, ou ne l'écrit plus. Il arrive par l'en-tête `X-Correlation-Id`, puis dans l'enveloppe des messages (`correlationId`). Order est nommé, juste après une forte charge : relancer. Son journal grossit vite, et `kubectl logs` ne lit que le dernier fichier, commencé à chaque fois que le précédent atteint 10 Mio |
+| « e-mail simulé « … » : rien pour la commande … » | Le journal de Notification, affiché en dernier. « Échec du traitement » ou « Message mis en DLQ » : la raison est à côté. Rien pour cette commande : le message d'Order ou de Delivery n'est pas arrivé. Un e-mail y est pourtant : son objet a changé |
 | « Message mis en DLQ » | Ce service ne comprend pas un message, ou n'a pas pu le traiter. Comparer ce qu'il attend avec le [contrat du message](../../apis/events/README.md) |
 | « Publication de l'outbox impossible » | Ce service ne joint plus RabbitMQ, ou sa base : la ligne d'après donne l'erreur. Regarder le pod `rabbitmq-0`, puis celui de sa base, dans la liste |
 | « Journal illisible. » | Ce service n'a plus de pod : regarder la liste des pods, puis [Si le déploiement échoue](../../infra/minikube/README.md#si-le-déploiement-échoue) |
@@ -155,28 +176,24 @@ Les requêtes SQL, les appels d'Order à Catalog et les lignes répétées sont 
 
 Dans la CD, rien : son cluster est jeté. Sur un poste, le script n'efface rien. Il reste :
 
-- **deux commandes de plus** dans la liste de `demo-client`, une payée et une annulée. Jouer l'essai d'abord, préparer les
+- **deux commandes de plus** dans la liste de `demo-client`, une livrée et une annulée. Jouer l'essai d'abord, préparer les
   commandes à montrer ensuite ;
-- **une commande à reprendre à la main, tant que Delivery n'est pas installé.** Environ 90 secondes après l'essai, la Saga renonce
-  à demander la livraison. Si la supervision est installée, la tuile
-  [« Commandes à reprendre à la main »](../../infra/monitoring/README.md#quand-une-tuile-est-rouge) devient rouge pendant
-  15 minutes. **Ne pas jouer ce test juste avant de montrer le tableau de bord** ;
-- **jusqu'à trois demandes de livraison**, qui attendent dans la base de la Saga. Elles partiraient le jour où Delivery s'installe, et
-  créeraient une mission que personne n'attend. Avant cette première installation, vider `saga-db`
-  ([Vider une base](../../infra/data/README.md#vider-une-base)) : la Saga oublie alors toutes les commandes, même celles en cours ;
+- **une mission livrée** au nom de `demo-livreur`, avec ses deux positions ;
+- **après un essai au rouge, peut-être une mission en cours** au nom de `demo-livreur`. Elle reste dans sa liste, sans gêner
+  l'essai suivant. Deux heures après, la Saga demande de traiter sa commande à la main ;
 - **si Notification est [éteinte](../../infra/minikube/README.md#éteindre-notification) après avoir déjà tourné sur ce cluster**, les
   messages des deux commandes dans sa file. Rallumée sans option, elle les donne au simulateur, et rien ne part. Rallumée avec
-  Mailjet, elle envoie deux vrais e-mails, à la seule adresse de démonstration.
+  Mailjet, elle envoie trois vrais e-mails, à la seule adresse de démonstration.
 
-Vu le 28/12/2026 sur un cluster jetable, sauf deux points lus dans le code : les 15 minutes de la tuile, et ce que fait Notification
-de ces messages une fois rallumée.
+Vu le 28/12/2026 sur un cluster jetable, sauf ce que fait Notification de ces messages une fois rallumée, lu dans le code.
 
 ## Limites
 
 - **Sur un poste, trois commandes viennent avant celle-ci** : le cluster, l'installation, puis l'ouverture. Elles servent à toute
   démonstration. Seule la CD fait tout avec une commande.
 - **Pas encore essayé sous Windows ni macOS.**
-- **Deux contrôles lisent le journal d'un service** : « E-mail simulé », écrit par Notification, et `DECLINED`, écrit par Payment.
-  Changer l'une de ces phrases met l'essai au rouge (dette DL-32 du livret).
+- **L'essai lit des textes dans les journaux** : l'objet des deux e-mails, écrit par Notification, `DECLINED`, écrit par Payment,
+  et `POST /orders 201`, écrit par la gateway. Chaque service qui traite la commande doit aussi écrire son numéro et
+  l'identifiant de suivi sur une même ligne. Changer cela met l'essai au rouge (dette DL-32 du livret).
 - **Le journal de la CD est public.** Au rouge, on y lit les identifiants des commandes et des messages, et les erreurs des
   services. Un service ne doit donc jamais écrire un jeton, un mot de passe ou une adresse dans son journal.

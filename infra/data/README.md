@@ -44,8 +44,11 @@ La base de Delivery, seul service à s'en servir. Ses réglages sont sous `mongo
 | StatefulSet `delivery-mongodb` | MongoDB, dans le pod `delivery-mongodb-0`, avec son disque |
 
 Le compte de Delivery lit et écrit dans sa base, sans plus. Il n'y a pas de compte administrateur : si le
-Secret est effacé, le nouveau mot de passe ne peut donc pas être donné à la base, comme on le fait
-[pour PostgreSQL](#redonner-à-une-base-le-mot-de-passe-de-son-secret).
+Secret est effacé, la base garde l'ancien mot de passe, et aucun compte ne peut lui donner le nouveau, comme on
+le fait [pour PostgreSQL](#redonner-à-une-base-le-mot-de-passe-de-son-secret). Le plus simple est alors un cluster
+neuf : `minikube delete`, puis `deploy-goodfood.sh`. Supprimer seulement le disque de MongoDB ne suffit pas : après
+un arrêt du cluster, minikube le rend
+[avec son ancien contenu](../../docs/recherches/minikube-bootstrap.md#le-disque-dun-pod-peut-revenir).
 
 ## RabbitMQ
 
@@ -134,6 +137,10 @@ les recrée. Entre les deux, le service se dit encore « prêt », mais il n'a p
 
 Pour la base de Catalog, [vider aussi le cache](#vider-le-cache) : il peut garder d'anciennes cartes.
 
+Autre exemple : installer Delivery sur un cluster qui a servi avant son arrivée. La Saga y garde des demandes de livraison,
+jusqu'à trois par commande payée, et les enverrait toutes à Delivery, qui créerait une mission par commande. Vider `saga-db`
+juste avant cette installation. La Saga oublie alors toutes les commandes, même celles en cours.
+
 ## Redonner à une base le mot de passe de son Secret
 
 Un Secret effacé est recréé avec un autre mot de passe, mais la base garde l'ancien sur son disque : elle
@@ -172,6 +179,20 @@ cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
 ```
 
 Redis repart vide. Catalog redémarre aussi, parce qu'il peut garder sa propre copie en mémoire.
+
+## Vider les missions de Delivery
+
+Après le [pic de midi](../../tests/performance/README.md), chaque commande payée a une mission que personne ne prend. La liste du
+livreur montre les 50 plus anciennes : une nouvelle commande n'y apparaît plus. Effacer les missions sans livreur :
+
+```bash
+cluster_kubectl exec statefulset/delivery-mongodb -- sh -c 'HOME=/tmp mongosh --quiet \
+  "mongodb://localhost/$MONGO_INITDB_DATABASE" --eval "
+    db.auth(process.env.SERVICE_USERNAME, process.env.SERVICE_PASSWORD);
+    db.deliveries.deleteMany({status: \"AVAILABLE\"})"'
+```
+
+Leurs commandes restent en attente de livraison. Deux heures après leur paiement, la Saga les donne à reprendre à la main.
 
 ## Mesurer le cache
 

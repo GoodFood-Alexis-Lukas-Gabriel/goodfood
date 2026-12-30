@@ -164,7 +164,7 @@ Le sous-chart [`infra/helm/charts/catalog-service`](../../infra/helm/charts/cata
 déploie le service : sondes `startup`, `liveness` (`/health/live`) et `readiness`
 (`/health/ready`), ressources pour le HPA, conteneur durci, et un **Job de migration** lancé
 avant chaque installation ou mise à jour (hook Helm). La chaîne de connexion vient d'un Secret
-créé avec la base par [`infra/data`](../../infra/data/README.md#les-bases), nommé dans
+créé avec la base par [`infra/data`](../../infra/data/README.md#les-bases-postgresql), nommé dans
 `database.existingSecret`.
 
 ## Commandes

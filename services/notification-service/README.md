@@ -6,8 +6,8 @@ bloque aucune commande : les messages l'attendent dans sa file. Stack : **Java 2
 Mailjet** (décisions D-45 à D-48 du [livret Scrum](../../docs/livret-scrum.md)).
 
 > **État** : les trois e-mails sont écrits (GF-62, GF-100). Par défaut, rien ne part : un simulateur écrit une ligne dans le
-> journal à la place de Mailjet. Le service tourne dans le cluster avec les autres (GF-63), où seul « commande reçue » se
-> déclenche : Order ne publie pas encore l'annulation (décision D-26), ni Delivery la livraison.
+> journal à la place de Mailjet. Le service tourne dans le cluster avec les autres (GF-63). « Commande annulée » ne s'y
+> déclenche pas encore : Order ne publie pas l'annulation (décision D-26).
 
 ## Organisation
 
