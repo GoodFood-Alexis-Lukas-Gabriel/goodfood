@@ -1,11 +1,17 @@
 # shellcheck shell=bash
 #
-# Contrôles de départ communs aux scripts d'infra/ : un script qui les charge
-# refuse de démarrer, avec une raison, avant d'avoir changé quoi que ce soit.
+# Contrôles de départ communs aux scripts qui démarrent quelque chose : un script
+# qui les charge refuse de démarrer, avec une raison, avant d'avoir changé quoi que
+# ce soit.
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : start-cluster.sh et
-# deploy-goodfood.sh, dans infra/minikube/, et start-jenkins.sh, dans
-# infra/jenkins/.
+# deploy-goodfood.sh, dans infra/minikube/, start-jenkins.sh, dans infra/jenkins/,
+# print-demo-token.sh, dans infra/keycloak/, install-monitoring.sh et check-files.sh,
+# dans infra/monitoring/, run-lunch-peak.sh, dans tests/performance/, run.sh, dans
+# tests/end-to-end/, et run-failures.sh, dans tests/resilience/.
+#
+# Les fonctions qui visent le cluster, de cluster_kubectl à require_mock_provider, lisent
+# ses réglages : charger aussi infra/minikube/cluster-settings.sh avant de les appeler.
 
 EXIT_PRECHECK_REFUSED=3 # un contrôle refuse le démarrage ; rien n'a été modifié
 
@@ -71,6 +77,86 @@ require_docker_answering() {
   case "$docker_memory_bytes" in
     "" | *[!0-9]*) refuse_start "$docker_refusal" ;;
   esac
+}
+
+# Nomme le contexte et le namespace : un script ne dépend pas du contexte courant de
+# kubectl. `minikube kubectl -p` choisit la version de kubectl et n'ajoute que
+# --cluster (minikube v1.39.0, cmd/minikube/cmd/kubectl.go).
+cluster_kubectl() {
+  minikube kubectl -p "$GOODFOOD_MINIKUBE_PROFILE" -- \
+    --context "$GOODFOOD_MINIKUBE_PROFILE" --namespace "$GOODFOOD_NAMESPACE" "$@"
+}
+
+require_cluster_answering() {
+  if ! cluster_kubectl get nodes >/dev/null; then
+    refuse_start "Le cluster $GOODFOOD_MINIKUBE_PROFILE ne répond pas. Le démarrer : bash infra/minikube/start-cluster.sh"
+  fi
+}
+
+# query_database <base> <requête SQL>
+# Depuis son propre pod, PostgreSQL ne demande pas de mot de passe (infra/data/README.md).
+query_database() {
+  # shellcheck disable=SC2016 # variables du pod, pas de ce script
+  cluster_kubectl exec "statefulset/$1" -- sh -c \
+    'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align --field-separator=" " -c "$1"' \
+    sh "$2" || { echo "La base $1 ne se lit pas." >&2; return 1; }
+}
+
+# Les quatre fonctions qui suivent lisent deployments, que le script remplit avant de les
+# appeler : une seule lecture du cluster sert à tous ces contrôles.
+#   deployments="$(cluster_kubectl get deployments --output=json)"
+
+# read_deployment <chart> <expression jq>
+# Le `tr` : sous Git Bash, un jq.exe natif finit ses lignes par CRLF.
+read_deployment() {
+  # shellcheck disable=SC2154 # deployments est rempli par le script, comme dit plus haut
+  jq -r --arg name "$GOODFOOD_RELEASE-$1" \
+    ".items[] | select(.metadata.name == \$name) | $2" <<<"$deployments" | tr -d '\r'
+}
+
+# read_deployment_variable <chart> <variable d'environnement>
+read_deployment_variable() {
+  read_deployment "$1" ".spec.template.spec.containers[].env[]? | select(.name == \"$2\") | .value"
+}
+
+# require_deployments <chart>...
+require_deployments() {
+  local chart
+  for chart in "$@"; do
+    if [ -z "$(read_deployment "$chart" .metadata.name)" ]; then
+      refuse_start "$chart n'est pas installé dans le cluster $GOODFOOD_MINIKUBE_PROFILE. L'installer : bash infra/minikube/deploy-goodfood.sh"
+    fi
+  done
+}
+
+# require_ready_pods <chart>...
+# Arrêtée, Notification laisserait ses messages dans RabbitMQ, et enverrait tout à son
+# retour, peut-être avec Mailjet. Sans Payment ou la Saga, aucune commande ne serait payée.
+require_ready_pods() {
+  local chart
+  for chart in "$@"; do
+    if [ "$(read_deployment "$chart" '.status.readyReplicas // 0')" -eq 0 ]; then
+      refuse_start "$chart n'a aucun pod prêt. Attendre qu'il démarre, puis relancer."
+    fi
+  done
+}
+
+# require_mock_provider <chart> <variable d'environnement> <raison de n'accepter que « mock »>
+# Lit chaque pod, pas le Deployment : après un retour au simulateur raté, l'ancien pod tourne
+# encore avec le vrai fournisseur. Seul le mot exact est accepté, dans tous les pods : une
+# autre écriture pourrait choisir un vrai fournisseur.
+require_mock_provider() {
+  local chart="$1" variable="$2" reason="$3" pods providers
+  pods="$(cluster_kubectl get pods --selector="app.kubernetes.io/name=$chart" --output=json)" ||
+    refuse_start "Les pods de $chart ne se lisent pas dans le cluster $GOODFOOD_MINIKUBE_PROFILE. La raison est juste au-dessus."
+  providers="$(jq -r --arg variable "$variable" '
+    [.items[] | select(.status.phase != "Succeeded" and .status.phase != "Failed")
+      | .spec.containers[].env[]? | select(.name == $variable) | .value]
+    | unique | join(", ")' <<<"$pods" | tr -d '\r')"
+  if [ "$providers" != mock ]; then
+    refuse_start "$chart tourne avec $variable=$providers. $reason
+Revenir au simulateur : bash infra/minikube/deploy-goodfood.sh, sans option"
+  fi
 }
 
 # require_free_memory <Mio demandés> [<autre sortie, ajoutée à la fin du refus>]

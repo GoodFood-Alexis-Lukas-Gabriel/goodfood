@@ -4,7 +4,9 @@ name: CD
 # SS1 "GitHub Actions: Build, tests, scans, images et deploiement local"):
 #   1. build a container image per module that has a Dockerfile, push to GHCR
 #   2. scan each image with Trivy (fail on CRITICAL/HIGH)
-#   3. deploy to a throwaway Minikube via Helm and show the cluster state
+#   3. deploy to a throwaway Minikube via Helm, play a small load on it, then the
+#      end-to-end test, break services and check that they recover, install the
+#      monitoring, and show the cluster state
 #
 # Runs only after code lands on dev or main (or a tag, or manual dispatch).
 # Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
@@ -124,17 +126,18 @@ jobs:
           minikube-version: ${{ steps.cluster-settings.outputs.minikube-version }}
           start: false
 
-      # Same script as on the team's machines (infra/minikube/README.md), with values that
-      # also fit the smaller runner GitHub gives a private repository: 2 CPUs and 8 GB,
-      # against 4 CPUs and 16 GB for a public one, as ours is since 2026-12-25
-      # (GitHub docs, data/reusables/actions/supported-github-runners.md). 3072 MiB is what
-      # minikube would pick by itself on the small one: 25% of the memory, with a floor
-      # of 3072 (minikube v1.39.0, cmd/minikube/cmd/start.go#suggestMemoryAllocation).
+      # Same script as on the team's machines (infra/minikube/README.md). 2 CPUs also fit the
+      # smaller runner GitHub gives a private repository: 2 CPUs and 8 GB, against 4 CPUs and
+      # 16 GB for a public one, as ours is since 2026-12-25
+      # (GitHub docs, data/reusables/actions/supported-github-runners.md).
+      # The memory leaves room for the last services to come. Computed, not measured yet, in
+      # MiB: 2290 used after the small load (run 52096879188), 832 for the monitoring and
+      # 1280 for the Saga, Delivery and their databases, at their limits: 4402.
       - name: Start Minikube
         run: bash infra/minikube/start-cluster.sh
         env:
           GOODFOOD_MINIKUBE_CPUS: '2'
-          GOODFOOD_MINIKUBE_MEMORY_MIB: '3072'
+          GOODFOOD_MINIKUBE_MEMORY_MIB: '5120'
 
       - uses: azure/setup-helm@v5.1.0
         with:
@@ -151,9 +154,47 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # No request may fail right after a deployment, and every order must be paid exactly
+      # once (docs/test-strategy.md). It does not wait for new replicas: this cluster has no
+      # room for them (infra/helm/values-cd.yaml).
+      - name: Play a small load
+        run: bash tests/performance/run-lunch-peak.sh --short
+
+      - name: Upload the load report
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: load-test-report
+          path: tests/performance/results/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      # The tests below sign in at PUBLIC_URL, which only the tunnel opens. It stays open for
+      # them: the runner stops what a step left running at the end of the job.
+      - name: Open GoodFood
+        run: |
+          source infra/minikube/cluster-settings.sh
+          minikube tunnel -p "$GOODFOOD_MINIKUBE_PROFILE" --bind-address localhost > "$RUNNER_TEMP/tunnel.log" 2>&1 &
+
+      - name: End-to-end test
+        run: bash tests/end-to-end/run.sh
+
+      # After the small load, which must find the pods as the deployment left them: this step
+      # recreates them.
+      - name: Break services and check that they recover
+        run: bash tests/resilience/run-failures.sh
+
+      # After everything that tests GoodFood itself: if the monitoring fails, those results are
+      # already there. Red when a service does not publish its metrics.
+      - name: Install the monitoring
+        run: bash infra/monitoring/install-monitoring.sh
+
+      # Last, so that it also shows what the load and the failures left behind, and what the
+      # monitoring takes.
       # The node's CPU requests tell how much room is left for the next service
       # (infra/helm/values-cd.yaml).
       # Same question for the node's memory (top) and for the runner's disk (df).
+      # The tunnel's log tells why GoodFood did not open.
       - name: Cluster state
         if: always()
         run: |
@@ -161,11 +202,4 @@ jobs:
           kubectl describe node || true
           kubectl top node || true
           df -h / || true
-
-      - name: End-to-end smoke test
-        run: |
-          if [ -x tests/end-to-end/run.sh ]; then
-            tests/end-to-end/run.sh
-          else
-            echo "::notice::No executable tests/end-to-end/run.sh yet - smoke test skipped."
-          fi
+          cat "$RUNNER_TEMP/tunnel.log" || true

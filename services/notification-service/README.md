@@ -1,13 +1,13 @@
 # notification-service
 
-Le service qui prévient le client. Quand Order Service enregistre une commande, il publie un message dans RabbitMQ :
-Notification le lit et envoie l'e-mail « commande reçue ». Arrêtée ou en panne, elle ne bloque aucune commande : les
-messages l'attendent dans sa file. Stack : **Java 21, Spring Boot 4.2, Spring AMQP, Thymeleaf, Mailjet** (décisions D-45 à
-D-48 du [livret Scrum](../../docs/livret-scrum.md)).
+Le service qui prévient le client. Order Service publie un message dans RabbitMQ quand une commande est passée ou annulée,
+Delivery Service quand elle est livrée : Notification le lit et envoie l'e-mail qui correspond. Arrêtée ou en panne, elle ne
+bloque aucune commande : les messages l'attendent dans sa file. Stack : **Java 21, Spring Boot 4.2, Spring AMQP, Thymeleaf,
+Mailjet** (décisions D-45 à D-48 du [livret Scrum](../../docs/livret-scrum.md)).
 
-> **État** : l'e-mail « commande reçue » (GF-62). Par défaut, rien ne part : un simulateur écrit une ligne dans le journal à
-> la place de Mailjet. Le service tourne dans le cluster avec les autres (GF-63). Les e-mails « annulée » et « livrée »
-> arrivent avec GF-100.
+> **État** : les trois e-mails sont écrits (GF-62, GF-100). Par défaut, rien ne part : un simulateur écrit une ligne dans le
+> journal à la place de Mailjet. Le service tourne dans le cluster avec les autres (GF-63). « Commande annulée » ne s'y
+> déclenche pas encore : Order ne publie pas l'annulation (décision D-26).
 
 ## Organisation
 
@@ -18,7 +18,8 @@ notification-service/
 ├── Dockerfile                                image, construite par la CD
 ├── src/main/resources/
 │   ├── application.yaml                      RabbitMQ, port, état de santé, journal
-│   ├── templates/order-received.html         l'e-mail « commande reçue »
+│   ├── templates/email-layout.html           l'habillage commun : logo, bandeau, cadre, pied
+│   ├── templates/order-*.html                le contenu propre à chaque e-mail
 │   └── email/logo.png                        le logo, joint à chaque e-mail
 ├── src/main/java/com/goodfood/notification/
 │   ├── NotificationApplication.java          démarrage, choix entre Mailjet et le simulateur
@@ -39,8 +40,9 @@ Pour lire ce code sans connaître RabbitMQ ni Spring :
 
 - **File** : la boîte aux lettres du service, `notification-service.events`. RabbitMQ y garde un message jusqu'à ce que le
   service dise qu'il l'a traité : c'est l'accusé de réception.
-- **Échange et routing key** : Order ne connaît pas notre file. Il envoie son message à l'échange `goodfood.events`, avec la
-  routing key `order.placed`, et RabbitMQ en met une copie dans chaque file liée à cette clé.
+- **Échange et routing key** : Order et Delivery ne connaissent pas notre file. Ils envoient leurs messages à l'échange
+  `goodfood.events`, avec une routing key (`order.placed`, `order.cancelled` ou `delivery.completed`), et RabbitMQ en met une
+  copie dans chaque file liée à cette clé.
 - **DLQ** (*dead letter queue*) : la file où le service met de côté un message qu'il n'arrive pas à traiter, pour qu'une
   personne le regarde.
 - **`@Component`, `@Configuration`, `@Bean`** : Spring crée ces objets au démarrage et les branche lui-même. C'est pourquoi
@@ -73,7 +75,7 @@ Trois limites :
 - Supprimer `.retry` ou la DLQ pendant que le service tourne perd les messages qu'il y envoie ensuite : RabbitMQ confirme
   aussi une copie qu'aucune file ne reçoit. Arrêter le service avant ; il recrée ses files au démarrage.
 
-Les noms et le message lu sont décrits dans
+Les noms et les messages lus sont décrits dans
 [`notification-service.v1.yaml`](../../apis/asyncapi/notification-service.v1.yaml), et les règles communes à tous les
 services dans [`apis/asyncapi`](../../apis/asyncapi/README.md).
 
@@ -96,8 +98,8 @@ mvn verify
 # Seulement la comparaison avec les contrats d'apis/, sans Docker
 mvn test -Dtest=OrderEventContractTest
 
-# Seulement l'e-mail, sans Docker : l'aperçu est dans target/email-preview/order-received.html, à ouvrir dans un navigateur
-mvn test -Dtest=OrderReceivedEmailTest
+# Seulement les e-mails, sans Docker : les trois aperçus sont dans target/email-preview, à ouvrir dans un navigateur
+mvn test -Dtest='Order*EmailTest'
 ```
 
 ### Lancer le service dans le cluster
@@ -136,7 +138,9 @@ Le guide de [`infra/minikube`](../../infra/minikube/README.md) dit comment prép
      --routing-key order.placed --payload-file - < ../../apis/events/examples/order-placed.v1.json
    ```
 
-   Le journal du service montre un « E-mail simulé », puis un message « déjà traité ».
+   Le journal du service montre un « E-mail simulé », puis un message « déjà traité ». Pour les deux autres e-mails, changer
+   la routing key et l'exemple : `order.cancelled` avec `order-cancelled.v1.json`, ou `delivery.completed` avec
+   `delivery-completed.v1.json`.
 
 4. Lire les compteurs : un `applied`, et un `already_done` pour le doublon. Encore à zéro ? Le service a démarré avant
    RabbitMQ, et il réessaie toutes les 5 secondes : le message l'attend dans sa file.
@@ -150,24 +154,25 @@ and Streams*. À la fin, `docker stop notification-rabbitmq` arrête ce RabbitMQ
 
 ### Vérifier l'e-mail avec Mailpit
 
-À faire quand le template change. [Mailpit](https://mailpit.axllent.org/) est une fausse boîte aux lettres : il montre
-l'e-mail et le compare à une table de ce que chaque messagerie sait afficher. Il faut aussi `curl` et
-[`jq`](https://jqlang.org/download/).
+À faire quand un template change ; pour l'habillage commun, avec les trois e-mails.
+[Mailpit](https://mailpit.axllent.org/) est une fausse boîte aux lettres : il montre l'e-mail et le compare à une table de ce
+que chaque messagerie sait afficher. Il faut aussi `curl` et [`jq`](https://jqlang.org/download/).
 
-1. Écrire l'aperçu et démarrer Mailpit :
+1. Écrire les aperçus et démarrer Mailpit :
 
    ```bash
-   mvn test -Dtest=OrderReceivedEmailTest
+   mvn test -Dtest='Order*EmailTest'
    docker run -d --rm --name notification-mailpit -p 127.0.0.1:8025:8025 axllent/mailpit:v1.35.1
    ```
 
-2. Lui donner l'aperçu, avec son logo :
+2. Lui donner un aperçu, avec son logo :
 
    ```bash
-   jq -n --rawfile html target/email-preview/order-received.html --arg logo "$(base64 < target/email-preview/logo.png | tr -d '\n')" '{
+   email=order-received    # ou order-cancelled, ou order-delivered
+   jq -n --arg email "$email" --rawfile html "target/email-preview/$email.html" --arg logo "$(base64 < target/email-preview/logo.png | tr -d '\n')" '{
        From: {Email: "envoi@goodfood.example", Name: "GoodFood"},
        To: [{Email: "demo@goodfood.example"}],
-       Subject: "Votre commande GoodFood est reçue",
+       Subject: $email,
        HTML: ($html | sub("src=\"logo.png\""; "src=\"cid:logo\"")),
        Attachments: [{Content: $logo, Filename: "logo.png", ContentType: "image/png", ContentID: "logo"}]
      }' | curl -s -H 'content-type: application/json' -d @- http://localhost:8025/api/v1/send
@@ -224,20 +229,22 @@ sed "s/\"eventId\": \"......../\"eventId\": \"$(printf '%08x' $RANDOM)/" ../../a
 
 ### Ajouter un e-mail
 
-Exemple avec « commande annulée », sur le message `OrderCancelled` (GF-100) :
+Prendre pour modèle « commande annulée », sur le message `OrderCancelled` :
 
 1. **Contrat** : ajouter le message à notre file dans
    [`notification-service.v1.yaml`](../../apis/asyncapi/notification-service.v1.yaml), puis sa routing key et son exemple dans
    `OrderEventContractTest`.
-2. **Liaison** : relier la routing key `order.cancelled` à notre file, dans `RabbitMqConfiguration`.
-3. **Contenu du message** : `events/OrderCancelled`, avec seulement les champs que l'e-mail montre.
-4. **E-mail** : `email/content/OrderCancelledEmail`, un `@Component` qui suit `IOrderEmail`, avec son template et son test.
-   Avant d'écrire ce deuxième template, sortir l'en-tête et le pied de `order-received.html` dans un morceau commun
-   (`th:fragment`) : l'allure des e-mails reste réglée à un seul endroit.
+2. **Liaison** : relier sa routing key à notre file, dans `RabbitMqConfiguration`.
+3. **Contenu du message** : comme `events/OrderCancelled`, avec seulement les champs que l'e-mail montre. Aucun champ montré,
+   comme pour « commande livrée » : pas de classe à écrire.
+4. **E-mail** : comme `email/content/OrderCancelledEmail`, un `@Component` qui suit `IOrderEmail`, avec son template et son
+   test. Un template ne contient que son propre contenu : l'habillage est dans `email-layout.html`. Les lignes de tableau
+   qu'il ajoute portent leur propre style : une couleur ou une police changée dans l'habillage se change aussi là.
+5. **Essai avec un vrai RabbitMQ** : ajouter le message à `EVENTS_AND_THEIR_EMAIL`, dans `OrderEventListenerTest`.
 
 L'envoi, les nouveaux essais et les compteurs ne changent pas. Une étape 1 ou 4 oubliée fait échouer
-`every_message_of_our_contract_has_its_email`. L'étape 2 oubliée ne se voit que par la routing key ajoutée dans
-`OrderEventContractTest` à l'étape 1 : sans elle, tous les tests passent et le message n'arrive jamais.
+`every_message_of_our_contract_has_its_email`. L'étape 2 oubliée ne se voit que si les tests connaissent la routing key
+(étapes 1 et 5) : sans elle, ils passent tous et le message n'arrive jamais.
 
 ### Lire un message mis de côté, puis le rejouer
 

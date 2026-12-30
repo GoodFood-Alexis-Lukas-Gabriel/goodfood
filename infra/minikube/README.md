@@ -17,6 +17,7 @@ Les valeurs (versions, CPU, mémoire, noms) ne sont écrites que dans
 - `jq` ;
 - `openssl`, pour déployer : il tire au hasard les mots de passe et la clé de Keycloak. Git pour Windows
   l'apporte, macOS a LibreSSL sous le même nom, et sous Linux il vient avec les paquets du système ;
+- `curl`, pour appeler GoodFood depuis un terminal : Git pour Windows et macOS l'ont déjà ;
 - minikube, à la version exacte de `cluster-settings.sh` : le script refuse les autres ;
 - pour déployer ensuite, Helm, à la version exacte du même fichier. `kubectl` n'est pas nécessaire :
   les scripts prennent celui de minikube (« Se servir du cluster »).
@@ -91,8 +92,9 @@ par son chemin :
 ```
 
 Le script vérifie d'abord le poste ; s'il refuse, il n'a rien changé. Il démarre ensuite le cluster,
-puis attend que `metrics-server` réponde. Le cluster est prêt quand il affiche la charge du nœud
-(`kubectl top nodes`). Le premier démarrage télécharge environ 900 Mo.
+demande à `metrics-server` une mesure toutes les 15 secondes, puis attend qu'il réponde. Le cluster est
+prêt quand il affiche la charge du nœud (`kubectl top nodes`). Le premier démarrage télécharge environ
+900 Mo.
 
 Pour d'autres CPU ou une autre mémoire (en Mio), les donner devant la commande. Par exemple, sur un PC
 plus petit :
@@ -103,8 +105,8 @@ GOODFOOD_MINIKUBE_CPUS=2 GOODFOOD_MINIKUBE_MEMORY_MIB=4096 bash infra/minikube/s
 
 Dans PowerShell, les écrire avant la commande, une par ligne : `$env:GOODFOOD_MINIKUBE_MEMORY_MIB = 4096`.
 
-Pour la démo, avec tous les services et la supervision en même temps, demander au contraire plus de
-mémoire, par exemple 8192.
+La mémoire par défaut suffit aussi avec la [supervision](../monitoring/README.md) : pendant le pic de midi,
+le cluster monte à 3 750 Mio, sans la Saga ni Delivery, qui en prendraient 1 280 de plus avec leurs bases.
 
 Un cluster garde les CPU et la mémoire de sa création : redonner les mêmes valeurs à chaque
 démarrage, ou les écrire avec `export` dans son `~/.bashrc`.
@@ -117,8 +119,8 @@ Une fois le cluster démarré :
 bash infra/minikube/deploy-goodfood.sh
 ```
 
-Le script installe les bases et RabbitMQ ([`infra/data/`](../data/README.md)), puis tous les services de
-la branche qui ont un chart dans `infra/helm/charts/`. Il attend qu'ils soient prêts, et que ceux qui se
+Le script installe les bases, RabbitMQ et Redis ([`infra/data/`](../data/README.md)), puis tous les services
+de la branche qui ont un chart dans `infra/helm/charts/`. Il attend qu'ils soient prêts, et que ceux qui se
 servent de RabbitMQ lisent leur file (une minute au plus). Il affiche enfin les images installées et d'où
 elles viennent, puis la commande qui [ouvre GoodFood](#ouvrir-goodfood). Le relancer met le cluster à
 jour : les données, les messages et les mots de passe restent.
@@ -126,6 +128,9 @@ jour : les données, les messages et les mots de passe restent.
 Au premier lancement, il tire aussi au hasard les trois Secrets de Keycloak, le serveur de connexion : le
 compte de sa console, le mot de passe des comptes de démonstration et la clé qui signe les jetons. Les
 lire, s'en servir, les changer : [`infra/keycloak/`](../keycloak/README.md).
+
+Pour voir ce que fait GoodFood, installer ensuite Prometheus et Grafana :
+[`infra/monitoring/`](../monitoring/README.md).
 
 ### Le jeton GitHub, au premier lancement
 
@@ -197,8 +202,8 @@ export MAILJET_API_KEY MAILJET_API_SECRET MAILJET_SENDER MAILJET_DEMO_RECIPIENT
 bash infra/minikube/deploy-goodfood.sh --set notification-service.email.provider=mailjet
 ```
 
-Chaque commande passée envoie alors un e-mail, toujours à l'adresse de démonstration (décision D-47 du
-[livret](../../docs/livret-scrum.md)).
+Chaque commande passée envoie alors un e-mail, et un second une fois livrée, toujours à l'adresse de démonstration
+(décision D-47 du [livret](../../docs/livret-scrum.md)).
 
 - **Les fois suivantes**, la dernière ligne suffit : le cluster garde les quatre valeurs dans son Secret
   `notification-mailjet`.
@@ -285,8 +290,8 @@ panne comme pour un téléchargement trop long.
 
 #### RabbitMQ refuse un service
 
-Order et Payment se disent prêts dès que leur base répond, même quand RabbitMQ les refuse. Notification,
-elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
+Order, Payment, Delivery et la Saga se disent prêts dès que leur base répond, même quand RabbitMQ les refuse.
+Notification, elle, reste alors le plus souvent à `0/1` ou redémarre sans fin ; si ses files existaient déjà, elle peut
 aussi avoir l'air saine. La raison est dans le
 journal de RabbitMQ, plus claire que dans celui du service. Le script la montre quand une file reste sans
 lecteur. Pour la chercher à un autre moment, par exemple quand un service ne publie rien :
@@ -313,8 +318,10 @@ GoodFood n'a qu'une porte d'entrée, la gateway : elle donne accès aux services
 Le script affiche à la fin la commande qui l'ouvre sur ce PC. La lancer, et garder le terminal ouvert :
 
 ```bash
-minikube kubectl -p <profil> -- --context <profil> -n <namespace> port-forward svc/spring-cloud-gateway 8080:8080
+minikube tunnel -p <profil> --bind-address localhost
 ```
+
+Elle passe par `ssh` : Git Bash et macOS l'ont déjà, sous Linux c'est le client OpenSSH.
 
 GoodFood répond alors sur `http://localhost:8080`, depuis ce PC seulement. Il n'y a pas de page d'accueil :
 sans jeton, la gateway répond `401`. Pour vérifier qu'elle est là :
@@ -323,14 +330,51 @@ sans jeton, la gateway répond `401`. Pour vérifier qu'elle est là :
 curl -i http://localhost:8080/orders/1
 ```
 
-- **Le port 8080 du PC doit être libre.** Un autre port ne marche pas : cette adresse est écrite dans
-  chaque jeton, et la gateway refuse un jeton qui en porte une autre.
-- **Plus rien ne répond ?** La commande s'arrête quand le pod de la gateway est recréé, par exemple après
-  une mise à jour. La relancer.
+- **Le port 8080 du PC doit être libre avant de lancer la commande.** Un autre port ne marche pas : cette
+  adresse est écrite dans chaque jeton, et la gateway refuse un jeton qui en porte une autre.
+- **« Tunnel successfully started » ne prouve rien.** Quand le port est déjà pris, minikube l'affiche quand
+  même, l'autre programme répond, et le tunnel ne s'ouvre pas une fois le port libéré : il faut le relancer.
+  Seul le `curl` dit que GoodFood répond.
+- **Plus rien ne répond ?** Relancer la commande, par exemple après `minikube stop` puis un nouveau
+  démarrage. Ce n'est plus la peine quand un pod de la gateway est recréé.
+- **Ce qui a été essayé** (26/12/2026) : ouvert en IPv4 et IPv6, sans mot de passe, le tunnel sert les deux
+  copies de la gateway et reste ouvert quand un pod est supprimé. Essayé sous Linux seulement ; Windows et
+  macOS restent à essayer.
+- **`<pending>` dans la colonne `EXTERNAL-IP`** du Service `spring-cloud-gateway` : c'est normal tant que le
+  tunnel n'est pas ouvert.
 - **Se connecter** : les comptes et leur mot de passe sont dans
   [`infra/keycloak/`](../keycloak/README.md#les-comptes-de-démonstration).
 - **Depuis un téléphone Android** branché en USB (pas encore essayé) : lancer aussi
   `adb reverse tcp:8080 tcp:8080`. Sur le téléphone, `http://localhost:8080` mène alors à ce PC.
+
+## Voir les copies s'ajouter
+
+Kubernetes ajoute des copies de Catalog et de la gateway quand leur processeur monte, puis les retire (décision
+D-50 du [livret](../../docs/livret-scrum.md)). Le seuil et les nombres de copies sont sous `autoscaling`, dans le
+`values.yaml` de [chaque chart](../helm/charts). Pour le voir, une commande par terminal :
+
+```bash
+kubectl get hpa -n <namespace> --watch
+kubectl get pods -n <namespace> --watch
+```
+
+Puis, dans un troisième, le [test de charge](../../tests/performance/README.md), qui joue le pic de midi :
+
+```bash
+bash tests/performance/run-lunch-peak.sh
+```
+
+- **`TARGETS`** compare le processeur utilisé au seuil, tous les deux en pourcentage de ce que les pods
+  demandent, et **`REPLICAS`** donne le nombre de copies. `<unknown>` : la première mesure n'est pas arrivée.
+- **Une copie n'arrive pas tout de suite** : le processeur est mesuré toutes les 15 secondes, puis la copie
+  doit démarrer. Au pic, la 2e gateway et le 2e Catalog sont prêts en une trentaine de secondes au plus,
+  parfois juste avant. Un 3e Catalog peut suivre, après 30 à 90 secondes (essais du 26 au 28/12/2026). Elles repartent
+  après deux minutes de calme au moins.
+- **À quoi cela ressemble** : la sortie de `kubectl` avant, pendant et après le pic, et les courbes, sont dans
+  [`docs/captures/autoscaling/`](../../docs/captures/autoscaling). Les fichiers `…-with-cache` sont ceux d'aujourd'hui,
+  avec le cache de Catalog ; les autres datent d'avant lui.
+- **Une nouvelle copie ne reçoit que des connexions neuves** : un outil de charge doit rouvrir les siennes,
+  sinon la 2e gateway ne reçoit rien. Le test de charge le fait.
 
 ## Se servir du cluster
 
@@ -358,17 +402,20 @@ curl -i http://localhost:8080/orders/1
 
 ## Les Secrets du cluster
 
-Aucun n'est dans Git : `deploy-goodfood.sh` ou le chart des bases les crée dans le cluster, et ils y restent d'un
-lancement à l'autre.
+Aucun n'est dans Git : `deploy-goodfood.sh`, « le script » ci-dessous, ou un chart les crée dans le cluster. Ils y
+restent d'un lancement à l'autre.
 
 | Secret | Créé par | Lu par | Le changer |
 |---|---|---|---|
 | `ghcr-pull` | Le script, avec le jeton tapé | Tous les pods | [Le jeton GitHub](#le-jeton-github-au-premier-lancement) |
 | `keycloak-admin`, `keycloak-demo-users`, `keycloak-signing-key` | Le script, au hasard | Keycloak | [La clé et les mots de passe de Keycloak](../keycloak/README.md#la-clé-qui-signe-les-jetons) |
-| `catalog-db`, `order-db`, `payment-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
-| `order-rabbitmq`, `payment-rabbitmq`, `notification-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
+| `catalog-db`, `order-db`, `payment-db`, `saga-db` | Le chart `infra/data`, au hasard | La base, son service et son `Job` de migration | [Changer le mot de passe d'une base](#changer-le-mot-de-passe-dune-base) |
+| `delivery-mongodb` | Le chart `infra/data`, au hasard | La base et Delivery | Repartir d'un cluster neuf : `minikube delete -p <profil>`, puis le script. L'effacer seul ne suffit pas : [la base garde l'ancien mot de passe](../data/README.md#mongodb) |
+| `order-rabbitmq`, `payment-rabbitmq`, `delivery-rabbitmq`, `notification-rabbitmq`, `saga-rabbitmq` | Le chart `infra/data`, au hasard | Leur service | [Changer un compte RabbitMQ](#changer-un-compte-rabbitmq) |
 | `rabbitmq-admin` | Le chart `infra/data`, au hasard | Une personne, pour la console | [Les étapes 1 et 2](#changer-un-compte-rabbitmq) |
 | `rabbitmq-definitions` | Le chart `infra/data`, refait à chaque installation | RabbitMQ | Jamais à la main : il se déduit des comptes |
+| `catalog-redis` | Le chart `infra/data`, au hasard | Redis et Catalog | [Changer le mot de passe de Redis](#changer-le-mot-de-passe-de-redis) |
+| `grafana-admin` | Le chart `infra/monitoring`, au hasard | Grafana, et une personne pour l'ouvrir | L'effacer, puis relancer [le script](../monitoring/README.md#installer) |
 | `notification-mailjet`, facultatif | Le script, avec les quatre valeurs données | Notification Service, avec `mailjet` | [Envoyer de vrais e-mails](#envoyer-de-vrais-e-mails) |
 | `payment-stripe`, facultatif | Le script, avec les deux valeurs données | Payment, avec `stripe` | [Payer avec Stripe](#payer-avec-stripe) |
 
@@ -377,8 +424,8 @@ Un Secret n'est pas chiffré dans le cluster : qui peut y lancer `kubectl` peut 
 
 ### Changer un compte RabbitMQ
 
-Pour Order et Payment, quatre étapes. Avec Order pour exemple, et les mêmes options que d'habitude à chaque lancement
-du script :
+Pour Order, Payment, Delivery et la Saga, quatre étapes. Avec Order pour exemple, et les mêmes options que d'habitude
+à chaque lancement du script :
 
 1. Effacer le Secret du compte :
 
@@ -420,6 +467,26 @@ Avec la base de Catalog pour exemple, et les mêmes options que d'habitude à ch
    puis suivre [Redonner à une base le mot de passe de son Secret](../data/README.md#redonner-à-une-base-le-mot-de-passe-de-son-secret).
    Les données restent.
 
+### Changer le mot de passe de Redis
+
+1. Effacer son Secret :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> delete secret catalog-redis
+   ```
+
+2. Relancer le script, avec les mêmes options que d'habitude : `bash infra/minikube/deploy-goodfood.sh`. Il finit bien,
+   et Redis redémarre avec le nouveau mot de passe. Catalog garde l'ancien et répond sans Redis. Le script ne le signale
+   pas, mais le journal de Catalog le dit : « Cache backend read failure ».
+3. Recréer les pods de Catalog :
+
+   ```bash
+   minikube kubectl -p <profil> -- --context <profil> -n <namespace> rollout restart deployment/<release>-catalog-service
+   ```
+
+Pour changer un délai (`redis.clientOptions`, dans [`infra/data/values.yaml`](../data/values.yaml)), les étapes 2 et 3
+suffisent.
+
 ### Si un secret a fuité
 
 Risque DEV-1 de la [stratégie de tests](../../docs/test-strategy.md#35-développement-et-livraison).
@@ -435,8 +502,8 @@ Risque DEV-1 de la [stratégie de tests](../../docs/test-strategy.md#35-dévelop
      Réécrire ses commits, puis `git push --force-with-lease`. Ou créer une branche neuve depuis `dev`, y remettre les
      changements sans la clé ni les anciens commits, ouvrir une autre PR, et effacer l'ancienne branche.
    - **Déjà dans `dev` ou `main`** : ne pas réécrire, car le force-push y est refusé et des copies existent. Retirer la
-     clé dans une PR. Si Gitleaks la signale, ajouter son empreinte et sa raison dans
-     [`.gitleaksignore`](../../.gitleaksignore), sinon le scan du lundi reste rouge.
+     clé dans une PR. Si Gitleaks la signale, ajouter dans la même PR son empreinte et sa raison dans
+     [`.gitleaksignore`](../../.gitleaksignore), sinon le contrôle `secrets` reste rouge sur toutes les PR.
 
 ## Si le script s'arrête
 
@@ -452,6 +519,7 @@ Pour `start-cluster.sh`. Les échecs de l'autre script sont dans « Si le déplo
 | « Docker n'a que … Mio en tout » | Demander moins de mémoire, ou en donner plus à Docker, qui n'a par défaut que la moitié de celle du PC (voir dessous). |
 | « minikube juge le profil … invalide » | Vu après un démarrage raté : lancer la commande `minikube delete` affichée, puis recommencer. |
 | « Le profil … existe avec d'autres réglages » | Redonner les CPU et la mémoire du cluster, ou l'effacer. Le script n'efface jamais rien lui-même. |
+| « metrics-server ne mesure pas toutes les … » | Le cluster tourne, mais sans ce réglage : relancer le script. Si le message revient, lancer la commande affichée, qui montre ce que `metrics-server` attend. |
 
 Donner à Docker un peu plus que la mémoire demandée par le script (10 Go dans cet exemple) :
 
@@ -482,8 +550,10 @@ le message est juste au-dessus.
 - Les CPU et la mémoire demandés sont des plafonds que Docker applique au cluster. Kubernetes, lui,
   croit avoir toute la machine (`kubectl describe node`) : il ne refuse pas un pod de trop. Si les
   pods dépassent la mémoire du cluster, le système en arrête un (pas essayé).
-- `metrics-server` ne mesure que toutes les 60 secondes : compter une à deux minutes avant les
-  premières valeurs.
+- Sur un PC à 4 CPU logiques, des copies ajoutées sous la charge peuvent rester `Pending` : à leur maximum,
+  les services demandent plus de 4 CPU en tout (calculé, pas essayé).
+- `metrics-server` ne mesure que toutes les 15 secondes, le minimum qu'il conseille : `kubectl top` montre
+  donc un état un peu passé.
 - Les NetworkPolicy sont appliquées (essayé le 22/12/2026), même si la doc de minikube dit le
   contraire de kindnet, le réseau de ce cluster.
 - Les versions et les réglages sont les mêmes partout, mais quelques détails changent d'un poste à

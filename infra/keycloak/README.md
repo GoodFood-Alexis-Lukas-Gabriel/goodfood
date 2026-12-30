@@ -42,13 +42,24 @@ Les trois ont le même mot de passe, différent sur chaque cluster. L'afficher :
 cluster_kubectl get secret keycloak-demo-users -o jsonpath='{.data.password}' | base64 -d; echo
 ```
 
+Pour appeler l'API depuis un terminal, un script se connecte et rend le jeton du compte. GoodFood doit être
+[ouvert](../minikube/README.md#ouvrir-goodfood) :
+
+```bash
+client_token="$(bash infra/keycloak/print-demo-token.sh demo-client)"
+```
+
+Le [parcours de démonstration](../../docs/login-and-gateway-demo.md) s'en sert pour montrer ce que chaque
+compte peut faire.
+
 Personne ne peut créer un autre compte : l'inscription est fermée.
 
 ## Ouvrir la console d'administration
 
 Elle montre les comptes et qui est connecté, et permet de corriger un compte pendant un essai. La gateway
 ne la publie pas : il faut un tunnel direct vers Keycloak, sur le port 8080 du PC, celui dont GoodFood se
-sert aussi. **Arrêter d'abord la commande qui ouvre GoodFood**, et la relancer après.
+sert aussi. **Arrêter d'abord la commande qui ouvre GoodFood.** Après, fermer le tunnel de la console **avant**
+de la relancer : le port encore pris, elle dirait qu'elle a démarré, et GoodFood ne répondrait pas.
 
 La première commande affiche le mot de passe de la console, la seconde ouvre le tunnel, qui n'écoute que sur
 ce PC ; garder le terminal ouvert :
@@ -115,9 +126,8 @@ en mémoire et acceptent encore ce qu'elle a signé (essayé avec Catalog) :
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-spring-cloud-gateway"
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-catalog-service"
 cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-order-service"
+cluster_kubectl rollout restart "deployment/$GOODFOOD_RELEASE-delivery-service"
 ```
-
-La gateway a un pod neuf : relancer la commande qui ouvre GoodFood.
 
 Les mots de passe se changent comme la clé, avec `keycloak-demo-users` ou `keycloak-admin` à la place de
 `keycloak-signing-key`. Les services n'ont alors pas à redémarrer.

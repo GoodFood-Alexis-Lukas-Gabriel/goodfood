@@ -63,6 +63,13 @@ Le nom et l'e-mail sont déjà dans le jeton d'identité (`id_token`), reçu à 
 `/livez` et `/readyz` répondent sans jeton : Kubernetes s'en sert pour savoir si la gateway va bien. L'état de santé
 (`/actuator/health`) et les métriques (`/actuator/prometheus`) sont sur un autre port, 8081.
 
+Deux métriques comptent les requêtes, leur durée et leurs erreurs :
+
+- `spring_cloud_gateway_requests_seconds` : les requêtes relayées, par route (`routeId`). `outcome="SERVER_ERROR"` : le
+  service a échoué ou ne répond pas. Ses tranches de durée donnent le temps de réponse de 95 % des requêtes.
+- `http_server_requests_seconds` : toutes les requêtes reçues, donc aussi celles que la gateway refuse elle-même, comme une
+  requête sans jeton (`401`).
+
 ## Suivre une livraison en temps réel
 
 `GET /delivery/deliveries/by-order/{orderId}/stream` est une réponse qui reste ouverte (SSE) : l'état actuel, puis chaque
@@ -74,9 +81,9 @@ changement. La gateway relaie chaque message dès qu'il arrive. Dans un navigate
 curl -N -i "http://localhost:8080/delivery/deliveries/by-order/$order_id/stream" -H "Authorization: Bearer $token"
 ```
 
-Tant que Delivery n'est pas déployé, la réponse est une erreur (`503`). Chaque message est un événement `tracking`, en JSON.
+Chaque message est un événement `tracking`, en JSON.
 L'appli y lit `status`, et `lastPosition` : `longitude`, `latitude` et `recordedAt`, l'heure du relevé (`null` avant la
-première position). Le contrat complet arrivera avec Delivery, dans `apis/openapi/`.
+première position). Le contrat complet : [`delivery-service.v1.json`](../../apis/openapi/delivery-service.v1.json).
 
 **Un flux silencieux n'est pas une panne.** Un livreur arrêté, dont le téléphone continue d'envoyer sa position, donne un
 message avec le même endroit et une heure plus récente. Si le téléphone n'envoie plus rien, Delivery n'écrit qu'un signe de
@@ -231,6 +238,9 @@ d'`env.example` n'y mènent pas aux programmes lancés sur le PC.
 Pour lancer la gateway avec tout GoodFood, passer plutôt par [Minikube](../../infra/minikube/README.md#ouvrir-goodfood).
 
 ### Obtenir un jeton à la main
+
+Avec GoodFood ouvert depuis Minikube, [un script](../../infra/keycloak/README.md#les-comptes-de-démonstration) rend le jeton
+en une commande. Les étapes ci-dessous passent par la page de connexion : pour la montrer, ou pour essayer la gateway seule.
 
 Il faut Keycloak et son realm `goodfood` ([`infra/keycloak`](../../infra/keycloak/README.md), GF-30) sur
 `http://localhost:8080`, et les outils `openssl`, `curl` et `jq`. Avec GoodFood ouvert depuis Minikube, cette adresse est

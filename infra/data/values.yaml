@@ -1,4 +1,4 @@
-# Valeurs par défaut du chart des bases et de RabbitMQ.
+# Valeurs par défaut du chart des bases (PostgreSQL et MongoDB), de RabbitMQ et de Redis.
 
 # Une instance PostgreSQL par ligne :
 #   <nom du Secret et du Service>: <nom de la base et du compte>
@@ -7,6 +7,7 @@ databases:
   catalog-db: catalog
   order-db: orders
   payment-db: payments
+  saga-db: sagas
 
 # Réglages communs à toutes les instances.
 postgresql:
@@ -20,6 +21,44 @@ postgresql:
     limits:
       cpu: 500m
       memory: 256Mi
+
+# La base de Delivery, seul service sur MongoDB.
+mongodb:
+  # Nom du Secret et du Service, que lit le chart de Delivery (mongodb.existingSecret).
+  name: delivery-mongodb
+  # Nom de la base et du compte.
+  database: deliveries
+  image: mongo:8.0.40
+  # Taille de son disque.
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      # MongoDB prend jusqu'à 256 Mio pour son seul cache.
+      memory: 512Mi
+
+# Le cache de Catalog. Sans disque : redémarré, il est vide.
+redis:
+  # Nom du Secret et du Service, que lit le chart de Catalog (redis.existingSecret).
+  name: catalog-redis
+  account: catalog
+  # La variante Debian : l'image Alpine a des failles corrigées ailleurs (docs/recherches/redis-cache-minikube.md).
+  image: redis:8.12.2
+  # Sous la limite de mémoire du pod : au-delà, Kubernetes l'arrêterait.
+  maxMemory: 80mb
+  # Réglages du client .NET ; délais en millisecondes. Ceux par défaut dépassent les 5 s qu'Order laisse à
+  # Catalog. Catalog les lit à son démarrage : après un changement, recréer ses pods.
+  clientOptions: abortConnect=false,connectRetry=1,connectTimeout=500,syncTimeout=250,tiebreaker=,configChannel=
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
 
 rabbitmq:
   # La version essayée. « -management » : l'image qui contient la console.
@@ -52,9 +91,11 @@ rabbitmq:
       read: '.*'
     order-service:
       secret: order-rabbitmq
-      configure: '^(goodfood\.(events|commands|dlx)|order-service\.commands(\.retry|\.dlq)?)$'
-      write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.commands(\.dlq)?)$'
-      read: '^(goodfood\.(commands|dlx)|order-service\.commands(\.retry)?)$'
+      # Deux files : les commandes de la Saga, et les événements de Payment et Delivery (D-25),
+      # d'où la lecture de goodfood.events, nécessaire pour y lier order-service.events.
+      configure: '^(goodfood\.(events|commands|dlx)|order-service\.(commands|events)(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|order-service\.(commands|events)(\.dlq)?)$'
+      read: '^(goodfood\.(events|commands|dlx)|order-service\.(commands|events)(\.retry)?)$'
     payment-service:
       secret: payment-rabbitmq
       configure: '^(goodfood\.(events|commands|dlx)|payment-service\.commands(\.retry|\.dlq)?)$'
@@ -66,3 +107,14 @@ rabbitmq:
       configure: '^(goodfood\.(events|dlx)|notification-service\.events(\.retry|\.dlq)?)$'
       write: '^(amq\.default|goodfood\.dlx|notification-service\.events(\.dlq)?)$'
       read: '^(goodfood\.(events|dlx)|notification-service\.events(\.retry)?)$'
+    # La Saga fait l'inverse d'Order : elle lit les événements et publie les commandes.
+    saga-orchestrator:
+      secret: saga-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|saga-orchestrator\.events(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(commands|dlx)|saga-orchestrator\.events(\.dlq)?)$'
+      read: '^(goodfood\.(events|dlx)|saga-orchestrator\.events(\.retry)?)$'
+    delivery-service:
+      secret: delivery-rabbitmq
+      configure: '^(goodfood\.(events|commands|dlx)|delivery-service\.commands(\.retry|\.dlq)?)$'
+      write: '^(amq\.default|goodfood\.(events|dlx)|delivery-service\.commands(\.dlq)?)$'
+      read: '^(goodfood\.(commands|dlx)|delivery-service\.commands(\.retry)?)$'

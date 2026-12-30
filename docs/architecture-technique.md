@@ -6,15 +6,16 @@ Ces composants ne sont pas comptés comme microservices métier :
 
 | Composant | Rôle | Attribution |
 |---|---|---|
-| Spring Cloud Gateway | Routage, CORS, validation des JWT, corrélation des requêtes et routage WebSocket | Développeur Spring Boot |
+| Spring Cloud Gateway | Routage, CORS, validation des JWT, corrélation des requêtes et routage du flux temps réel (SSE, [livret](livret-scrum.md), D-04) | Développeur Spring Boot |
 | Keycloak | Gestion des utilisateurs, mots de passe, rôles et tokens OIDC/JWT | Développeur Spring Boot |
 | RabbitMQ | Échanges asynchrones et commandes de la Saga | Contrats : Alexis ; installation : développeur Spring Boot ([livret](livret-scrum.md), D-06) |
 | PostgreSQL | Données relationnelles isolées logiquement par service | Installation, avec les bases de Catalog et d'Order : développeur Spring Boot (GF-65) ; remise à zéro et sauvegarde : Alexis (GF-72) |
-| MongoDB | Missions et historique des positions GPS | Avec Delivery Service ; installation : Alexis (GF-72) |
+| MongoDB | Missions et historique des positions GPS | Installation, avec Delivery Service : Lukas (GF-55) ; remise à zéro et sauvegarde : Alexis (GF-72) |
+| Redis | Cache de Catalog, vide à chaque démarrage | Installation : développeur Spring Boot (GF-105) ; code du cache : Alexis (GF-106). [Livret](livret-scrum.md), D-51 et D-54 |
 | Minikube | Cluster Kubernetes local | Développeur Spring Boot |
 | Helm | Installation reproductible dans Minikube | Développeur Spring Boot |
 | GitHub Actions | Build, tests, scans, images et déploiement local | Développeur Spring Boot |
-| Prometheus et Grafana | Métriques, dashboards et visualisation du scaling | Au premier qui a fini ses tickets, après le mobile ([livret](livret-scrum.md), D-07) |
+| Prometheus et Grafana | Métriques, alertes et visualisation du scaling, dans un seul tableau de bord ([`infra/monitoring/`](../infra/monitoring/README.md)) | Développeur Spring Boot ([livret](livret-scrum.md), D-07) |
 | Metrics Server | Mesures nécessaires au HPA Minikube | Avec l'infrastructure Minikube |
 
 ## 2. Authentification
@@ -60,7 +61,7 @@ Le développeur Spring Boot prend en charge :
 17. La Saga clôture la commande.
 ```
 
-En bonus, Notification Service envoie un e-mail par Mailjet quand la commande est créée (étape 4). Les e-mails « annulée » (étape 8) et « livrée » (étape 16) sont prévus dans GF-100.
+En bonus, Notification Service envoie un e-mail par Mailjet quand la commande est créée (étape 4), annulée (étape 8) ou livrée (étape 16). Pour l'instant, celui de l'annulation ne se déclenche pas : Order ne la publie pas encore (D-26).
 
 Le POC ne contient pas de Preparation Service. Le passage du paiement à la livraison est volontairement simplifié et devra être présenté comme une limitation du démonstrateur.
 
@@ -177,13 +178,16 @@ infra/
 ├── keycloak/
 ├── minikube/
 ├── monitoring/
+├── helm-release.sh
 └── startup-checks.sh
 
 tests/
 ├── comparisons/
 ├── integration/
 ├── end-to-end/
-└── performance/
+├── performance/
+├── resilience/
+└── demo-orders.sh
 
 .github/
 └── workflows/

@@ -28,15 +28,23 @@ public enum Fault
 
     /// <summary>Erreur passagère à chaque essai (base injoignable…).</summary>
     AlwaysFail,
+
+    /// <summary>Le traitement dure jusqu'à ce que le test retire la panne (base lente…).</summary>
+    HeldUntilRemoved,
 }
 
 /// <summary>Enveloppe le vrai traitement pour y injecter des pannes, message par message.</summary>
-public class FaultyHandler(OrderCommandHandler real, ConcurrentDictionary<Guid, Fault> faults, ConcurrentDictionary<Guid, int> calls)
-    : IOrderCommandHandler
+public class FaultyHandler(OrderMessageHandler real, ConcurrentDictionary<Guid, Fault> faults, ConcurrentDictionary<Guid, int> calls)
+    : IOrderMessageHandler
 {
     public async Task<HandlingOutcome> HandleAsync(MessageEnvelope envelope, CancellationToken cancellationToken)
     {
         calls.AddOrUpdate(envelope.EventId, 1, (_, n) => n + 1);
+        while (faults.TryGetValue(envelope.EventId, out var current) && current == Fault.HeldUntilRemoved)
+        {
+            await Task.Delay(50, cancellationToken);
+        }
+
         faults.TryGetValue(envelope.EventId, out var fault);
         if (faults.ContainsKey(envelope.EventId) && fault == Fault.AlwaysFail)
         {
@@ -81,9 +89,9 @@ public class MessagingFactory : OrderApiFactoryBase, IAsyncLifetime
         builder.UseSetting("RabbitMq:ReconnectDelayMilliseconds", "500");
         builder.ConfigureTestServices(services =>
         {
-            services.RemoveAll<IOrderCommandHandler>();
-            services.AddScoped<OrderCommandHandler>();
-            services.AddScoped<IOrderCommandHandler>(sp => new FaultyHandler(sp.GetRequiredService<OrderCommandHandler>(), Faults, Calls));
+            services.RemoveAll<IOrderMessageHandler>();
+            services.AddScoped<OrderMessageHandler>();
+            services.AddScoped<IOrderMessageHandler>(sp => new FaultyHandler(sp.GetRequiredService<OrderMessageHandler>(), Faults, Calls));
         });
     }
 
@@ -100,12 +108,28 @@ public class MessagingFactory : OrderApiFactoryBase, IAsyncLifetime
         await RabbitMqTopology.DeclareAsync(Channel, RetryDelay, CancellationToken.None);
     }
 
-    /// <summary>Connexion du test lui-même, qui joue le rôle de la Saga.</summary>
+    /// <summary>Connexion du test lui-même, qui joue le rôle de la Saga, de Payment et de Delivery.</summary>
     public IConnection Connection { get; private set; } = null!;
 
     public IChannel Channel { get; private set; } = null!;
 
     public OrderDbContext NewDbContext() => Services.CreateScope().ServiceProvider.GetRequiredService<OrderDbContext>();
+
+    /// <summary>Coupe RabbitMQ sans arrêter son conteneur, qui changerait de port en repartant.</summary>
+    public Task StopRabbitMqAsync() => RabbitMqCtlAsync("stop_app");
+
+    /// <summary>Relance RabbitMQ et attend la connexion du test, que le client rétablit seul.</summary>
+    public async Task StartRabbitMqAsync()
+    {
+        await RabbitMqCtlAsync("start_app");
+        await MessagingTests.EventuallyAsync(() => Task.FromResult(Channel.IsOpen ? "ouvert" : null), "canal du test rétabli");
+    }
+
+    private async Task RabbitMqCtlAsync(string command)
+    {
+        var result = await _rabbit.ExecAsync(["rabbitmqctl", command]);
+        Assert.True(result.ExitCode == 0, $"rabbitmqctl {command} : {result.Stderr}");
+    }
 
     async Task IAsyncLifetime.DisposeAsync()
     {
@@ -122,7 +146,7 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    private static async Task<T> EventuallyAsync<T>(Func<Task<T?>> probe, string what)
+    internal static async Task<T> EventuallyAsync<T>(Func<Task<T?>> probe, string what)
     {
         var deadline = DateTime.UtcNow + Timeout;
         while (DateTime.UtcNow < deadline)
@@ -152,15 +176,35 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
         return (await response.Content.ReadFromJsonAsync<OrderResponse>())!;
     }
 
-    private static MessageEnvelope Command(string type, Guid orderId, object payload, Guid? eventId = null, int version = 1) => new(
+    internal static MessageEnvelope Command(string type, Guid orderId, object payload, Guid? eventId = null, int version = 1) => new(
         eventId ?? Guid.NewGuid(), type, version, "saga-parcours", orderId, DateTimeOffset.UtcNow,
         JsonSerializer.SerializeToElement(payload, MessageEnvelope.Json));
 
     private Task SendAsync(MessageEnvelope envelope, string routingKey) =>
         SendRawAsync(envelope.ToUtf8Bytes(), routingKey, RabbitMqTopology.Properties(envelope));
 
-    private async Task SendRawAsync(byte[] body, string routingKey, BasicProperties properties) =>
-        await factory.Channel.BasicPublishAsync(RabbitMqTopology.CommandsExchange, routingKey, mandatory: false, properties, body);
+    private async Task SendRawAsync(byte[] body, string routingKey, BasicProperties properties, string exchange = RabbitMqTopology.CommandsExchange) =>
+        await factory.Channel.BasicPublishAsync(exchange, routingKey, mandatory: false, properties, body);
+
+    /// <summary>Publie un événement comme Payment ou Delivery : sur goodfood.events.</summary>
+    private Task PublishEventAsync(MessageEnvelope envelope, string routingKey) =>
+        SendRawAsync(envelope.ToUtf8Bytes(), routingKey, RabbitMqTopology.Properties(envelope), RabbitMqTopology.EventsExchange);
+
+    internal static MessageEnvelope PaymentAuthorized(Guid orderId) =>
+        Command("PaymentAuthorized", orderId, new { paymentId = Guid.NewGuid() });
+
+    private static MessageEnvelope DeliveryCreated(Guid orderId) =>
+        Command("DeliveryCreated", orderId, new { deliveryId = Guid.NewGuid() });
+
+    private static MessageEnvelope DeliveryPickedUp(Guid orderId) =>
+        Command("DeliveryPickedUp", orderId, new { deliveryId = Guid.NewGuid(), courierId = "livreur" });
+
+    private Task WaitForStatusAsync(Guid orderId, string status) =>
+        EventuallyAsync(async () => await StatusAsync(orderId) == status ? "ok" : null, $"commande en {status}");
+
+    /// <summary>Attend que l'événement soit traité (enregistré dans l'inbox), qu'il ait changé le statut ou non.</summary>
+    private Task WaitForProcessedAsync(Guid eventId) =>
+        EventuallyAsync(async () => await ProcessedCountAsync(eventId) == 1 ? "ok" : null, $"événement {eventId} traité");
 
     private async Task<string> StatusAsync(Guid orderId) =>
         (await factory.CreateClientFor(Alice, "CUSTOMER").GetFromJsonAsync<OrderResponse>($"/orders/{orderId}"))!.Status;
@@ -173,11 +217,12 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
 
     private static readonly ConcurrentDictionary<string, BasicGetResult> DeadLetters = new();
 
-    /// <summary>Attend qu'un message, reconnu par son message_id, arrive dans la DLQ.</summary>
-    private async Task<BasicGetResult> DeadLetterAsync(string messageId) =>
+    /// <summary>Attend qu'un message, reconnu par son message_id, arrive dans la DLQ de sa file (commandes par défaut).</summary>
+    private async Task<BasicGetResult> DeadLetterAsync(string messageId, QueueRoute? queue = null) =>
         await EventuallyAsync(async () =>
         {
-            while (await factory.Channel.BasicGetAsync(RabbitMqTopology.DeadLetterQueue, autoAck: true) is { } message)
+            var deadLetterQueue = (queue ?? RabbitMqTopology.Commands).DeadLetterQueue;
+            while (await factory.Channel.BasicGetAsync(deadLetterQueue, autoAck: true) is { } message)
             {
                 DeadLetters[message.BasicProperties.MessageId ?? Guid.NewGuid().ToString()] = message;
             }
@@ -280,6 +325,68 @@ public class MessagingTests(MessagingFactory factory) : IClassFixture<MessagingF
         await EventuallyAsync(async () => factory.Calls.TryGetValue(command.EventId, out var n) && n == 2 ? "ok" : null, "message revu");
         Assert.Equal(1, await ProcessedCountAsync(command.EventId));
         Assert.Equal("CANCELLED", await StatusAsync(order.Id));
+    }
+
+    // --- Événements de Payment et de Delivery (D-25) -----------------------------------------
+
+    [Fact]
+    public async Task Payment_and_delivery_events_move_the_order_forward_until_completion()
+    {
+        var order = await PlaceOrderAsync("parcours-suivi");
+
+        await PublishEventAsync(PaymentAuthorized(order.Id), RabbitMqTopology.PaymentAuthorizedRoutingKey);
+        await WaitForStatusAsync(order.Id, "PAID");
+
+        await PublishEventAsync(DeliveryCreated(order.Id), RabbitMqTopology.DeliveryCreatedRoutingKey);
+        await WaitForStatusAsync(order.Id, "DELIVERY_PENDING");
+
+        await PublishEventAsync(DeliveryPickedUp(order.Id), RabbitMqTopology.DeliveryPickedUpRoutingKey);
+        await WaitForStatusAsync(order.Id, "IN_DELIVERY");
+
+        await SendAsync(Command("CompleteOrder", order.Id, new { }), RabbitMqTopology.CompleteOrderRoutingKey);
+        await WaitForStatusAsync(order.Id, "DELIVERED");
+    }
+
+    [Fact]
+    public async Task A_late_event_does_not_move_the_order_back()
+    {
+        var order = await PlaceOrderAsync("parcours-retard");
+        await PublishEventAsync(DeliveryPickedUp(order.Id), RabbitMqTopology.DeliveryPickedUpRoutingKey);
+        await WaitForStatusAsync(order.Id, "IN_DELIVERY");
+
+        // PaymentAuthorized, publié avant mais reçu après : ignoré, et noté comme traité.
+        var late = PaymentAuthorized(order.Id);
+        await PublishEventAsync(late, RabbitMqTopology.PaymentAuthorizedRoutingKey);
+
+        await WaitForProcessedAsync(late.EventId);
+        Assert.Equal("IN_DELIVERY", await StatusAsync(order.Id));
+    }
+
+    [Fact]
+    public async Task An_event_for_a_cancelled_order_is_ignored()
+    {
+        var order = await PlaceOrderAsync("parcours-evenement-apres-annulation");
+        await SendAsync(Command("CancelOrder", order.Id, new { reason = "PAYMENT_TIMEOUT" }), RabbitMqTopology.CancelOrderRoutingKey);
+        await WaitForStatusAsync(order.Id, "CANCELLED");
+
+        var late = PaymentAuthorized(order.Id);
+        await PublishEventAsync(late, RabbitMqTopology.PaymentAuthorizedRoutingKey);
+
+        await WaitForProcessedAsync(late.EventId);
+        Assert.Equal("CANCELLED", await StatusAsync(order.Id));
+    }
+
+    [Fact]
+    public async Task An_event_without_its_required_fields_goes_to_the_events_dead_letter_queue()
+    {
+        var order = await PlaceOrderAsync("parcours-evenement-incomplet");
+        var incomplete = Command("DeliveryPickedUp", order.Id, new { deliveryId = Guid.NewGuid() });
+
+        await PublishEventAsync(incomplete, RabbitMqTopology.DeliveryPickedUpRoutingKey);
+
+        var dead = await DeadLetterAsync(incomplete.EventId.ToString(), RabbitMqTopology.Events);
+        Assert.Contains("champs obligatoires", Header(dead, RabbitMqTopology.ErrorHeader));
+        Assert.Equal("PENDING_PAYMENT", await StatusAsync(order.Id));
     }
 
     // --- Messages non traitables ------------------------------------------------------------

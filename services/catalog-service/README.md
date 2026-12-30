@@ -30,7 +30,7 @@ catalog-service/
 │   ├── Api/                     routes, réponses, sécurité du document OpenAPI
 │   ├── Auth/                    validation des JWT Keycloak, rôles
 │   ├── Domain/                  Restaurant, Product, MenuItem, règles des lignes de commande
-│   ├── Data/                    DbContext, seed, migrations EF Core (Data/Migrations)
+│   ├── Data/                    DbContext, seed, migrations EF Core (Data/Migrations), cache
 │   └── Observability/           métriques OpenTelemetry au format Prometheus
 └── tests/CatalogService.Tests/  tests xUnit (unitaires, API, contrat, intégration PostgreSQL)
 ```
@@ -97,6 +97,38 @@ sous `apis/openapi/`. Si l'API change, ce test échoue jusqu'à ce que le contra
 le diff du contrat apparaît alors dans la PR pour être relu. Le document n'est servi en direct
 (`/openapi/v1.json`) qu'en environnement Development.
 
+## Cache
+
+Les trois lectures (la liste des restaurants, un restaurant, sa carte) passent par
+`HybridCache` (`Data/CatalogCache.cs`, décision D-54 du [livret Scrum](../../docs/livret-scrum.md),
+GF-106). Quand cent clients ouvrent la même carte en même temps, une copie de Catalog ne lit la
+base qu'une fois. Avec Redis, cette lecture sert aussi aux autres copies.
+
+- **Adresse** : `ConnectionStrings__Redis`, prise telle quelle. Elle porte des délais courts
+  (`connectTimeout`, `syncTimeout`), voir `env.example`. **Sans elle, Catalog marche sans Redis** :
+  chaque copie garde alors les lectures dans sa propre mémoire. Au démarrage, le journal écrit
+  `Cache Redis : oui` ou `non`, pour qu'une faute dans le nom de la variable se voie.
+- **Durées** : une minute dans Redis, 5 s dans la mémoire de chaque copie. Rien dans Catalog ne
+  modifie un prix aujourd'hui (seul le seed de `migrate` écrit). Un prix changé dans la base est donc
+  servi au plus tard une minute après, et Order fige le prix qu'il lit (risque APP-2).
+  Vider une entrée (`RemoveAsync`) ne vide que Redis et la mémoire de la copie qui le fait : les
+  autres copies gardent l'ancien prix jusqu'à 5 s. Un code qui videra une entrée devra mettre cet
+  appel dans un `try`, car il lève une erreur quand Redis est arrêté.
+- **Redis en panne** : les lectures passent à la base, dans les délais de l'adresse
+  (`BacklogPolicy.FailFast`), bien avant les 5 s qu'Order laisse à Catalog. `HybridCache` écrit
+  alors une erreur dans le journal à chaque lecture, et la réponse part quand même. Redis n'est
+  pas dans `/health/ready` : sa panne retirerait toutes les copies de Catalog d'un coup.
+- **Annulation** : le `CancellationToken` de la requête n'est pas transmis à la lecture. Les
+  requêtes qui attendent la même entrée attendent la lecture de la première, faite avec son
+  `DbContext`. Si cette première requête était annulée, les autres recevraient l'erreur à sa place.
+
+Essayer sur son poste :
+
+```bash
+docker run --rm -p 6379:6379 redis:8.12.2-alpine
+# puis définir ConnectionStrings__Redis comme dans env.example
+```
+
 ## Métriques
 
 Le service publie les métriques d'OpenTelemetry au format Prometheus (décision D-15) :
@@ -132,7 +164,7 @@ Le sous-chart [`infra/helm/charts/catalog-service`](../../infra/helm/charts/cata
 déploie le service : sondes `startup`, `liveness` (`/health/live`) et `readiness`
 (`/health/ready`), ressources pour le HPA, conteneur durci, et un **Job de migration** lancé
 avant chaque installation ou mise à jour (hook Helm). La chaîne de connexion vient d'un Secret
-créé avec la base par [`infra/data`](../../infra/data/README.md#les-bases), nommé dans
+créé avec la base par [`infra/data`](../../infra/data/README.md#les-bases-postgresql), nommé dans
 `database.existingSecret`.
 
 ## Commandes
@@ -169,9 +201,9 @@ ensuite, puis applique les migrations et le seed ; le second lancement est propr
 | Groupe | Ce qu'il vérifie | Besoin |
 |---|---|---|
 | Unitaires | Règles des lignes de commande, seed, rôles Keycloak, configuration de l'authentification | — |
-| API | Routes, rôles, jetons expirés, mal signés ou d'un autre émetteur, problem+json, santé, métriques, jeton absent des logs | — |
+| API | Routes, rôles, jetons expirés, mal signés ou d'un autre émetteur, problem+json, santé, métriques, jeton absent des logs, cache en mémoire sans Redis | — |
 | Contrat | Le document OpenAPI généré est identique à celui de `apis/openapi/` | — |
-| Intégration (`Category=Integration`) | Migrations sur base vierge et relancées, contraintes PostgreSQL (prix, doublon, suppression), API sur la vraie base, service « non prêt » quand la base s'arrête | Docker (Testcontainers, `postgres:17-alpine`) |
+| Intégration (`Category=Integration`) | Migrations sur base vierge et relancées, contraintes PostgreSQL (prix, doublon, suppression), API sur la vraie base, service « non prêt » quand la base s'arrête, une lecture de la base partagée par deux copies grâce à Redis, carte servie en moins de 5 s quand Redis s'arrête | Docker (Testcontainers, `postgres:17-alpine`, `redis:8.12.2-alpine`) |
 
 En CI, les runners Ubuntu de GitHub fournissent Docker : tous les groupes tournent.
 

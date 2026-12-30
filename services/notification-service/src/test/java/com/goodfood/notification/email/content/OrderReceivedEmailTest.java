@@ -8,25 +8,20 @@ import com.goodfood.notification.events.MessageEnvelope;
 import com.goodfood.notification.events.MessageRejectedException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.thymeleaf.autoconfigure.ThymeleafAutoConfiguration;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Ce que dit l'e-mail « commande reçue », écrit à partir de l'exemple officiel du contrat. */
-@SpringJUnitConfig(OrderReceivedEmail.class)
+@SpringJUnitConfig({OrderReceivedEmail.class, EmailTemplates.class})
 @ImportAutoConfiguration(ThymeleafAutoConfiguration.class)
 class OrderReceivedEmailTest {
-
-    private static final Path PREVIEW_DIRECTORY = Path.of("target/email-preview");
 
     private final ObjectNode message = (ObjectNode) JsonMapper.shared().readTree(ORDER_PLACED_EXAMPLE);
 
@@ -39,10 +34,10 @@ class OrderReceivedEmailTest {
     void says_received_and_never_paid() throws IOException {
         String html = email.html(envelope());
 
-        writePreview(html);
+        EmailPreview.write("order-received.html", html);
         assertThat(email.subject()).isEqualTo("Votre commande GoodFood est reçue");
         assertThat(html)
-                .contains("Votre commande est reçue")
+                .contains("<title>Votre commande est reçue</title>", "Votre commande est reçue</td>")
                 .contains("GoodFood Lille Centre")
                 .contains("Commande du 18 décembre 2026, 13\u00a0h\u00a030")
                 .contains("N° 0194f3a2-5b00-7c11-8d22-4e5f6a7b8c90")
@@ -81,12 +76,5 @@ class OrderReceivedEmailTest {
 
     private MessageEnvelope envelope() {
         return MessageEnvelope.read(message.toString().getBytes(StandardCharsets.UTF_8));
-    }
-
-    /** À ouvrir dans un navigateur, et à passer dans Mailpit (README). */
-    private static void writePreview(String html) throws IOException {
-        Files.createDirectories(PREVIEW_DIRECTORY);
-        Files.writeString(PREVIEW_DIRECTORY.resolve("order-received.html"), html.replace("cid:logo", "logo.png"));
-        Files.write(PREVIEW_DIRECTORY.resolve("logo.png"), new ClassPathResource("email/logo.png").getContentAsByteArray());
     }
 }

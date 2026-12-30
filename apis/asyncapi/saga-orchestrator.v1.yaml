@@ -39,7 +39,7 @@ channels:
     description: |
       File de la Saga, liée à l'exchange goodfood.events par les routing keys order.placed,
       payment.authorized, payment.failed, delivery.created, delivery.failed et
-      delivery.completed. Erreur passagère : saga-orchestrator.events.retry. Après 3 essais ou
+      delivery.completed. Erreur passagère : saga-orchestrator.events.retry. Après 3 nouveaux essais ou
       message non traitable : saga-orchestrator.events.dlq, par l'exchange goodfood.dlx.
     messages:
       orderPlaced:

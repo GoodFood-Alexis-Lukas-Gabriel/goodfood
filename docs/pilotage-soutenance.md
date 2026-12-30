@@ -41,7 +41,7 @@ Les Epics minimales sont :
 | EP-09 Notification bonus | RabbitMQ et Mailjet | Développeur Spring Boot |
 | EP-10 Plateforme | Minikube, Helm et GitHub Actions | Développeur Spring Boot |
 | EP-11 Qualité et sécurité | Sonar, tests et scans | Responsabilité partagée |
-| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Au premier qui a fini ses tickets, après le mobile (D-07) |
+| EP-12 Observabilité | Prometheus, Grafana, HPA et charge | Développeur Spring Boot (D-07) |
 | EP-13 Démonstration | Scénarios, support et répétition | Responsabilité partagée |
 
 Sous-tâches :
@@ -279,8 +279,11 @@ Scénario nominal :
 7. montrer le GPS ;
 8. livrer la commande ;
 9. montrer la Saga terminée ;
-10. montrer Minikube, Grafana et la pipeline réussie ;
+10. montrer Minikube, [Grafana](../infra/monitoring/README.md) et la pipeline réussie ;
 11. montrer Mailjet si le bonus est disponible.
+
+Les étapes 3 et 4 se jouent aussi sans le site, dans un terminal :
+[montrer la connexion et la gateway](login-and-gateway-demo.md).
 
 Scénarios d'échec :
 
@@ -288,6 +291,10 @@ Scénarios d'échec :
 2. pipeline bloquée par un test ou un Quality Gate ;
 3. redémarrage d'un pod ;
 4. éventuelle redelivery RabbitMQ sans doublon.
+
+Les scénarios 3 et 4 se jouent avec les
+[pannes provoquées](../tests/resilience/README.md), scènes `order-pod` et
+`redelivery`, avant d'ouvrir le site.
 
 Comparaison de deux solutions techniques, en trois minutes et hors du cluster :
 RabbitMQ et Kafka reçoivent les mêmes messages de la Saga. Le déroulé, la mémoire

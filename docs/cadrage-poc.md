@@ -50,7 +50,8 @@ La démonstration doit impérativement contenir :
 | Payment Service | Exécuter un paiement avec Stripe Sandbox ou le Mock local, publier succès ou échec | PostgreSQL | Python (Django) | Lukas |
 | Delivery Service | Créer et affecter une mission, recevoir le GPS, exposer le suivi et confirmer la livraison | MongoDB | Python (Django) | Lukas |
 
-Les cinq services ci-dessus forment le cœur fonctionnel minimum.
+Les cinq services ci-dessus forment le cœur fonctionnel minimum. Catalog Service a en plus un cache Redis, dont il sait se
+passer ([livret Scrum](livret-scrum.md), D-51).
 
 La répartition entre les deux développeurs restants et leurs stacks, Python
 (Django) et ASP.NET Core/C#, est la décision D-01 du
@@ -85,7 +86,6 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 - Reservation Service ;
 - Integration Hub ;
 - service de comptabilité ;
-- Redis (A voir, si temps dispo, implementer redis);
 - ELK ;
 - aide à la décision ;
 - migration du legacy ;
@@ -97,8 +97,8 @@ Les éléments suivants restent pertinents pour l'architecture cible, mais ne se
 1. Répartition des cinq services obligatoires : décidée le 18/12/2026, et le 23/12/2026 pour la Saga (livret Scrum, D-01).
 2. Choix du runtime Jakarta EE : sans objet depuis le passage à Python (Django) (livret Scrum, D-09).
 3. Répartition des applications React Web et React Native : décidée le 23/12/2026 (livret Scrum, D-03).
-4. Technologie temps réel de Delivery Service.
-5. Provider d'itinéraire simulé.
+4. Technologie temps réel de Delivery Service : SSE, avec repli par polling, décidé le 23/12/2026 (livret Scrum, D-04).
+5. Provider d'itinéraire simulé : un trajet fixe à Lille, décidé le 23/12/2026 (livret Scrum, D-05).
 6. Responsable de RabbitMQ et des contrats AsyncAPI : décidé le 23/12/2026 (livret Scrum, D-06).
 7. Responsable de Prometheus/Grafana et du test de charge : décidé le 23/12/2026 (livret Scrum, D-07).
 8. Deuxième solution CI/CD demandée dans la consigne écrite : Jenkins, décidé le 22/12/2026 (livret Scrum, D-08).
@@ -126,7 +126,7 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 - **Clés** : celles du projet Jira `GF`, reportées ici le 13/12/2026 à la place des clés indicatives d'origine, groupées par Epic (`GF-2xx` = EP-02…).
 - **Types** : `Story` (valeur démontrable), `Task` (travail technique sans démo directe), `Spike` (décision à instruire, boîte de temps).
 - **Estimation** : en **jours-homme** (j). Valeurs initiales à re-challenger en Sprint 0 (planning poker). Total POC ≈ **130 j** pour 3 développeurs sur 5 sprints.
-- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Premier libre` = au premier qui a fini ses tickets (livret Scrum, D-03 et D-07) · `Équipe` = responsabilité partagée.
+- **Resp.** : `SB` = développeur Spring Boot (lot fixe) · `Premier libre` = au premier qui a fini ses tickets (livret Scrum, D-03) · `Équipe` = responsabilité partagée.
 - **Labels** (jeu figé) : `spring`, `django`, `dotnet`, `react`, `mobile`, `infra`.
 - **Definition of Ready / Definition of Done** : celles du [pilotage](pilotage-soutenance.md#tâche--définir-la-definition-of-done). Une Story de service ne passe à `Terminé` que si l'image Docker est construite, les probes + métriques existent et le composant se déploie dans Minikube.
 
@@ -146,10 +146,10 @@ et de l'[intégration/qualité/exploitation](qualite-exploitation.md).
 | EP-09 | Notification bonus | SB | 4,5 | 3 |
 | EP-10 | Plateforme | SB | 9 | 0 → 4 |
 | EP-11 | Qualité et sécurité | Équipe | 12,5 | 0 → 4 |
-| EP-12 | Observabilité | Premier libre | 8,5 | 3 → 4 |
+| EP-12 | Observabilité | SB | 8,5 | 3 → 4 |
 | EP-13 | Démonstration | Équipe | 5,5 | 4 |
 
-Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception : Notification (EP-09) n'attend pas GF-76, mais passe après les autres tickets du développeur Spring Boot (D-46). GF-100 attend les messages d'Order et de Delivery.
+Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception : Notification (EP-09) n'attend pas GF-76, mais passe après les autres tickets du développeur Spring Boot (D-46). GF-100 est écrit côté Notification : l'e-mail de livraison part avec Delivery, celui d'annulation partira quand Order publiera son message.
 
 ### 7.3 EP-00 — Pilotage et Scrum
 
@@ -394,7 +394,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 ### 7.15 EP-12 — Observabilité
 
 - **Objectif** : métriques par stack, dashboards Grafana lisibles en soutenance, démonstration du scaling (HPA) et de la résilience.
-- **Resp.** : Premier libre, après le mobile (§5.7) · **Dépend de** : EP-10, EP-02/EP-03.
+- **Resp.** : développeur Spring Boot (D-07) · **Dépend de** : EP-10, EP-02/EP-03.
 
 | Clé | Type | Titre | Est. (j) | Dépend de | Sprint | Labels |
 |---|---|---|---|---|---|---|
@@ -409,7 +409,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 - GF-77 — chaque service expose ses métriques (latence, requêtes, erreurs) au format Prometheus ; scrape configuré.
 - GF-78 — Prometheus et Grafana déployés dans Minikube ; datasource Prometheus branchée ; accès documenté.
 - GF-79 — dashboards : requêtes/erreurs/latences, pods et leur consommation, métier (commandes, paiements, livraisons) ; un tableau de bord unique lisible pendant la soutenance.
-- GF-80 — Metrics Server installé ; cible = Catalog **ou** Order Service ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
+- GF-80 — Metrics Server installé ; cible = Catalog Service (D-50) ; requests/limits CPU/mémoire définis ; HPA configuré ; script de charge sous `tests/performance/` ; passage d'un pod à plusieurs **puis** retour au minimum démontré ; captures conservées en secours.
 - GF-81 — redémarrage d'un pod en plein flux → reprise Kubernetes vérifiée ; redelivery RabbitMQ observée ; idempotence empêche le doublon ; limites du POC documentées. Keycloak arrêté : un jeton déjà émis passe, une nouvelle connexion reçoit `503` ; pod de la gateway supprimé : Kubernetes le relance et le service revient (ISOL-5) ; de l'extérieur du cluster, seule la gateway répond (RES-1).
 
 ### 7.16 EP-13 — Démonstration
@@ -443,4 +443,4 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 
 ### 7.18 Hors POC (label `hors-poc`)
 
-À créer en Jira uniquement pour tracer la cible et les écarts (§4) : Customer Service, Restaurant Service, Local Assortment Service, Preparation Service, Complaint Service, Supplier Service, Reservation Service, Integration Hub, comptabilité, Redis, ELK, aide à la décision, migration du legacy, fournisseur cloud, HA multi-cluster.
+À créer en Jira uniquement pour tracer la cible et les écarts (§4) : Customer Service, Restaurant Service, Local Assortment Service, Preparation Service, Complaint Service, Supplier Service, Reservation Service, Integration Hub, comptabilité, ELK, aide à la décision, migration du legacy, fournisseur cloud, HA multi-cluster.

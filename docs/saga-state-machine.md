@@ -64,10 +64,10 @@ Les délais sont dans la configuration (`Saga__StepTimeout`, `Saga__MaxAttempts`
   `eventId`. Payment et Delivery reconnaissent le doublon (idempotence) : un essai de trop ne
   crée ni un second paiement ni une seconde livraison.
 
-## Ce qui n'est pas encore là
+## Où en est la Saga
 
-- La Saga n'écoute pas encore RabbitMQ, et n'envoie rien. Elle calcule les commandes à envoyer
-  (`SagaStep.Commands`) ; leur envoi par une outbox, l'écoute de `saga-orchestrator.events` et le
-  relevé des délais dépassés arrivent avec GF-42.
-- L'idempotence à la réception (inbox) et deux pods qui traitent la même Saga en même temps :
-  GF-43.
+- L'écoute de RabbitMQ, l'envoi par une outbox et le relevé des délais (GF-42), l'inbox, le
+  redémarrage d'un pod et deux pods en même temps (GF-43) sont faits : voir la section
+  « Messagerie » du [README de la Saga](../services/saga-orchestrator/README.md).
+- L'image Docker, les métriques et le sous-chart Helm sont faits (GF-44). Elle s'installe dans
+  Minikube avec les autres services ([`infra/minikube/`](../infra/minikube/README.md)).

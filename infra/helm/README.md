@@ -11,27 +11,37 @@ Charts Helm (umbrella + sous-charts par service).
 | [`charts/catalog-service`](charts/catalog-service) | Catalog Service (ASP.NET Core) | GF-36 |
 | [`charts/order-service`](charts/order-service) | Order Service (ASP.NET Core) | GF-40 |
 | [`charts/payment-service`](charts/payment-service) | Payment Service (Django) | GF-49 |
+| [`charts/delivery-service`](charts/delivery-service) | Delivery Service (Django) | GF-55 |
 | [`charts/keycloak`](charts/keycloak) | Keycloak, le serveur de connexion ([infra/keycloak](../keycloak/README.md)) | GF-30 |
 | [`charts/spring-cloud-gateway`](charts/spring-cloud-gateway) | Gateway (Spring Boot) | GF-29 |
 | [`charts/notification-service`](charts/notification-service) | Notification Service (Spring Boot), un bonus | GF-63 |
+| [`charts/saga-orchestrator`](charts/saga-orchestrator) | Saga (ASP.NET Core) | GF-44 |
 
 Le chart umbrella (`Chart.yaml` de ce dossier, GF-65) installe tous les sous-charts de `charts/`.
-`infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ et les Secrets
+`infra/minikube/deploy-goodfood.sh` le déploie, avec les bases, RabbitMQ, Redis et les Secrets
 (`infra/data`) : voir [infra/minikube/README.md](../minikube/README.md).
 
 ### catalog-service
 
 Prérequis : un Secret qui contient la chaîne de connexion PostgreSQL, créé avec la base par
-[`infra/data`](../data/README.md#les-bases).
+[`infra/data`](../data/README.md#les-bases-postgresql).
 Son nom et sa clé sont dans `database.existingSecret` et `database.connectionStringKey`
 (par défaut `catalog-db` et `connection-string`). Sans valeur, le rendu échoue avec un message
 explicite.
+
+Facultatif : le Secret `catalog-redis` (`redis.existingSecret`), avec l'adresse du cache, créé avec Redis par
+[`infra/data`](../data/README.md#redis-le-cache-de-catalog). S'il n'existe pas, Catalog démarre et marche sans
+Redis. Pour s'en passer exprès, donner le nom d'un Secret qui n'existe pas : ajouter
+`--set catalog-service.redis.existingSecret=aucun` à la commande du [déploiement](../minikube/README.md#déployer).
 
 Le chart déploie :
 
 - un `Deployment` : sondes `startup`, `liveness` (`/health/live`) et `readiness`
   (`/health/ready`), requêtes et limites de ressources (nécessaires au HPA), conteneur
   non-root en lecture seule ;
+- un `HorizontalPodAutoscaler`, qui règle seul le nombre de copies d'après le processeur (décision D-50
+  du [livret](../../docs/livret-scrum.md)). Ses valeurs sont sous `autoscaling` ; `replicaCount` n'existe
+  plus. Pour figer le nombre de copies : le même minimum et maximum ;
 - un `Service` qui n'expose que le port de l'API (8080) ; le port de gestion (8081, `/metrics`)
   n'est lu que par Prometheus, sur le pod (annotations `prometheus.io/*`) ;
 - un `Job` de migration (hook `pre-install,pre-upgrade`) qui lance `migrate` une seule fois
@@ -66,8 +76,11 @@ helm template order charts/order-service
 Même structure qu'`order-service`, sans base, sans RabbitMQ et sans `Job` de migration. La gateway ne lit
 aucun Secret. Ce qui change :
 
-- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant : la
-  [commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) le nomme ainsi ;
+- le nombre de copies se règle seul, comme pour `catalog-service` ;
+- son `Service` s'appelle `spring-cloud-gateway`, sans le nom de la release devant :
+  `deploy-goodfood.sh` le cherche sous ce nom. Il est du type `LoadBalancer`, le seul que
+  [la commande qui ouvre GoodFood](../minikube/README.md#ouvrir-goodfood) sait ouvrir, et son port est
+  celui de l'adresse publique ;
 - l'adresse publique et celle du site web viennent de `global`, dans [`values.yaml`](values.yaml). Sans
   elles, le rendu s'arrête avec un message qui dit laquelle donner ;
 - les adresses des cinq services se déduisent du nom de la release. Un service pas encore installé ne
@@ -91,8 +104,8 @@ RabbitMQ. Ce qui change par rapport aux autres :
 
 Deux Secrets, créés hors Git :
 
-- `notification-rabbitmq` (`rabbitmq.existingSecret`), l'adresse de RabbitMQ. Le chart des bases le crée, avec le
-  compte du service ;
+- `notification-rabbitmq` (`rabbitmq.existingSecret`), l'adresse de RabbitMQ. Le chart
+  [`infra/data`](../data/README.md) le crée, avec le compte du service ;
 - `notification-mailjet` (`email.existingSecret`), lu seulement quand `email.provider` vaut `mailjet`. Par défaut,
   `mock` : aucun e-mail ne part. Comment le créer :
   [Envoyer de vrais e-mails](../minikube/README.md#envoyer-de-vrais-e-mails).
@@ -100,4 +113,28 @@ Deux Secrets, créés hors Git :
 ```bash
 helm lint --strict charts/notification-service
 helm template notification charts/notification-service
+```
+
+### saga-orchestrator
+
+Même structure que `catalog-service` : `Deployment` (sondes, ressources, conteneur durci) et
+`Job` de migration en hook `pre-install,pre-upgrade`. **Pas de `Service`** : la Saga n'a pas
+d'API ; kubelet (sondes, port 8080) et Prometheus (`/metrics`, port 8081) joignent le pod.
+
+Prérequis, créés hors Git :
+- le Secret `saga-db` (`database.existingSecret`), avec la chaîne de connexion PostgreSQL ;
+- le Secret `saga-rabbitmq` (`rabbitmq.existingSecret`), avec l'adresse `amqp://` du broker.
+  `rabbitmq.enabled: false` le rend inutile : la Saga démarre alors sans broker, et ses
+  commandes attendent dans l'outbox.
+
+Le chart [`infra/data`](../data/README.md) les crée, avec la base `sagas` et le compte
+RabbitMQ `saga-orchestrator`.
+
+Les délais (`saga.stepTimeout`, `saga.maxAttempts`, `saga.deliveryTimeout`,
+`saga.deadlineCheckInterval`) ne sont transmis que s'ils sont renseignés : vides, ce sont les
+valeurs par défaut du service (`SagaTimeouts`) qui s'appliquent, sans copie dans le chart.
+
+```bash
+helm lint --strict charts/saga-orchestrator
+helm template saga charts/saga-orchestrator
 ```

@@ -95,7 +95,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur et aucun double paiement sous charge (bloquant) ; latence suivie, seuil fixé après une première mesure ; démonstration du HPA | Après déploiement ; charge complète à la demande |
+| APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur, aucun double paiement et 95 % des réponses en une seconde au plus (bloquant) ; démonstration du HPA | Après déploiement ; charge complète à la demande |
 | APP-7 | Parcours complet cassé alors que chaque service est vert | 2×3 | Bout en bout sur Minikube : parcours nominal (commande, paiement, livraison, clôture) et parcours d'échec critiques (paiement refusé, double clic sur « Valider »). Parcours de commande sur les moteurs de Chrome et de Safari. Côté livreur, le même parcours passe par l'appli mobile, sur un émulateur : connexion, acceptation, récupération, positions, confirmation de livraison | Après déploiement |
 | APP-10 | Un client ne peut pas commander au clavier ou avec un lecteur d'écran | 2×2 | Contrôle automatique de l'accessibilité des composants et des pages du parcours de commande (critère de GF-57) | PR |
 | APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les actions faites hors réseau sont gardées puis envoyées au retour, chacune avec sa clé d'idempotence. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR, après déploiement |
@@ -123,7 +123,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 | ISOL-1 | Un service mal réglé se sert de la base d'un autre : il la lit ou la modifie | 1×1 | Après déploiement : le compte de base de chaque service est refusé sur les bases des autres (un compte par service, §1 de [qualite-exploitation](qualite-exploitation.md)) | Après déploiement |
 | ISOL-3 | Un service reçoit les secrets d'un autre (par exemple la clé Stripe hors de Payment) | 2×2 | Contrôle du rendu des charts Helm : chaque pod ne monte que ses propres secrets | PR |
 | ISOL-4 | Un service en panne ou surchargé entraîne les autres | 2×2 | Contrôle des charts : chaque pod a des limites de processeur et de mémoire. Après déploiement : Notification arrêtée, les commandes continuent | PR, après déploiement |
-| ISOL-5 | Keycloak, une base ou la gateway tombent | 2×3 | Après déploiement. Keycloak arrêté : les jetons déjà émis restent acceptés jusqu'à leur expiration (clés de signature gardées en cache), une nouvelle connexion est refusée avec un message clair, aucune commande en cours n'est perdue. Base d'Order arrêtée : Order répond 503 et sort du trafic par sa sonde, les autres services continuent, les messages attendent dans RabbitMQ et sont traités au retour. Le pod de la gateway tué : Kubernetes le relance et le service revient ; pendant le redémarrage tout est coupé, limite acceptée le 18/12. Sous charge, le HPA de la gateway ajoute un pod (voir §10) | Après déploiement |
+| ISOL-5 | Keycloak, une base ou la gateway tombent | 2×3 | Après déploiement. Keycloak arrêté : les jetons déjà émis restent acceptés jusqu'à leur expiration (clés de signature gardées en cache), une nouvelle connexion est refusée avec un message clair, aucune commande en cours n'est perdue. Base d'Order arrêtée : Order répond 503 et sort du trafic par sa sonde, les autres services continuent, les messages attendent dans RabbitMQ et sont traités au retour. Redis arrêté : Catalog et Order répondent toujours (GF-106). Le pod de la gateway tué : Kubernetes le relance et le service revient ; pendant le redémarrage tout est coupé, limite acceptée le 18/12. Sous charge, le HPA de la gateway ajoute un pod (voir §10) | Après déploiement |
 
 ### 3.4 Réseau
 
@@ -137,8 +137,8 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
-| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI (la vraie barrière) : les nouveaux commits à chaque PR et à chaque push, tout l'historique le lundi et à la main. En cas de fuite : [le secret est changé](../infra/minikube/README.md#si-un-secret-a-fuité) | Avant le commit, PR |
-| DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de chaque image après sa construction, mises à jour de Dependabot | PR, après déploiement, chaque semaine |
+| DEV-1 | Un secret ou un fichier `.env` commité | 2×3 | Recherche de secrets avant le commit (hook, pour le confort, contournable) et dans la CI (la vraie barrière) : tout l'historique du commit contrôlé à chaque PR et à chaque push, celui de toutes les branches le lundi et à la main. En cas de fuite : [le secret est changé](../infra/minikube/README.md#si-un-secret-a-fuité) | Avant le commit, PR |
+| DEV-2 | Une dépendance ou une image vulnérable | 3×2 | Scan des dépendances et de la configuration (échec sur les failles critiques et hautes), scan de l'image de chaque module, mises à jour de Dependabot. Les [images prises toutes faites](ci-cd.md#images-prises-toutes-faites) ne sont pas scannées : DL-54 du [livret](livret-scrum.md) | PR, après déploiement, chaque semaine |
 | DEV-3 | Une action de CI tierce modifiée par son auteur | 1×3 | Chaque action, et celles qu'elle appelle, est figée sur un commit par le fichier de verrouillage, que GitHub applique au lancement. Vérifié avant le commit (hook, pour le confort, contournable) et à chaque PR, en ligne, par `verify-actions-lockfile.yml` (la vraie barrière) | Avant le commit, PR |
 | DEV-4 | Réglages du dépôt affaiblis sur la recette : branche `dev` non protégée, `ci-gate` non obligatoire sur `dev` | 1×1 | Contrôle des réglages par l'API GitHub ; un écart ouvre une alerte | Chaque semaine |
 | DEV-5 | Une mise à jour casse la recette, qui garde ses données (migration de base) | 2×1 | Après déploiement : mise à jour depuis la version précédente, sur une base qui contient déjà ses données, en plus du déploiement sur un Minikube vierge | Après déploiement |
@@ -240,8 +240,9 @@ flowchart LR
 **Pannes provoquées après le déploiement** : un pod de la Saga tué, un pod
 d'Order tué juste après une création (APP-12), RabbitMQ arrêté puis relancé,
 Payment qui répond lentement, Delivery arrêté (APP-11), Keycloak arrêté, la base
-d'Order arrêtée, un pod de la gateway tué (ISOL-5), Notification arrêtée. Après
-chaque panne, chaque commande finit dans un état connu (livrée, annulée ou
+d'Order arrêtée, un pod de la gateway tué (ISOL-5), Notification arrêtée, Redis
+arrêté : Catalog et Order répondent toujours (GF-106). Après chaque panne,
+chaque commande finit dans un état connu (livrée, annulée ou
 `MANUAL_INTERVENTION`), sans double paiement, et chaque commande en
 `MANUAL_INTERVENTION` a déclenché son alerte (OBS-1).
 
@@ -268,7 +269,7 @@ instable se corrige en priorité, il ne passe pas en non bloquant.
 |---|---|---|
 | PR | Rapports des tests unitaires, d'intégration et de contrat ; résultat du Quality Gate ; résultats des scans | Joints au run de la CI ; Quality Gate sur SonarQube Cloud |
 | Après déploiement | Rapport du bout en bout (capture ou vidéo de chaque échec) ; état final de chaque commande après chaque panne provoquée ; alertes reçues ; rapport du scan d'API ZAP | Joints au run de `cd.yml` |
-| Charge et HPA | Rapport de charge ; nombre de pods avant, pendant et après le pic ; tableau de bord | Joints au run, captures gardées pour la soutenance |
+| Charge et HPA | Rapport de charge ; paiement de chaque commande ; nombre de pods avant, pendant et après le pic ; tableau de bord | Joints au run, captures gardées pour la soutenance |
 | Chaîne bloquée | Un run rouge pour chaque scénario de `demo-failure.yml` : test qui échoue, Quality Gate, dépendance vulnérable, secret détecté, déploiement raté | Historique des runs |
 | Chaque nuit, chaque semaine | Score de mutation ; résultat du contrôle des réglages | Joints au run |
 
@@ -322,7 +323,7 @@ sont listés à part, dans le second tableau.
 | Trafic non chiffré entre les pods | Le cluster tourne sur un poste local ; l'entrée par la gateway reste le seul point exposé (RES-1) | Un déploiement hors poste local |
 | Pas de test d'intrusion complet, seulement le scan d'API ZAP, qui ne voit que les routes et les paramètres déclarés dans les contrats OpenAPI (RES-4) | Les risques de §3.2 à §3.4 sont déjà testés un par un | Une mise en production |
 | Textes des messages d'erreur et mise en page | Fragiles, ils ne protègent aucune règle métier | — |
-| Latence non bloquante tant qu'il n'y a pas de mesure de départ (APP-6) | Un seuil inventé ne prouve rien | La première mesure sur Minikube |
+| Pas de limite de temps de réponse pour la charge réduite, après un déploiement (APP-6) | Quand cette charge a été écrite, une seule mesure existait sur les machines de GitHub, et une limite inventée ne prouve rien. Il y en a 29 au 28/12 : 95 % des réponses en 389 ms au plus ([mesures](recherches/load-testing-tools.md#essais-26122026-clusters-jetables-de-4-cpu-et-6-144-mio-sous-linux)). L'essai complet, lui, a la sienne depuis sa première mesure (D-52 du [livret](livret-scrum.md)) | La limite se choisit maintenant : elle est à décider |
 | Stripe en production : aucun test avec un compte réel | Le sandbox Stripe suffit pour le POC et il est testé (APP-17) ; un test court avec le compte réel suffira au passage en production (risque accepté le 17/12) | Passage en production |
 | Litiges, remboursements hors Saga | Hors du périmètre du POC ([cadrage](cadrage-poc.md)) | Passage en production |
 
@@ -342,7 +343,7 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 | Une cliente débitée dont la livraison n'a pas pu être créée attend d'être remboursée à la main, sans être prévenue (partie d'APP-11, acceptée le 23/12) | Le cadrage (GF-42) et l'[architecture](architecture-technique.md) (§4) demandent une intervention manuelle, pas un remboursement automatique (D-23 et D-24 du [livret](livret-scrum.md#5-décisions-déquipe)) | Le remboursement automatique (GF-104), à avancer si Delivery refuse des adresses hors zone |
 | Le livreur confirme la livraison sans être à l'adresse | Le cadrage demande un bouton de confirmation de livraison (GF-59), sans preuve de livraison | Passage en production |
 | La cliente annule sa commande après le prélèvement | Le parcours minimal ([architecture](architecture-technique.md), §3) n'a pas d'annulation par la cliente | Une annulation ajoutée au parcours |
-| Positions GPS gardées sans limite de durée, ou encore envoyées après la fin de la mission | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe ni durée de conservation ni arrêt de la collecte. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
+| Positions GPS gardées sans limite de durée | Le cadrage demande l'heure, le livreur et l'historique de chaque position, et l'envoi réservé au livreur de la mission (GF-52, testé par AUTH-2) ; il ne fixe pas de durée de conservation. Une position envoyée après la fin de la mission est refusée. Les données sont celles de la démonstration, recréées à chaque environnement (GF-72) | Passage en production avec de vrais livreurs |
 | Prix, devise ou TVA propres à chaque pays (France, Belgique, Luxembourg) | Un seul catalogue de démonstration préchargé (§3.1) | Plusieurs pays servis |
 | Un compte créé par inscription reçoit un rôle de trop (ancien AUTH-3) | Pas d'inscription : les comptes sont ceux du realm de démonstration (`demo-client`, `demo-livreur`, `demo-admin`, GF-30), et Customer Service est hors POC (§4) | Une inscription ouverte aux clients |
 | Un service compromis publie dans la file d'un autre, reçoit une copie de ses commandes, ou supprime un échange commun (partie retirée d'ISOL-1) | Le cadrage demande un compte par service pour PostgreSQL seulement (GF-72). RabbitMQ a quand même un compte par service, limité à ses files et aux échanges communs (GF-65, D-37) ; l'échange par défaut laisse encore publier dans toute file, le droit de lire `goodfood.commands` laisse recevoir une copie des commandes d'un autre, et le droit de créer un échange laisse aussi le supprimer | Passage en production |
@@ -371,8 +372,9 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   - APP-14 : un délai par étape de la Saga ;
   - ISOL-5 : un HPA sur la gateway, qui démarre avec un pod et en ajoute quand
     la charge monte (décision du 18/12) ; le cadrage ne vise le HPA que sur
-    Catalog ou Order (GF-80) ;
-  - OBS-1 : des alertes, que la conception ne prévoit pas encore ;
+    Catalog (GF-80, choisi le 26/12 : D-50) ;
+  - OBS-1 : des alertes, faites depuis : quatre, sur le tableau de Grafana
+    ([livret](livret-scrum.md#5-décisions-déquipe), D-53) ;
   - DEV-5 : la recette garde ses données d'une version à l'autre, pour y jouer
     chaque migration sur une base remplie ;
   - APP-17 (décision du 18/12) : des webhooks Stripe, testés contre un sandbox
@@ -385,19 +387,45 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
     l'[architecture](architecture-technique.md) ;
   - RES-4 : le scan d'API ZAP après déploiement (décision du 18/12), un outil
     que GF-75 ne liste pas. Il demande les contrats OpenAPI de GF-71
-    (`apis/openapi/` n'a encore que celui de Catalog) et un jeton de `demo-client`,
-    demandé à Keycloak par le job, qui ne doit apparaître ni dans les logs ni
-    dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
+    (`apis/openapi/` a ceux de Catalog, d'Order, de Payment et de Delivery) et un
+    jeton de `demo-client`, demandé à Keycloak par le job, qui ne
+    doit apparaître ni dans les logs ni dans le rapport (AUTH-4 ; ce que le rapport garde des requêtes est à
     vérifier au premier essai). Il crée de vraies commandes : il tourne avec le
     Mock de paiement, jamais avec le sandbox Stripe.
-- `ci.yml` reconnaît les modules Python/Django (GF-87), mais aucun n'existe
-  encore : cette partie de la CI n'a pas encore tourné sur GitHub.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
-- `tests/integration`, `tests/end-to-end` et `tests/performance` ne contiennent
-  encore qu'un README, et seul Catalog a du code. Ses tests couvrent pour lui
-  AUTH-1 et la partie « rôle » d'AUTH-2 ; aucun autre test de service de ce
-  document n'existe encore.
+- Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) passe par
+  l'API, pas par les écrans. Il joue le parcours nominal, de la connexion à la
+  remise du repas et à la clôture de la Saga, et le parcours du paiement refusé,
+  qui annule la commande. Le double clic est joué par la charge réduite. Il manque
+  le passage par les écrans du site, sur les moteurs de Chrome et de Safari, et
+  l'appli mobile du livreur. Pour OBS-3, il retrouve la commande dans les journaux
+  de la gateway et des cinq services qui la traitent, pas dans celui de Catalog, qui
+  n'écrit pas encore le `correlationId`. Sa preuve est le journal de l'étape : sans
+  écran, il n'y a ni capture ni vidéo d'un échec.
+- Les [pannes provoquées](../tests/resilience/README.md) (§7) ne sont jouées qu'en
+  partie. Ce qui est contrôlé après chaque déploiement :
+  - APP-3, en partie : la Saga est tuée au milieu d'une commande, qui est payée une
+    seule fois. L'état final n'est pas contrôlé, car personne n'y joue le livreur
+    (DL-55 du [livret](livret-scrum.md)) ;
+  - Order tué pendant que des commandes arrivent, et RabbitMQ arrêté puis relancé :
+    aucune commande n'est perdue ni doublée, et toutes sont payées ;
+  - ISOL-5, en partie : Keycloak arrêté, la gateway tuée ;
+  - RES-1 : de l'extérieur du cluster, seule la gateway répond.
+
+  Il reste Delivery arrêté (APP-11), la base d'Order ou Redis arrêtés (ISOL-5),
+  Notification arrêtée (ISOL-4), Payment qui répond lentement, et les alertes
+  (OBS-1). APP-12 n'est pas prouvé non plus à cet étage : l'essai contrôle
+  qu'Order n'oublie aucun message, sans garantir que l'arrêt tombe entre
+  l'écriture et l'envoi. La preuve est le journal de l'étape.
+- **L'ordre des tests après le déploiement** n'est pas celui du schéma du §7, où la
+  charge réduite vient en dernier. `cd.yml` joue la charge d'abord, puis le
+  parcours, puis les pannes. La charge contrôle qu'aucune requête n'échoue juste
+  après un déploiement : elle doit donc passer la première. Les pannes recréent les
+  pods : elles passent après les deux autres.
+- `tests/integration` ne contient encore qu'un README.
+  Chaque service qui a du code a ses tests, mais seuls ceux de Catalog sont
+  rattachés aux cas de ce document : AUTH-1 et la partie « rôle » d'AUTH-2.
 
 ## Annexe : justification des cotes
 
@@ -562,11 +590,10 @@ les 17 et 18/12, du score le plus haut au plus bas.
 - Cas : Léa change l'identifiant de commande dans l'abonnement du canal temps
   réel et voit le livreur de Marc approcher de chez lui ; ou son jeton expire
   pendant le suivi et la connexion reste ouverte.
-- Probabilité 1 : la gateway, qui route le WebSocket (architecture §1), refuse
+- Probabilité 1 : la gateway, qui route le flux SSE (architecture §1), refuse
   d'office une connexion sans jeton une fois réglée. Changer l'abonnement d'un
   canal temps réel demande bien plus qu'un numéro dans une URL (AUTH-2) :
-  quasi aucun utilisateur n'y pensera. La technologie temps réel reste à
-  choisir.
+  quasi aucun utilisateur n'y pensera.
 - Impact 2 : une seule livraison vue par une autre personne, vite réglé, comme
   AUTH-2 ; le jeton expiré ne montre que sa propre livraison (impact 1). Il
   monterait à 3 si le canal diffusait toutes les positions à tous les abonnés.
@@ -619,16 +646,17 @@ les 17 et 18/12, du score le plus haut au plus bas.
 **DEV-3, action de CI tierce modifiée par son auteur : 1×3**
 - Cas : une action de `ci.yml` est piratée chez son auteur, qui déplace le tag
   `v4` vers du code malveillant ; au run suivant, ce code lit les secrets du
-  job (`SONAR_TOKEN`, licence Gitleaks, clé du sandbox Stripe de la CI).
+  job (`SONAR_TOKEN`, clé du sandbox Stripe de la CI).
 - Probabilité 1 : c'est déjà arrivé à des actions connues, mais il faudrait que
   ça tombe sur une des quelques actions utilisées, pendant le mois du projet.
 - Impact 3 : secrets fuités, et code étranger qui tourne avec les droits du
   dépôt.
 
 **APP-6, pic de charge : 3×2**
-- Cas : un vendredi à 12 h, le HPA d'Order est mal réglé (limites de processeur
-  trop hautes) et ne passe jamais à deux pods ; la page de commande répond en
-  8 secondes et quelques commandes échouent sur un délai dépassé.
+- Cas : un vendredi à 12 h, le HPA de Catalog est mal réglé (limites de
+  processeur trop hautes) et ne passe jamais à deux pods ; la carte s'affiche en
+  8 secondes, et quelques commandes échouent sur un délai dépassé, car Order
+  demande les prix à Catalog (D-17).
 - Probabilité 3 : le pic revient chaque jour, midi et soir ; le cas d'étude dit
   que l'ancienne appli ne les tient pas. Un HPA jamais essayé sous charge sera
   probablement mal réglé dès le premier mois.
@@ -896,7 +924,7 @@ les 17 et 18/12, du score le plus haut au plus bas.
   bloqué mais vivant arrivera quelques fois.
 - Impact 2 : la commande n'est pas créée, personne n'est débité ; le client
   réessaie et tombe souvent sur l'autre pod. On répare en relançant le pod. Un
-  service à un seul pod (le HPA ne vise que la gateway et Catalog ou Order) donnerait 3 :
+  service à un seul pod (le HPA ne vise que la gateway et Catalog) donnerait 3 :
   sans sonde de vie, son étape s'arrête jusqu'à ce que quelqu'un le voie.
 - Métriques absentes pendant la démonstration : 2×1 si on les cotait seules.
   Chacun des cinq services expose ses métriques lui-même, et leur absence gêne
