@@ -139,7 +139,7 @@ Fonctions minimales :
 - confirmation de récupération ;
 - confirmation de livraison.
 
-Une simple page responsive ne doit pas être considérée comme suffisante sans validation de l'intervenant. L'application est donc installée sur le téléphone : une appli Android, faite avec Capacitor et React ([livret Scrum](livret-scrum.md), D-60). Ce choix reste à faire valider par l'intervenant.
+Une simple page responsive ne doit pas être considérée comme suffisante sans validation de l'intervenant. L'application est donc installée sur le téléphone : une appli Android, faite avec Capacitor et React ([livret Scrum](livret-scrum.md), D-60). L'intervenant a donné son accord (31/12/2026).
 
 ## 7. Organisation du repository
 

@@ -78,7 +78,7 @@ Dès que Delivery a une mission pour la commande, la page `/commandes/:id` ouvre
   plus tard.
 - **Limite** : six pages de suivi ouvertes dans le même navigateur bloquent toutes les autres requêtes du site (DL-64).
 
-Tant que l'appli du livreur n'existe pas, une commande de Delivery
+Le livreur avance avec [son appli](../courier-mobile/README.md). Sans elle, une commande de Delivery
 [fait avancer le livreur](../../services/delivery-service/README.md#trajet-de-démonstration).
 
 Le trajet est écrit dans Delivery. S'il change, revoir le cadre et la partie à garder visible dans

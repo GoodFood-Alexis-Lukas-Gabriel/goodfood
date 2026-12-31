@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test'
 
 /**
- * Le livreur de démonstration, joué par l'API de Delivery : son appli mobile n'existe pas encore. Les mêmes appels sont
+ * Le livreur de démonstration, joué par l'API de Delivery, et pas encore par les écrans de son appli (GF-60). Les mêmes appels sont
  * dans tests/end-to-end/run.sh (dette DL-62 du livret).
  */
 

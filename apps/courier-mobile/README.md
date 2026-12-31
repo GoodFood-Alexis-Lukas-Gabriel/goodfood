@@ -1,7 +1,114 @@
 # courier-mobile
 
-Application mobile du livreur (missions, itinéraire, GPS, confirmation) : une appli Android, faite avec Capacitor et React. Pourquoi : [livret Scrum](../../docs/livret-scrum.md), D-60. Ce qu'elle doit respecter : [recherche](../../docs/recherches/mobile-app-stack.md).
+L'appli Android du livreur : connexion, courses proposées, trajet, position GPS, récupération et remise du repas.
+Stack : **Capacitor 8 et React**, avec les outils du [site client](../customer-web/README.md) (Vite, TypeScript, Vitest) et
+la même connexion par Keycloak (décision D-60 du [livret Scrum](../../docs/livret-scrum.md)).
 
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 
-> Squelette créé pour le POC (cf. [organisation du repository](../../docs/architecture-technique.md#7-organisation-du-repository)). À compléter par l'équipe.
+> **État** : tout le parcours, de la connexion à la remise du repas (GF-59). `npm test` joue ce parcours et contrôle
+> l'accessibilité des écrans, à chaque PR. La CI ne construit pas encore l'appli Android elle-même (GF-60).
+
+## Organisation
+
+```text
+courier-mobile/
+├── package.json             dépendances et commandes (détecté par la CI)
+├── .nvmrc                   version de Node, lue par la CI
+├── capacitor.config.json    réglages de Capacitor : requêtes, journal
+├── index.html               page unique, où React s'affiche
+├── android/                 le projet Android
+├── scripts/                 le téléphone simulé qui suit le trajet de Lille
+└── src/
+    ├── main.tsx             démarrage : routeur, connexion, courses
+    ├── App.tsx              les écrans et leurs adresses
+    ├── config.ts            adresse de GoodFood
+    ├── auth/                connexion Keycloak, jeton et son renouvellement
+    ├── api/                 appels à la gateway
+    ├── missions/            les courses : liste, étapes, boutons
+    ├── position/            écoute du GPS et envoi à Delivery
+    ├── map/                 la carte du trajet
+    ├── pages/               connexion, et compte qui n'est pas livreur
+    └── components/          icônes, messages, menu de profil, chargement
+```
+
+Les tests sont à côté du code qu'ils vérifient. `src/test/` leur donne un faux GoodFood.
+
+`android/` a été créé par Capacitor (`npx cap add android`), puis changé à la main : autorisations de position, retour de
+connexion, HTTP permis pour `localhost` seulement, écran gardé allumé, icône. Capacitor y recopie l'appli construite à
+chaque lancement : ces copies ne sont pas dans Git.
+
+## Le parcours
+
+| Étape | Écran | Appel à [Delivery](../../services/delivery-service/README.md) |
+|---|---|---|
+| Se connecter | `LoginPage`, puis Keycloak dans le navigateur du téléphone | |
+| Voir les courses proposées et les siennes | `MissionsPage`, relue toutes les 5 secondes | `available`, `mine` |
+| Accepter | `MissionOffer` | `accept` |
+| Aller au restaurant, récupérer le repas | `MissionInProgress` | `route`, `positions`, `pickup` |
+| Aller chez le client, remettre le repas | `MissionInProgress` | `positions`, `complete` |
+| Course finie | `MissionDelivered` | |
+
+Un compte qui n'est pas livreur arrive sur `NotCourierPage`.
+
+## La position
+
+- **Quand** : dès qu'une course est acceptée, jusqu'à la remise, toutes les 5 secondes. L'heure envoyée est celle du relevé
+  GPS : le badge « En direct » du client dit donc la vérité (décision D-49).
+- **Un envoi à la fois** : si le réseau traîne, l'appli saute à la position la plus récente.
+- **GPS refusé, coupé ou approximatif** : un message dit quoi faire, et la livraison reste possible.
+- **Limites** (DL-66) : l'appli doit rester à l'écran, qu'elle garde allumé. Hors du centre de Lille, le client ne voit pas
+  le livreur sur sa carte ; l'appli le dit au livreur.
+
+## Le jeton
+
+Il reste en mémoire, comme sur le site : fermer l'appli le perd, et un appui suffit pour se reconnecter tant que la session
+Keycloak dure. Il est renouvelé quand la gateway le refuse, et pas d'avance : sans réseau, un renouvellement raté
+déconnecterait le livreur en pleine course. Seul un refus de Keycloak ramène à la connexion.
+
+Ce que l'appli doit respecter avec Capacitor, et pourquoi : [recherche](../../docs/recherches/mobile-app-stack.md#ce-que-lappli-doit-respecter).
+
+## Ce qui vient du site
+
+Trois fichiers seulement vont chercher quelque chose dans `apps/customer-web/`, sans le copier : `src/api/contract.ts` (types
+de l'API), `src/map/lilleMap.ts` (carte de Lille) et `src/components/pictures.ts` (logo et fruits). Déplacer ces fichiers dans
+le site, ou leur ajouter une bibliothèque, casse la construction de l'appli.
+
+## Commandes
+
+Il faut [Node.js](https://nodejs.org/) dans la version de [`.nvmrc`](.nvmrc). Depuis ce dossier :
+
+```bash
+npm ci              # installer les dépendances, une fois
+npm run lint        # oxlint
+npm test            # Vitest, sans téléphone ni serveur, et la couverture dans coverage/ (lue par Sonar)
+npm run build       # vérification TypeScript, puis l'appli web dans dist/
+```
+
+### Lancer l'appli
+
+Il faut en plus :
+
+- le JDK 21 et le SDK Android 36, par
+  [Android Studio](https://capacitorjs.com/docs/v8/getting-started/environment-setup) ou
+  [sans lui](../../docs/recherches/mobile-app-stack.md#outils-android-sans-android-studio) ;
+- un téléphone simulé avec Chrome, ou un vrai, branché en USB avec le débogage activé : Android 8 ou plus, et un
+  « Android System WebView » à jour (114 ou plus) ;
+- GoodFood [ouvert sur ce PC](../../infra/minikube/README.md#ouvrir-goodfood).
+
+```bash
+npm run android     # construit l'appli, l'installe et la lance
+```
+
+Le téléphone joint le GoodFood du PC, `http://localhost:8080`, par le câble : la commande s'en occupe. Après un
+débranchement, la relancer, ou taper `adb reverse tcp:8080 tcp:8080`.
+
+Se connecter avec le [compte de démonstration](../../infra/keycloak/README.md#les-comptes-de-démonstration) `demo-livreur`.
+
+### Faire avancer le livreur
+
+Un vrai téléphone donne sa vraie position. Un téléphone simulé peut suivre le trajet de Lille, celui que Delivery affiche :
+
+```bash
+python3 scripts/move_phone.py --seconds 120
+```

@@ -1,0 +1,14 @@
+{
+  "appId": "fr.goodfood.courier",
+  "appName": "GoodFood Livreur",
+  "webDir": "dist",
+  "loggingBehavior": "none",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SystemBars": {
+      "style": "LIGHT"
+    }
+  }
+}

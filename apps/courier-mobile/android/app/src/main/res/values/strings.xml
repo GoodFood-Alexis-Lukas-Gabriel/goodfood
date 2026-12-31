@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GoodFood Livreur</string>
+    <string name="title_activity_main">GoodFood Livreur</string>
+    <!-- Par « goodfood://callback », Keycloak rend la main à l'appli (src/auth/userManager.ts). -->
+    <string name="login_return_scheme">goodfood</string>
+</resources>
