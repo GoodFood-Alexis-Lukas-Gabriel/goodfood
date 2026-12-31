@@ -1,25 +1,26 @@
 import { Notice } from '../components/Notice'
-import type { MissionAction } from './missionsContext'
 import { useHasSettled } from './useHasSettled'
-import type { MissionActionState } from './useMissionAction'
 
 interface MissionButtonProps {
-  action: MissionAction
   label: string
-  state: MissionActionState
+  onPress: () => void
+  /** Affiché à la place du nom tant que le dernier appui attend sa réponse : le bouton ne répond pas d'ici là. */
+  busyLabel?: string | false
+  /** Pourquoi le dernier appui n'a pas abouti. */
+  failure?: string
 }
 
 /** Le seul bouton d'une course : ce que le livreur a à faire maintenant. */
-export function MissionButton({ action, label, state: { run, isBusy, failure } }: MissionButtonProps) {
-  const hasSettled = useHasSettled(action)
+export function MissionButton({ label, onPress, busyLabel, failure }: MissionButtonProps) {
+  const hasSettled = useHasSettled(label)
   const press = () => {
-    if (hasSettled()) void run(action)
+    if (hasSettled()) onPress()
   }
   return (
     <>
-      {failure?.action === action && <Notice icon="circle-x">{failure.message}</Notice>}
-      <button type="button" className="primary" onClick={press} disabled={isBusy}>
-        {isBusy ? 'Envoi…' : label}
+      {failure && <Notice icon="circle-x">{failure}</Notice>}
+      <button type="button" className="primary" onClick={press} disabled={Boolean(busyLabel)}>
+        {busyLabel || label}
       </button>
     </>
   )

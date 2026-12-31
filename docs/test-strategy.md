@@ -98,7 +98,7 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 | APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur, aucun double paiement et 95 % des réponses en une seconde au plus (bloquant) ; démonstration du HPA | Après déploiement ; charge complète à la demande |
 | APP-7 | Parcours complet cassé alors que chaque service est vert | 2×3 | Bout en bout sur Minikube : parcours nominal (commande, paiement, livraison, clôture) et parcours d'échec critiques (paiement refusé, double clic sur « Valider »). Parcours de commande sur les moteurs de Chrome et de Safari. Côté livreur, le même parcours passe par l'appli mobile, sur un émulateur : connexion, acceptation, récupération, positions, confirmation de livraison | Après déploiement |
 | APP-10 | Un client ne peut pas commander au clavier ou avec un lecteur d'écran | 2×2 | Contrôle automatique de l'accessibilité des composants et des pages du parcours de commande (critère de GF-57) | PR |
-| APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les actions faites hors réseau sont gardées puis envoyées au retour, chacune avec sa clé d'idempotence. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR, après déploiement |
+| APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les étapes confirmées hors réseau sont gardées, puis envoyées au retour, dans l'ordre. Elles partent sans clé d'idempotence : Delivery reconnaît une étape déjà faite. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR, après déploiement |
 
 **Échanges entre services**
 
@@ -395,8 +395,12 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
 - **AUTH-6** : sur le site, un `401` ne renouvelle pas le jeton et ne rejoue pas la
   requête. Le site est réglé pour renouveler le jeton avant sa fin, sans test qui le
   montre. Si un `401` arrive au moment de commander, il garde le panier et propose de
-  se reconnecter : cela, un test le vérifie. Aucun essai ne joue encore le parcours
-  avec un jeton de courte durée.
+  se reconnecter : cela, un test le vérifie. L'appli du livreur, elle, renouvelle le
+  jeton sur un `401` et ne rejoue l'appel qu'une fois. Si Keycloak refuse, elle ramène
+  à la connexion et garde l'étape que le livreur vient de confirmer : des tests
+  vérifient les trois. Le parcours du livreur a été joué avec un jeton d'une minute,
+  sur un poste seulement ; celui de la commande ne l'a pas été. La CD ne joue ni l'un
+  ni l'autre avec un jeton de courte durée.
 - Aucun workflow de nuit (mutation) ni de contrôle des réglages du dépôt
   n'existe.
 - Le [test de parcours complet](../tests/end-to-end/README.md) (APP-7) passe par
@@ -404,7 +408,8 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   deux jouent le parcours nominal, jusqu'à la remise du repas, et le parcours du
   paiement refusé, qui annule la commande ; le moteur de Safari ne joue que le
   premier. Il manque l'appli mobile du livreur : c'est l'API qui joue le livreur. Le
-  parcours par l'appli n'a été joué que sur un poste, avec un téléphone simulé
+  parcours par l'appli, coupure du réseau comprise (APP-16), n'a été joué que sur un
+  poste, avec un téléphone simulé
   ([GF-59](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/pull/148)).
   Pour OBS-3, le test par l'API retrouve la commande dans les journaux de la gateway
   et des cinq services qui la traitent, pas dans celui de Catalog, qui n'écrit pas

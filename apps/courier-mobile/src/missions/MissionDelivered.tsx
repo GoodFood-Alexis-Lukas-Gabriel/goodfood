@@ -1,16 +1,13 @@
 import type { MouseEvent } from 'react'
 import { Link } from 'react-router'
 import { happyFruits } from '../components/pictures'
-import { useMissions } from './missionsContext'
 import { useHasSettled } from './useHasSettled'
 
 /** La course qui vient d'être livrée. */
 export function MissionDelivered() {
-  const { forgetDelivered } = useMissions()
   const hasSettled = useHasSettled()
   const leave = (event: MouseEvent) => {
-    if (hasSettled()) forgetDelivered()
-    else event.preventDefault()
+    if (!hasSettled()) event.preventDefault()
   }
   return (
     <>

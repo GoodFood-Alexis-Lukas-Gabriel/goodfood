@@ -151,6 +151,10 @@ button {
   font-weight: 600;
 }
 
+.profile-menu > button:disabled {
+  color: var(--text-muted);
+}
+
 /* Pages */
 .page {
   flex: 1;

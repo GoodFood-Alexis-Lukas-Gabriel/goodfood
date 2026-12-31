@@ -23,7 +23,8 @@ export function App() {
   const { courier } = useAuth()
   if (!courier) return <LoginPage />
   return (
-    <MissionsProvider>
+    // key : un autre livreur repart de zéro, sans les courses ni les étapes en attente du précédent.
+    <MissionsProvider key={courier.id} courierId={courier.id}>
       <CourierPages />
     </MissionsProvider>
   )
