@@ -18,6 +18,9 @@ ADB_TIMEOUT_SECONDS = 60
 DISPLAY_TIMEOUT_SECONDS = 40
 # Un bouton de course ignore les appuis pendant sa première seconde : l'appli évite ainsi un double appui.
 SECONDS_BEFORE_TAP = 1.2
+SECONDS_TO_FIND_AGAIN = 5
+SECONDS_BETWEEN_LETTERS = 0.1
+WINDOWS_MAX = 6
 TAB_KEY, ENTER_KEY = "61", "66"
 
 
@@ -28,6 +31,7 @@ class PhoneError(Exception):
 class Element(NamedTuple):
     text: str
     identifier: str
+    has_cursor: bool
     x: int
     y: int
 
@@ -51,7 +55,8 @@ def read_screen() -> list[Element]:
     for node in ET.fromstring(dump).iter("node"):
         left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds", "")))
         text = node.get("text") or node.get("content-desc") or ""
-        elements.append(Element(text, node.get("resource-id", ""), (left + right) // 2, (top + bottom) // 2))
+        has_cursor = node.get("focused") == "true"
+        elements.append(Element(text, node.get("resource-id", ""), has_cursor, (left + right) // 2, (top + bottom) // 2))
     return elements
 
 
@@ -75,20 +80,37 @@ def expect(pattern: str, seconds: float = DISPLAY_TIMEOUT_SECONDS) -> Element:
 
 
 def tap(pattern: str, seconds: float = DISPLAY_TIMEOUT_SECONDS) -> None:
-    element = expect(pattern, seconds)
+    expect(pattern, seconds)
     time.sleep(SECONDS_BEFORE_TAP)
-    # L'écran a pu bouger pendant l'attente : un message s'affiche, et le bouton descend.
-    element = find(pattern, 0) or element
-    adb("shell", "input", "tap", str(element.x), str(element.y))
+    # L'écran a pu bouger pendant l'attente : un message s'affiche, et le bouton descend. Ou disparaît :
+    # appuyer quand même toucherait ce qui l'a remplacé.
+    element = find(pattern, SECONDS_TO_FIND_AGAIN)
+    if element is not None:
+        adb("shell", "input", "tap", str(element.x), str(element.y))
+
+
+def answer_windows(answers: str, expected: str) -> Element:
+    """Répond, l'une après l'autre, aux fenêtres qui peuvent cacher l'écran attendu."""
+    for _ in range(WINDOWS_MAX):
+        shown = expect(f"{expected}|{answers}")
+        if not shown.matches(answers):
+            return shown
+        tap(answers)
+    return expect(expected)
 
 
 def press_key(key: str) -> None:
     adb("shell", "input", "keyevent", key)
 
 
-def type_text(text: str) -> None:
+def type_in(field: str, text: str) -> None:
+    """Attend le curseur, puis tape une lettre à la fois : sur une machine lente, Chrome perd ou mélange un texte tapé d'un coup."""
+    deadline = time.monotonic() + DISPLAY_TIMEOUT_SECONDS
+    while not any(element.has_cursor and element.matches(field) for element in read_screen()):
+        if time.monotonic() >= deadline:
+            raise PhoneError(f"le curseur n'est pas arrivé dans « {field} » après {DISPLAY_TIMEOUT_SECONDS} s")
     # Par l'entrée standard : en argument, la liste des programmes du PC montrerait un mot de passe.
-    adb("shell", typed=f"input text '{text}'\n")
+    adb("shell", typed="".join(f"input text '{letter}'; sleep {SECONDS_BETWEEN_LETTERS}\n" for letter in text))
 
 
 def take_screenshot(name: str) -> None:

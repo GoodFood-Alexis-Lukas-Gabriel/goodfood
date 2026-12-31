@@ -18,13 +18,14 @@ from simulated_phone import (
     TAB_KEY,
     PhoneError,
     adb,
+    answer_windows,
     cut_network,
     expect,
     press_key,
     reach_goodfood,
     take_screenshot,
     tap,
-    type_text,
+    type_in,
 )
 
 APP = "fr.goodfood.courier"
@@ -33,11 +34,10 @@ MOVE_PHONE = Path(__file__).resolve().parents[1] / "scripts/move_phone.py"
 
 MISSIONS_LIST = "^(À prendre|En cours)"
 # Des identifiants, et pas des textes : la page de Keycloak et la question d'Android suivent la langue du téléphone.
-KEYCLOAK_USERNAME = "^username$"
+KEYCLOAK_USERNAME, KEYCLOAK_PASSWORD = "^username$", "^password$"
 ALLOW_POSITION = "permission_allow_foreground_only_button"
 # Les questions de Chrome, la toute première fois qu'il s'ouvre. Seulement en anglais, la langue d'un téléphone simulé neuf.
 CHROME_WELCOME = "^(Use without an account|Stay signed out|No thanks|Accept & continue|Got it)$"
-CHROME_WELCOME_SCREENS_MAX = 4
 
 # Un jeton, ou le code qui en donne un.
 SECRET_IN_LOG = r"eyJ|[?&]code="
@@ -62,17 +62,13 @@ def stop_app() -> None:
 
 def sign_in() -> None:
     tap("^Se connecter$")
-    for _ in range(CHROME_WELCOME_SCREENS_MAX + 1):
-        shown = expect(f"{MISSIONS_LIST}|{KEYCLOAK_USERNAME}|{CHROME_WELCOME}")
-        if not shown.matches(CHROME_WELCOME):
-            break
-        tap(CHROME_WELCOME)
+    shown = answer_windows(CHROME_WELCOME, f"{MISSIONS_LIST}|{KEYCLOAK_USERNAME}")
     # La session de Keycloak dure plus longtemps que l'appli : il ne redemande pas toujours le mot de passe.
     if shown.matches(KEYCLOAK_USERNAME):
         tap(KEYCLOAK_USERNAME)
-        type_text(COURIER_ACCOUNT)
+        type_in(KEYCLOAK_USERNAME, COURIER_ACCOUNT)
         press_key(TAB_KEY)
-        type_text(os.environ["DEMO_PASSWORD"])
+        type_in(KEYCLOAK_PASSWORD, os.environ["DEMO_PASSWORD"])
         press_key(ENTER_KEY)
     expect(MISSIONS_LIST)
 
@@ -80,17 +76,13 @@ def sign_in() -> None:
 def accept_mission(street: str) -> None:
     tap(re.escape(street))
     tap("^Accepter la course$")
-    # Android ne demande la position qu'à la première course.
-    shown = expect(f"{ALLOW_POSITION}|^Allez au restaurant$")
-    if shown.matches(ALLOW_POSITION):
-        tap(ALLOW_POSITION)
-    expect("^Allez au restaurant$")
 
 
 def deliver(street: str) -> None:
     accept_mission(street)
     move_phone(seconds=2)
-    expect("^Position envoyée$")
+    # À la première course, Android demande la position : tantôt avant l'écran de la course, tantôt juste après.
+    answer_windows(ALLOW_POSITION, "^Position envoyée$")
     done("course acceptée, position du téléphone reçue par GoodFood")
     tap("^Commande récupérée$")
     expect("^Livrez la commande$")
@@ -103,6 +95,7 @@ def deliver(street: str) -> None:
 
 def deliver_without_network(street: str) -> None:
     accept_mission(street)
+    expect("^Allez au restaurant$")
     cut_network()
     tap("^Commande récupérée$")
     expect("^Livrez la commande$")

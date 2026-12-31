@@ -237,7 +237,7 @@ flowchart LR
 | Après déploiement | Isolation, exposition, mise à jour (DEV-5), sandbox Stripe de la CI et ses webhooks (APP-17), scan d'API ZAP (RES-4), bout en bout par l'API et par le site, pannes provoquées et leurs alertes, charge réduite sans erreur | `cd.yml` | La livraison | À mesurer |
 | Chaque nuit | Mutation sur les règles métier critiques (Order, Saga, Payment, règle de prix de Catalog) | À créer | Rien : le score est suivi (§8) | — |
 | Chaque semaine | Scans complets, réglages du dépôt (DEV-2, DEV-4, DEV-6) | `security.yml` (planifié), contrôle des réglages à créer | Rien : un écart ouvre une alerte | — |
-| Montée de Capacitor | Bout en bout de l'appli mobile, sur un émulateur (APP-7, APP-16) | `courier-phone.yml`, sur la PR de Dependabot, ou à la main | Rien : le résultat se lit dans la PR | À mesurer |
+| Montée de Capacitor | Bout en bout de l'appli mobile, sur un émulateur (APP-7, APP-16) | `courier-phone.yml`, sur la PR de Dependabot, ou à la main | Rien : le résultat se lit dans la PR | 10 à 13 min (mesuré le 31/12/2026) |
 | À la demande | Charge complète et démonstration du HPA ; démonstration d'une chaîne bloquée | Manuel, dont `demo-failure.yml` | Rien | — |
 
 **Pannes provoquées après le déploiement** : un pod de la Saga tué, un pod

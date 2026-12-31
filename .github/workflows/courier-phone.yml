@@ -42,6 +42,40 @@ jobs:
         with:
           node-version-file: apps/courier-mobile/.nvmrc
 
+      # The phone that apps/courier-mobile/README.md asks for: a Pixel 7 with Android 16. The
+      # "google_apis" image already has Chrome, which shows the sign-in page.
+      # Without the udev rule, only root may use KVM, and the phone would be far too slow.
+      # It starts first: Android stays unstable for minutes after its start on this machine, and
+      # settles while the app is built and GoodFood is installed.
+      - name: Start a simulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          # Without it, avdmanager creates the phone in a folder where the emulator does not look.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/phones"
+          mkdir "$ANDROID_AVD_HOME"
+          sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          phone_image="system-images;android-36;google_apis;x86_64"
+          yes | "$sdk_tools/sdkmanager" --install emulator platform-tools "$phone_image" > /dev/null
+          "$sdk_tools/avdmanager" create avd --name courier-phone --device pixel_7 --package "$phone_image"
+          "$ANDROID_HOME/emulator/emulator" -avd courier-phone -memory 3072 -no-window -no-audio \
+            -no-boot-anim -no-snapshot -no-metrics > "$RUNNER_TEMP/phone.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # shellcheck disable=SC2016 # the phone reads getprop, not this script
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+          # This machine is slow enough for Android to say that its own home screen "isn't responding",
+          # in a window on top of our app. If our app stops, the journey still fails: its text is gone.
+          "$ANDROID_HOME/platform-tools/adb" shell settings put global hide_error_dialogs 1
+          # Less to draw, on a machine without a graphics card.
+          for animation in window_animation_scale transition_animation_scale animator_duration_scale; do
+            "$ANDROID_HOME/platform-tools/adb" shell settings put global "$animation" 0
+          done
+
       - name: Build the app
         working-directory: apps/courier-mobile
         run: |
@@ -84,28 +118,6 @@ jobs:
         run: |
           source infra/minikube/cluster-settings.sh
           minikube tunnel -p "$GOODFOOD_MINIKUBE_PROFILE" --bind-address localhost > "$RUNNER_TEMP/tunnel.log" 2>&1 &
-
-      # The phone that apps/courier-mobile/README.md asks for: a Pixel 7 with Android 16. The
-      # "google_apis" image already has Chrome, which shows the sign-in page.
-      # Without the udev rule, only root may use KVM, and the phone would be far too slow.
-      - name: Start a simulated phone
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-            sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-          export JAVA_HOME="$JAVA_HOME_21_X64"
-          sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          phone_image="system-images;android-36;google_apis;x86_64"
-          yes | "$sdk_tools/sdkmanager" --install emulator platform-tools "$phone_image" > /dev/null
-          "$sdk_tools/avdmanager" create avd --name courier-phone --device pixel_7 --package "$phone_image"
-          "$ANDROID_HOME/emulator/emulator" -avd courier-phone -memory 3072 -no-window -no-audio \
-            -no-boot-anim -no-snapshot -no-metrics > "$RUNNER_TEMP/phone.log" 2>&1 &
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          # shellcheck disable=SC2016 # the phone reads getprop, not this script
-          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
-            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
 
       - name: Install the app
         run: adb install apps/courier-mobile/android/app/build/outputs/apk/debug/app-debug.apk

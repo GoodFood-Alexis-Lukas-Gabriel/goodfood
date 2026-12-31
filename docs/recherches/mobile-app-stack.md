@@ -93,8 +93,19 @@ un dossier à part. Mesuré sur un PC Linux :
 
 - Prendre une image `google_apis` : elle a Chrome (133 dans l'image de l'API 36), qu'il faut pour la page de connexion.
 - Affichage : `-gpu auto`. `swiftshader` a fait planter l'émulateur, et `host` abîme les textes.
-- Les machines de GitHub ont déjà le SDK Android et peuvent lancer un émulateur, après une règle `udev` qui ouvre `/dev/kvm` :
-  à essayer dans GF-60.
+- Les machines de GitHub ont déjà le SDK Android et peuvent lancer un émulateur, après une règle `udev` qui ouvre `/dev/kvm`.
+  Le parcours complet y prend 10 à 13 minutes, GoodFood compris.
+
+**Le téléphone simulé sur GitHub, à côté de GoodFood** (essais du 31/12/2026) :
+
+- **L'allumer en premier.** Il se dit démarré en 32 à 49 s, mais ses services bloquent encore pendant des minutes : fenêtres « isn't
+  responding », appuis sans effet, une fois un plantage du système. Le même parcours passe 3 fois sur 8 quand il démarre après
+  GoodFood, et 10 fois sur 10 quand il démarre avant.
+- **Fixer `ANDROID_AVD_HOME`** : sans lui, `avdmanager` range le téléphone dans un dossier où l'émulateur ne le cherche pas.
+- **`hide_error_dialogs` à 1** (réglage global d'Android) : plus de fenêtre d'erreur par-dessus l'appli. Android ferme alors
+  lui-même le programme bloqué.
+- **Taper dans Chrome** : attendre que le champ ait le curseur, puis une lettre à la fois. D'un coup, « demo-livreur » est arrivé
+  « mdemo » ou « edem ».
 
 ## Sources
 
@@ -115,14 +126,19 @@ Lues le 30/12/2026.
   [console de l'émulateur](https://developer.android.com/studio/run/emulator-console),
   [réseau de l'émulateur](https://developer.android.com/studio/run/emulator-networking-address).
 - GitHub : [outils de la machine `ubuntu-latest`](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md),
-  [émulateur dans GitHub Actions](https://github.com/ReactiveCircus/android-emulator-runner).
+  [émulateur dans GitHub Actions](https://github.com/ReactiveCircus/android-emulator-runner). Android :
+  [`hide_error_dialogs`](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android16-release/core/java/android/provider/Settings.java),
+  dans le code d'Android 16.
+- Essais du 31/12/2026 sur GitHub : dix parcours sur dix verts
+  ([run 53036251423](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/53036251423)) ; téléphone démarré en
+  dernier, trois sur huit ([run 53034595509](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/actions/runs/53034595509)).
 - Essais du 30/12/2026 sur un poste : `@capacitor/app` 8.1.3, `@capacitor/browser` 8.0.6, `@capacitor/geolocation` 8.2.7,
   `oidc-client-ts` 3.5.0, JDK 21.
 
 ## Limites
 
 - Rien n'a été essayé avec Expo : cette colonne vient de sa documentation.
-- Pas essayé avec Capacitor : un vrai téléphone, donc un vrai GPS, qui peut perdre le signal ; l'émulateur sur GitHub.
+- Pas essayé avec Capacitor : un vrai téléphone, donc un vrai GPS, qui peut perdre le signal.
 - **Appli arrêtée par Android pendant que la page de connexion est ouverte** : 7 reprises réussies, 3 ratées (« No matching
   state found in storage »), cause inconnue. Un second appui sur « Se connecter » suffit.
 - `adb reverse --remove` ne coupe pas une connexion déjà ouverte. Pour simuler une perte de réseau : `adb kill-server`.
