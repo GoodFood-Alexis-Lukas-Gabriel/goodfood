@@ -323,7 +323,7 @@ Priorisation : tout l'indispensable du parcours (§2) avant les bonus. Exception
 
 **Critères d'acceptation**
 
-- GF-58 — décision tracée : Capacitor à la place d'Expo (D-60), à faire valider par l'intervenant ; une simple page responsive n'est **pas** retenue sans validation explicite.
+- GF-58 — décision tracée : Capacitor à la place d'Expo (D-60), avec l'accord de l'intervenant (31/12/2026) ; une simple page responsive n'est **pas** retenue sans validation explicite.
 - GF-59 — app Android (Capacitor) : connexion livreur, liste des missions disponibles, détail d'une mission, acceptation, bouton de récupération, affichage de l'itinéraire, émission réelle ou simulée des positions GPS, affichage de la progression, bouton de confirmation de livraison, gestion de la perte de connexion. Le livreur récupère une commande créée depuis le web ; une mission ne peut être acceptée qu'une fois ; le déplacement est visible côté client ; le livreur peut clôturer la livraison.
 - GF-60 — test sur émulateur ou appareil physique ; validation du GPS simulé, de l'authentification, des changements de statut ; appareil/émulateur de secours prêt ; documentation de lancement.
 

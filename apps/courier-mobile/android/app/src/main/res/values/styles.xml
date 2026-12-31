@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Capacitor passe à ce thème une fois l'appli lancée : il en impose le nom. -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:background">@null</item>
+        <!-- Derrière les barres du téléphone, quand son moteur web est trop ancien pour laisser la page aller jusqu'aux bords. -->
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+
+    <!-- Pendant le lancement : les feuilles du logo sur le violet de GoodFood. -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/purple</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/logo_leaves</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+</resources>

@@ -104,6 +104,15 @@ updates:
   - package-ecosystem: npm
     directories:
       - "/apps/*"
+    # Capacitor 9 needs Node 24, and the apps are built with Node 22.
+    # Decision: docs/livret-scrum.md, D-60.
+    ignore:
+      - dependency-name: "@capacitor/*"
+        update-types: ["version-update:semver-major"]
+    # One pull request for all of them: core, android and cli must have the same version.
+    groups:
+      capacitor:
+        patterns: ["@capacitor/*"]
     schedule:
       interval: weekly
     cooldown:

@@ -58,14 +58,23 @@ simulé, ne correspond pas à celle que Keycloak écrit dans les jetons.
 
 ### Le GPS
 
-Lu dans le code du plugin `@capacitor/geolocation` 8.2.7, pas encore essayé :
+Lu dans le code du plugin `@capacitor/geolocation` 8.2.7, puis essayé dans l'appli sur le téléphone simulé (GF-59) :
 
-- une position est demandée à intervalle fixe (`interval`), sans distance minimale ;
+- une position est demandée à intervalle fixe (`interval`), sans distance minimale. Essayé avec 5 s : téléphone immobile ou en
+  mouvement, une position toutes les 5,0 s, reçue par Delivery 1 s après son relevé ;
 - si la **première** position n'arrive pas avant `timeout`, l'écoute s'arrête ;
 - **ensuite**, si la localisation est coupée, le plugin ne dit rien : ni position, ni erreur. L'appli doit donc surveiller le
-  silence elle-même ;
+  silence elle-même. Essayé, avec une écoute relancée après 20 s de silence : l'appli prévient le livreur en 18 s, et l'envoi
+  reprend seul 22 s après la remise en route ;
 - une position approximative compte comme une autorisation accordée ;
-- appli cachée ou écran éteint, plus de position : le plugin ne gère pas l'arrière-plan.
+- appli cachée ou écran éteint, plus de position : le plugin ne gère pas l'arrière-plan. Essayé : aucune position en 25 s, et
+  l'envoi reprend dès que l'appli revient à l'écran.
+
+Quand on coupe la localisation du téléphone, Google ouvre sa propre fenêtre par-dessus l'appli. Elle ne vient pas du plugin,
+et ne revient pas une fois fermée.
+
+Le parcours entier a aussi été joué avec GoodFood dans Minikube : une commande passée sur le site, acceptée, récupérée et
+livrée dans l'appli. La cliente a vu le livreur avancer, « En direct » du début à la fin.
 
 Sur un téléphone simulé, `adb emu geo fix <longitude> <latitude>` donne la position, longitude d'abord. La commande n'existe
 pas pour un vrai téléphone.
@@ -107,12 +116,13 @@ Lues le 30/12/2026.
   [réseau de l'émulateur](https://developer.android.com/studio/run/emulator-networking-address).
 - GitHub : [outils de la machine `ubuntu-latest`](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md),
   [émulateur dans GitHub Actions](https://github.com/ReactiveCircus/android-emulator-runner).
-- Essai du 30/12/2026 sur un poste : `@capacitor/app` 8.1.3, `@capacitor/browser` 8.0.6, `oidc-client-ts` 3.5.0, JDK 21.
+- Essais du 30/12/2026 sur un poste : `@capacitor/app` 8.1.3, `@capacitor/browser` 8.0.6, `@capacitor/geolocation` 8.2.7,
+  `oidc-client-ts` 3.5.0, JDK 21.
 
 ## Limites
 
 - Rien n'a été essayé avec Expo : cette colonne vient de sa documentation.
-- Pas essayé avec Capacitor : un vrai téléphone, le GPS, un parcours de livraison, l'émulateur sur GitHub.
+- Pas essayé avec Capacitor : un vrai téléphone, donc un vrai GPS, qui peut perdre le signal ; l'émulateur sur GitHub.
 - **Appli arrêtée par Android pendant que la page de connexion est ouverte** : 7 reprises réussies, 3 ratées (« No matching
   state found in storage »), cause inconnue. Un second appui sur « Se connecter » suffit.
 - `adb reverse --remove` ne coupe pas une connexion déjà ouverte. Pour simuler une perte de réseau : `adb kill-server`.

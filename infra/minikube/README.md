@@ -348,7 +348,7 @@ Elle répond `401` : cette adresse demande un jeton.
   tunnel n'est pas ouvert.
 - **Se connecter** : les comptes et leur mot de passe sont dans
   [`infra/keycloak/`](../keycloak/README.md#les-comptes-de-démonstration).
-- **Depuis un téléphone Android** branché en USB (pas encore essayé) : lancer aussi
+- **Depuis un téléphone Android** branché en USB (essayé le 30/12/2026 avec un téléphone simulé seulement) : lancer aussi
   `adb reverse tcp:8080 tcp:8080`. Sur le téléphone, `http://localhost:8080` mène alors à ce PC.
 
 ## Voir les copies s'ajouter

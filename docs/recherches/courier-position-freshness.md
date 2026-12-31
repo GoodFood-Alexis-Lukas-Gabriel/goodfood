@@ -11,7 +11,7 @@ que montrer au client, et au bout de combien de temps ? Que font les autres plat
 souci, avec l'heure de la dernière position toujours à côté, et sans message d'erreur (décision D-49 du
 [livret Scrum](../livret-scrum.md)).
 
-**Pour commencer**, codé tel quel dans la page de suivi (GF-109). La durée reste à confirmer avec l'appli du livreur (GF-59).
+Codé tel quel dans la page de suivi (GF-109). La durée a été gardée quand l'appli du livreur a été écrite (GF-59) :
 
 | Dernière position (`lastPosition.recordedAt`) | Badge | À côté |
 |---|---|---|
@@ -24,8 +24,8 @@ souci, avec l'heure de la dernière position toujours à côté, et sans message
 - **L'appli recalcule cet âge elle-même**, avec une minuterie : quand le téléphone se tait, aucun message ne vient lui dire
   de passer au gris.
 - **Les mots changent avec la couleur**, pour une personne qui ne distingue pas le rouge du gris.
-- **30 s** : trois envois manqués si le téléphone envoie sa position toutes les 10 s, comme le SDK chauffeur de Google. À
-  régler sur la fréquence d'envoi de l'appli du livreur.
+- **30 s** : l'appli du livreur envoie sa position toutes les 5 s, donc quatre positions de suite peuvent manquer sans que
+  le badge change. Avec un envoi toutes les 10 s, comme le SDK chauffeur de Google, ce serait deux.
 - Nash fait presque pareil, à 15 min : « Location Not Live » remplace « Last Updated: … ».
 
 Position jugée ancienne, ailleurs :
@@ -66,8 +66,7 @@ Lues le 26/12/2026, chiffres relus dans la page, sauf Uber et Radar (lus à trav
 ## Limites
 
 - Aucun seuil publié trouvé pour ce que voit le client d'Uber Eats, DoorDash, Deliveroo, Just Eat ou Lyft.
-- Rien n'est essayé avec un vrai téléphone : l'appli du livreur n'existe pas encore, et sa fréquence d'envoi n'est pas
-  choisie. Le simulateur de Delivery envoie une position toutes les 2 s.
+- Rien n'est essayé avec un vrai téléphone. Le simulateur de Delivery envoie une position toutes les 2 s.
 - L'heure du relevé vient du téléphone du livreur, et son âge se calcule avec l'horloge de l'appareil du client : si l'une
   des deux est décalée, le badge se trompe d'autant.
 

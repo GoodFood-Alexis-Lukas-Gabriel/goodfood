@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Le violet du site (« purple » dans src/styles.css). -->
+    <color name="purple">#6B4EA8</color>
+    <!-- Le fond de l'appli (« background » dans src/styles.css). -->
+    <color name="background">#F7F5FB</color>
+</resources>
