@@ -403,7 +403,9 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   l'API, puis par les écrans du site, sur les moteurs de Chrome et de Safari. Les
   deux jouent le parcours nominal, jusqu'à la remise du repas, et le parcours du
   paiement refusé, qui annule la commande ; le moteur de Safari ne joue que le
-  premier. Il manque l'appli mobile du livreur : c'est l'API qui joue le livreur.
+  premier. Il manque l'appli mobile du livreur : c'est l'API qui joue le livreur. Le
+  parcours par l'appli n'a été joué que sur un poste, avec un téléphone simulé
+  ([GF-59](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/pull/148)).
   Pour OBS-3, le test par l'API retrouve la commande dans les journaux de la gateway
   et des cinq services qui la traitent, pas dans celui de Catalog, qui n'écrit pas
   encore le `correlationId`. La preuve d'un échec par les écrans est une capture,
