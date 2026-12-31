@@ -51,10 +51,24 @@ chaque lancement : ces copies ne sont pas dans Git.
 
 Un compte qui n'est pas livreur arrive sur `NotCourierPage`.
 
+## Sans réseau
+
+- **Récupérer et remettre** : l'appui est gardé dans le téléphone (`src/missions/pendingConfirmations.ts`), et l'écran
+  avance. L'étape part tout de suite, puis de nouveau 5 secondes après chaque échec. Fermer l'appli ou devoir se
+  reconnecter ne la perd pas.
+- **Une étape à la fois**, dans l'ordre des appuis, toutes courses confondues. Limite : si Delivery échouait toujours sur la
+  même course, les étapes suivantes attendraient, et la déconnexion aussi.
+- **Envoyée deux fois** : sans effet, Delivery reconnaît une étape déjà faite.
+- **Refusée** : l'étape est retirée, et l'appli le dit au livreur. Une panne n'est pas un refus : l'appli réessaie.
+- **Accepter** n'est jamais gardé : un autre livreur a pu prendre la course. L'appli demande de réessayer.
+- **Se déconnecter** est refusé tant qu'une étape attend, et sans réseau.
+- **Ce que le téléphone garde** : le livreur, la course et l'étape, jusqu'à la réponse de Delivery. Un autre livreur qui se
+  connecte n'envoie pas les étapes du premier.
+
 ## La position
 
-- **Quand** : dès qu'une course est acceptée, jusqu'à la remise, toutes les 5 secondes. L'heure envoyée est celle du relevé
-  GPS : le badge « En direct » du client dit donc la vérité (décision D-49).
+- **Quand** : dès qu'une course est acceptée, jusqu'à ce que Delivery ait enregistré la remise, toutes les 5 secondes.
+  L'heure envoyée est celle du relevé GPS : le badge « En direct » du client dit donc la vérité (décision D-49).
 - **Un envoi à la fois** : si le réseau traîne, l'appli saute à la position la plus récente.
 - **GPS refusé, coupé ou approximatif** : un message dit quoi faire, et la livraison reste possible.
 - **Limites** (DL-66) : l'appli doit rester à l'écran, qu'elle garde allumé. Hors du centre de Lille, le client ne voit pas

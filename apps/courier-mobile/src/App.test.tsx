@@ -1,15 +1,12 @@
 import { Geolocation, type PermissionStatus, type WatchPositionCallback } from '@capacitor/geolocation'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import axe from 'axe-core'
-import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { App } from './App'
 import { RESPONSE_TIME_LIMIT_MS } from './api/timeLimit'
-import { AuthProvider } from './auth/AuthProvider'
 import { userManager } from './auth/userManager'
+import { expectAccessible, heading, letButtonSettle, openApp, press, pressAtOnce } from './test/courierApp'
 import { actionOn, alreadyAccepted, AVAILABLE, fakeDelivery, MINE, mission, routeOf } from './test/delivery'
-import { json, networkDown, noAnswer, problem, refusedByKeycloak, signIn, stubGoodFood, TOKEN, type Reply } from './test/goodfood'
+import { json, losingAnswerOf, networkDown, noAnswer, problem, refusedByKeycloak, TOKEN, type Reply } from './test/goodfood'
 
 vi.mock('@capacitor/browser', () => ({ Browser: { open: vi.fn() } }))
 vi.mock('@capacitor/app', () => ({
@@ -31,35 +28,8 @@ const phoneIsAt = (coords: { longitude: number; latitude: number }) =>
 const phoneAnswers = (status: Partial<PermissionStatus>) =>
   vi.mocked(Geolocation.checkPermissions).mockResolvedValue({ location: 'granted', coarseLocation: 'granted', ...status })
 
-async function openApp(routes: Record<string, Reply | Reply[]>, { at = '/' } = {}) {
-  const goodfood = stubGoodFood(routes)
-  render(
-    <MemoryRouter initialEntries={[at]}>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </MemoryRouter>,
-  )
-  await act(() => signIn())
-  return goodfood
-}
-
-/** Un bouton ignore les appuis pendant sa première seconde (useHasSettled). */
-const letButtonSettle = () => act(() => void vi.advanceTimersByTime(1_000))
-const pressAtOnce = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
-const press = (name: string | RegExp) => {
-  letButtonSettle()
-  return pressAtOnce(name)
-}
-const heading = (name: string) => screen.findByRole('heading', { name })
-
-// jsdom ne dessine pas la page : les contrastes se contrôlent dans un vrai navigateur.
-async function expectAccessible() {
-  const { violations } = await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } })
-  expect(violations.map(({ id, nodes }) => `${id} : ${nodes.map(({ html }) => html).join(' ')}`)).toEqual([])
-}
-
 beforeEach(() => {
+  localStorage.clear()
   // Seul le chronomètre est simulé : les réponses et les écrans arrivent à leur rythme.
   vi.useFakeTimers({ toFake: ['performance'] })
   phoneAnswers({})
@@ -158,15 +128,15 @@ test('pendant l’envoi, le bouton ne répond plus : une seule demande part', as
 test.each([
   ['réseau coupé', networkDown],
   ['Delivery en panne', problem(503, 'DATABASE_UNAVAILABLE')],
-])('%s pendant une action : l’appli le dit, et un second appui la termine', async (_, failure) => {
-  const delivery = fakeDelivery([mission('c1', 'IN_TRANSIT')])
-  const complete = delivery[actionOn('c1', 'complete')]
-  await openApp({ ...delivery, [actionOn('c1', 'complete')]: [failure, complete] }, { at: '/courses/c1' })
-  await heading('Livrez la commande')
-  await press('Commande livrée')
+])('%s au moment d’accepter : l’appli le dit, et un second appui prend la course', async (_, failure) => {
+  const delivery = fakeDelivery([mission('c1')])
+  const accept = delivery[actionOn('c1', 'accept')]
+  await openApp({ ...delivery, [actionOn('c1', 'accept')]: [failure, accept] }, { at: '/courses/c1' })
+  await heading('Adresse de livraison')
+  await press('Accepter la course')
   expect(await screen.findByText(/GoodFood ne répond pas/)).toBeInTheDocument()
-  await press('Commande livrée')
-  await heading('Course terminée')
+  await press('Accepter la course')
+  await heading('Allez au restaurant')
 })
 
 test('nouvel essai après un échec : le message disparaît pendant l’envoi', async () => {
@@ -216,40 +186,12 @@ test('course disparue pendant une panne : l’appli ne propose pas de réessayer
   expect(await screen.findByText('Cette course n’est plus dans la liste.')).toBeInTheDocument()
 })
 
-test('deux remises à la suite, la première sans réponse : chacune a son écran de fin', async () => {
-  const delivery = fakeDelivery([mission('c1', 'IN_TRANSIT'), mission('c2', 'IN_TRANSIT', '41 rue Colbert')])
-  const answerLost: Reply = () => {
-    void delivery[actionOn('c1', 'complete')]()
-    return networkDown()
-  }
-  await openApp({ ...delivery, [actionOn('c1', 'complete')]: answerLost })
-  for (const street of [/8 rue des Stations/, /41 rue Colbert/]) {
-    await userEvent.click(await screen.findByRole('link', { name: street }))
-    await heading('Livrez la commande')
-    await press('Commande livrée')
-    await heading('Course terminée')
-    // La relecture qui suit la remise est arrivée : l'écran de fin est toujours là.
-    await act(async () => {})
-    expect(screen.getByRole('heading', { name: 'Course terminée' })).toBeInTheDocument()
-    letButtonSettle()
-    await userEvent.click(screen.getByRole('link', { name: 'Voir les courses' }))
-  }
-})
-
-test.each([
-  ['AVAILABLE', 'accept', 'Accepter la course', 'Allez au restaurant'],
-  ['ACCEPTED', 'pickup', 'Commande récupérée', 'Livrez la commande'],
-  ['IN_TRANSIT', 'complete', 'Commande livrée', 'Course terminée'],
-] as const)('%s : Delivery reçoit l’action mais sa réponse se perd, et l’appli passe quand même à la suite', async (status, step, button, nextTitle) => {
-  const delivery = fakeDelivery([mission('c1', status)])
-  const answerLost: Reply = () => {
-    void delivery[actionOn('c1', step)]()
-    return networkDown()
-  }
-  await openApp({ ...delivery, [actionOn('c1', step)]: answerLost }, { at: '/courses/c1' })
-  await screen.findByRole('button', { name: button })
-  await press(button)
-  await heading(nextTitle)
+test('Delivery donne la course mais sa réponse se perd : l’appli passe quand même à la suite', async () => {
+  const delivery = fakeDelivery([mission('c1')])
+  await openApp({ ...delivery, [actionOn('c1', 'accept')]: losingAnswerOf(delivery[actionOn('c1', 'accept')]) }, { at: '/courses/c1' })
+  await heading('Adresse de livraison')
+  await press('Accepter la course')
+  await heading('Allez au restaurant')
   expect(screen.queryByText(/GoodFood ne répond pas/)).not.toBeInTheDocument()
 })
 
@@ -404,6 +346,19 @@ test.each([
   expect(await screen.findByText(/en dehors de la carte. Votre position est bien envoyée/)).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Carte : votre trajet' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Commande récupérée' })).toBeEnabled()
+})
+
+test.each([
+  ['sur la carte', inLille],
+  ['hors de la carte', westOfTheMap],
+])('réseau coupé juste après une position, %s : l’appli ne dit plus qu’elle est envoyée', async (_, place) => {
+  await openApp({ ...fakeDelivery([mission('c1', 'IN_TRANSIT')]), [actionOn('c1', 'complete')]: networkDown }, { at: '/courses/c1' })
+  await heading('Livrez la commande')
+  await phoneIsAt(place)
+  expect(await screen.findAllByText(/envoyée/)).not.toHaveLength(0)
+  await press('Commande livrée')
+  expect(await screen.findByText(/Pas de réseau/)).toBeInTheDocument()
+  expect(screen.queryByText(/envoyée/)).not.toBeInTheDocument()
 })
 
 test.each([

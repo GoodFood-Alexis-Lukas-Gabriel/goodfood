@@ -6,9 +6,12 @@ const REFUSALS: Record<string, string> = {
   DELIVERY_NOT_FOUND: 'Cette course n’existe plus.',
 }
 
-/** Vrai quand la gateway ou Delivery a dit non. Une panne ou un silence n'en sont pas un : l'action a pu passer. */
+/**
+ * Vrai quand Delivery ou la gateway a dit non à l'action. Une panne ou un silence n'en sont pas un : l'action a pu passer.
+ * Un 401 non plus : c'est le jeton qui est refusé, et personne n'a regardé l'action.
+ */
 export function isRefusal(error: unknown): error is GatewayError {
-  return error instanceof GatewayError && error.status < 500
+  return error instanceof GatewayError && error.status < 500 && error.status !== 401
 }
 
 /** La phrase à montrer quand une action n'a pas abouti, sans détail technique. */

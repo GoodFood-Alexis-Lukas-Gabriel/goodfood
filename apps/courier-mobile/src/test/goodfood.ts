@@ -25,6 +25,11 @@ const toBase64Url = (text: string) => btoa(text).replaceAll('+', '-').replaceAll
 /** Une réponse qui n'arrive jamais. */
 export const noAnswer: Reply = () => new Promise(() => {})
 export const networkDown: Reply = () => Promise.reject(new TypeError('Failed to fetch'))
+/** L'appel arrive et fait son effet, mais le réseau coupe avant que la réponse revienne. */
+export const losingAnswerOf = (reply: Reply): Reply => () => {
+  void reply()
+  return networkDown()
+}
 export const problem = (status: number, code?: string): Reply => () => Response.json({ title: 'Refus', status, code }, { status })
 export const json = (content: unknown): Reply => () => Response.json(content)
 export const newToken = (accessToken: string): Reply =>
@@ -61,18 +66,18 @@ export function stubGoodFood(routes: Record<string, Reply | Reply[]>) {
   }
 }
 
-export const courierUser = (accessToken = 'jeton-1') =>
+export const courierUser = (accessToken = 'jeton-1', courierId = profile.sub) =>
   new User({
     access_token: accessToken,
     refresh_token: 'reprise-1',
     token_type: 'Bearer',
     expires_at: Math.floor(Date.now() / 1000) + TOKEN_LIFETIME_S,
-    profile,
+    profile: { ...profile, sub: courierId },
   })
 
 /** Un livreur connecté, comme après la page de Keycloak. */
-export async function signIn(accessToken?: string) {
-  const user = courierUser(accessToken)
+export async function signIn(accessToken?: string, courierId?: string) {
+  const user = courierUser(accessToken, courierId)
   await userManager.storeUser(user)
   await userManager.events.load(user)
 }
