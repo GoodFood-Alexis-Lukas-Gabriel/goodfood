@@ -203,7 +203,7 @@ test('course acceptée : l’écran change sans attendre la relecture de la list
   await openApp({ ...delivery, [AVAILABLE]: [delivery[AVAILABLE], noAnswer] }, { at: '/courses/c1' })
   await heading('Adresse de livraison')
   await press('Accepter la course')
-  await heading('Allez au restaurant')
+  expect(await heading('Allez au restaurant')).toBeInTheDocument()
 })
 
 test('course disparue pendant une panne : l’appli ne propose pas de réessayer', async () => {

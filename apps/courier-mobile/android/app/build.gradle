@@ -24,6 +24,16 @@ android {
     }
 }
 
+// Fige les bibliothèques que le téléphone reçoit. Trivy lit ce fichier (voir CLAUDE.md pour le refaire).
+dependencyLocking {
+    lockFile = file("$rootDir/gradle.lockfile")
+}
+configurations.configureEach {
+    if (name in ['debugRuntimeClasspath', 'releaseRuntimeClasspath']) {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
