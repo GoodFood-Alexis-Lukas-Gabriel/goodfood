@@ -85,7 +85,9 @@ class StripePaymentProvider(PaymentProvider):
                 "amount": amount_in_cents,
                 "currency": "eur",
                 "capture_method": "automatic",
-                "payment_method_types": ["card"],
+                # Les moyens de paiement acceptés se règlent dans le tableau de bord Stripe. Aucun ne doit renvoyer le
+                # client vers un autre site : il n'est plus devant son écran.
+                "automatic_payment_methods": {"enabled": True, "allow_redirects": "never"},
                 "payment_method": self._payment_method,
                 "metadata": {"order_id": str(request.order_id)},
             },

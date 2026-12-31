@@ -29,6 +29,7 @@ def test_an_authorization_takes_the_money_at_once(fake_stripe, provider):
     payment_intent = fake_stripe.payment_intents["pi_1"]
     assert (payment_intent["amount"], payment_intent["currency"]) == ("2730", "eur")
     assert (payment_intent["capture_method"], payment_intent["status"]) == ("automatic", "succeeded")
+    assert payment_intent["automatic_payment_methods[allow_redirects]"] == "never"
     assert payment_intent["metadata[order_id]"] == str(request.order_id)
 
 

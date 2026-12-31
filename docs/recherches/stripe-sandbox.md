@@ -106,10 +106,14 @@ APP-11 de `docs/test-strategy.md` (GF-73).
   supported. Payment methods are now managed from your Dashboard settings »).
   Le même appel avec `automatic_payment_methods={"enabled": true,
   "allow_redirects": "never"}` à la place est accepté, puis `confirm` rend
-  `succeeded` avec `pm_card_visa`. Payment, qui envoie encore
-  `payment_method_types`, voit donc chaque paiement Stripe échouer. Comme
-  `InvalidRequestError` est une `StripeError`, il le traite en erreur
-  passagère : 3 nouveaux essais, puis `UNAVAILABLE`.
+  `succeeded` avec `pm_card_visa`. Corrigé dans Payment le 31/12 : jusque-là,
+  chaque paiement Stripe échouait. Une demande mal formée
+  (`InvalidRequestError`) est une `StripeError`, donc Payment la traite en
+  erreur passagère : 3 nouveaux essais, puis `UNAVAILABLE`.
+- Moyens de paiement gérés par Stripe (lu le 31/12) :
+  `automatic_payment_methods` accepte ceux qui sont activés dans le tableau de
+  bord du compte. `allow_redirects=never` écarte ceux qui envoient le client sur
+  un autre site, et permet de confirmer sans `return_url`.
 
 ## Sources
 
@@ -135,6 +139,10 @@ APP-11 de `docs/test-strategy.md` (GF-73).
 - Documentation Stripe et `stripe-python`, via Context7, le 24/12/2026 :
   https://docs.stripe.com/testing et
   https://github.com/stripe/stripe-python/blob/master/stripe/_api_requestor.py.
+- Documentation Stripe, le 31/12/2026 :
+  https://docs.stripe.com/payments/payment-methods/dynamic-payment-methods,
+  https://docs.stripe.com/payments/payment-methods/integration-options et
+  https://docs.stripe.com/upgrades/manage-payment-methods.
 - Stripe CLI, wiki « Using Stripe API Keys » et « Using with Docker », le
   18/12/2026.
 - Stripe CLI, via Context7 (`/stripe/stripe-cli`), le 18/12/2026 : wiki
