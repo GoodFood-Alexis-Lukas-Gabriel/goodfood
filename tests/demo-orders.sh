@@ -2,12 +2,12 @@
 #
 # Lire la carte et commander dans le GoodFood installé, par la gateway, comme le site.
 #
-# Fichier chargé avec `source`, jamais lancé. Le chargent : run.sh et run-site.sh, dans
-# tests/end-to-end/, et run-failures.sh, dans tests/resilience/. Charger infra/startup-checks.sh
-# avant lui.
+# Fichier chargé avec `source`, jamais lancé. Le chargent : run.sh, run-site.sh et
+# run-courier-app.sh, dans tests/end-to-end/, et run-failures.sh, dans tests/resilience/.
+# Charger infra/startup-checks.sh avant lui.
 #
 # Remplies par le script qui le charge :
-#   public_url       adresse de GoodFood, sans « / » à la fin
+#   public_url       adresse de GoodFood, sans « / » à la fin (ou par require_goodfood_ready)
 #   client_token     jeton d'un client (infra/keycloak/print-demo-token.sh)
 #   logged_services  les services dont print_service_logs montre le journal
 #   log_start        la valeur de $SECONDS d'où partent ces journaux
@@ -23,7 +23,44 @@ ORDER_MAX_QUANTITY=20
 # Même en quantité maximale, un plat à ce prix ou moins ne ferait pas refuser le paiement.
 PRICE_FLOOR_EUROS=$((PAYMENT_MOCK_LIMIT_EUROS / ORDER_MAX_QUANTITY))
 
+# Où livrer. À changer avant send_order, pour reconnaître une commande dans la liste du livreur.
+delivery_street="8 place du Theatre"
+
 line_break=$'\n'
+
+# Refuse de partir si une commande ne peut pas aller jusqu'à sa livraison, ou si elle partait
+# chez un vrai fournisseur. Remplit deployments, public_url et notification_is_installed.
+require_goodfood_ready() {
+  deployments="$(cluster_kubectl get deployments --output=json)" ||
+    refuse_start "Les services installés dans le cluster $GOODFOOD_MINIKUBE_PROFILE ne se lisent pas. La raison est juste au-dessus."
+  require_deployments catalog-service order-service saga-orchestrator payment-service delivery-service \
+    spring-cloud-gateway keycloak
+  require_ready_pods saga-orchestrator payment-service delivery-service
+  require_mock_provider payment-service PAYMENT_PROVIDER \
+    "Ce test n'accepte que « mock » : il choisit ses montants d'après ce que ce simulateur accepte ou refuse."
+  notification_is_installed=false
+  if [ -n "$(read_deployment notification-service .metadata.name)" ]; then
+    notification_is_installed=true
+    require_ready_pods notification-service
+    require_mock_provider notification-service NOTIFICATION_PROVIDER \
+      "Ce test n'accepte que « mock » : il n'envoie aucun vrai e-mail."
+  fi
+  public_url="$(read_deployment_variable spring-cloud-gateway PUBLIC_URL)"
+  require_open_gateway
+}
+
+# Le mot de passe des comptes de démonstration.
+read_demo_password() {
+  cluster_kubectl get secret keycloak-demo-users --output=json | jq -r '.data.password | @base64d' | tr -d '\r'
+}
+
+# Le journal de la CD est public : GitHub y remplace ces valeurs par ***. Seulement sur GitHub :
+# ailleurs, cette ligne serait la seule à les afficher.
+hide_in_github_log() {
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    printf '::add-mask::%s\n' "$@"
+  fi
+}
 
 # /readyz répond sans jeton.
 require_open_gateway() {
@@ -88,14 +125,37 @@ choose_menu_item() {
 # La clé sert aussi de X-Correlation-Id : chaque service l'écrit dans son journal.
 send_order() {
   local idempotency_key="$1" quantity="$2" basket
-  basket="$(jq -n --arg restaurant "$restaurant_id" --arg item "$menu_item_id" --argjson quantity "$quantity" '{
+  basket="$(jq -n --arg restaurant "$restaurant_id" --arg item "$menu_item_id" --argjson quantity "$quantity" \
+    --arg street "$delivery_street" '{
     restaurantId: $restaurant,
     items: [{menuItemId: $item, quantity: $quantity}],
-    deliveryAddress: {street: "8 place du Theatre", postalCode: "59800", city: "Lille", country: "FR"}
+    deliveryAddress: {street: $street, postalCode: "59800", city: "Lille", country: "FR"}
   }' | tr -d '\r')"
   call_gateway POST /orders --header "Content-Type: application/json" \
     --header "Idempotency-Key: $idempotency_key" --header "X-Correlation-Id: $idempotency_key" \
     --data "$basket"
+}
+
+# wait_for_order_status <identifiant> <secondes> <statut accepté>...
+# Remplit order_status, le dernier statut lu. Rend 1 au bout du délai, ou tout de suite si la
+# commande est finie autrement.
+wait_for_order_status() {
+  local order_id="$1" deadline=$((SECONDS + $2)) read_status accepted
+  shift 2
+  order_status=illisible
+  while true; do
+    call_gateway GET "/orders/$order_id"
+    read_status="$(read_answer .status)"
+    if [ "$answer_status" = 200 ] && [ -n "$read_status" ]; then
+      order_status="$read_status"
+      for accepted in "$@"; do
+        if [ "$order_status" = "$accepted" ]; then return 0; fi
+      done
+      case "$order_status" in CANCELLED | DELIVERED) return 1 ;; esac
+    fi
+    if [ "$SECONDS" -ge "$deadline" ]; then return 1; fi
+    sleep 1
+  done
 }
 
 # read_service_log <chart>

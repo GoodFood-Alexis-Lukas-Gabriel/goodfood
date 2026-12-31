@@ -22,6 +22,12 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'azure/setup-helm@v5.1.0'
         - 'mikepenz/action-junit-report@v6.7.1'
+    '.github/workflows/courier-phone.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-node@v7.2.0'
+        - 'actions/upload-artifact@v7.0.2'
+        - 'azure/setup-helm@v5.1.0'
+        - 'medyagh/setup-minikube@v0.0.21'
     '.github/workflows/demo-failure.yml': []
     '.github/workflows/pr-lint.yml': []
     '.github/workflows/security.yml':

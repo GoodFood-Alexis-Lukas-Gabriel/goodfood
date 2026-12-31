@@ -23,14 +23,6 @@ source tests/demo-orders.sh
 
 site_folder=apps/customer-web
 
-# Le journal de la CD est public : GitHub y remplace ces valeurs par ***. Seulement sur GitHub : ailleurs, cette
-# ligne serait la seule à les afficher.
-hide_in_github_log() {
-  if [ "${GITHUB_ACTIONS:-}" = true ]; then
-    printf '::add-mask::%s\n' "$@"
-  fi
-}
-
 fail_login() {
   printf 'ÉCHEC  connexion de %s\n' "$1" >&2
   exit 1
@@ -43,24 +35,12 @@ if [ ! -d "$site_folder/node_modules/@playwright" ]; then
 fi
 require_cluster_answering
 
-deployments="$(cluster_kubectl get deployments --output=json)" ||
-  refuse_start "Les services installés dans le cluster $GOODFOOD_MINIKUBE_PROFILE ne se lisent pas. La raison est juste au-dessus."
-require_deployments customer-web catalog-service order-service saga-orchestrator payment-service delivery-service \
-  spring-cloud-gateway keycloak
-require_ready_pods customer-web saga-orchestrator payment-service delivery-service
-require_mock_provider payment-service PAYMENT_PROVIDER \
-  "Ce test n'accepte que « mock » : il choisit ses montants pour que ce simulateur accepte, puis refuse."
-if [ -n "$(read_deployment notification-service .metadata.name)" ]; then
-  require_ready_pods notification-service
-  require_mock_provider notification-service NOTIFICATION_PROVIDER \
-    "Ce test n'accepte que « mock » : il n'envoie aucun vrai e-mail."
-fi
-public_url="$(read_deployment_variable spring-cloud-gateway PUBLIC_URL)"
-require_open_gateway
+require_goodfood_ready
+require_deployments customer-web
+require_ready_pods customer-web
 
 # Lus par le parcours dans son environnement : en argument, la liste des programmes du PC les montrerait.
-DEMO_PASSWORD="$(cluster_kubectl get secret keycloak-demo-users --output=json |
-  jq -r '.data.password | @base64d' | tr -d '\r')"
+DEMO_PASSWORD="$(read_demo_password)"
 CLIENT_TOKEN="$(bash infra/keycloak/print-demo-token.sh demo-client)" || fail_login demo-client
 COURIER_TOKEN="$(bash infra/keycloak/print-demo-token.sh demo-livreur)" || fail_login demo-livreur
 hide_in_github_log "$DEMO_PASSWORD" "$CLIENT_TOKEN" "$COURIER_TOKEN"

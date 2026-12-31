@@ -123,9 +123,7 @@ jobs:
         working-directory: apps/courier-mobile
         run: |
           npm ci --ignore-scripts
-          npm run build
-          node_modules/.bin/cap sync android
-          JAVA_HOME="$JAVA_HOME_21_X64" android/gradlew --project-dir android assembleDebug
+          JAVA_HOME="$JAVA_HOME_21_X64" npm run android:build
 
       - name: Upload the app
         uses: actions/upload-artifact@v7.0.2

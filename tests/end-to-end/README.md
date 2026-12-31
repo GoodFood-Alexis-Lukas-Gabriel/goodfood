@@ -11,7 +11,9 @@ ces services se parlent par messages, dans RabbitMQ.
 
 C'est un script Bash, comme ceux d'`infra/`, avec les mêmes outils : rien de plus à installer. Pas de k6 ici : c'est un outil
 de charge, que nous lançons sous Linux seulement (décision D-52). Un second test, [`run-site.sh`](#le-parcours-par-les-écrans),
-commande par les écrans du site, dans un vrai navigateur : il s'ajoute à celui-ci, il ne le remplace pas.
+commande par les écrans du site, dans un vrai navigateur, et un troisième,
+[`run-courier-app.sh`](#le-parcours-dans-lappli-du-livreur), livre avec l'appli du livreur, sur un téléphone simulé. Ils s'ajoutent
+à celui-ci, ils ne le remplacent pas.
 
 ## Lancer
 
@@ -89,7 +91,8 @@ est dans l'étape « End-to-end test ».
 
 ## Ce qui n'est pas testé
 
-- **Les écrans** : ceux du site ont [leur propre test](#le-parcours-par-les-écrans). L'appli mobile du livreur n'en a pas encore.
+- **Les écrans** : ceux du site ont [leur propre test](#le-parcours-par-les-écrans), ceux du livreur
+  [le leur](#le-parcours-dans-lappli-du-livreur).
 - **Deux livreurs qui acceptent la même mission, une position en retard, un livreur qui agit sur la mission d'un autre** : ce
   sont les tests de [Delivery](../../services/delivery-service/README.md) qui les contrôlent.
 - **« Payée une seule fois »** : c'est le [test de charge](../performance/README.md) qui le contrôle, en envoyant deux fois
@@ -101,8 +104,8 @@ est dans l'étape « End-to-end test ».
 ## Le parcours par les écrans
 
 `run.sh` appelle l'API : une page cassée, un bouton qui n'envoie rien ou un site que la gateway ne sert plus le laissent au
-vert. `run-site.sh` ouvre le site dans un vrai navigateur et commande comme une cliente. Le livreur, lui, passe encore par
-l'API : son appli n'existe pas.
+vert. `run-site.sh` ouvre le site dans un vrai navigateur et commande comme une cliente. Le livreur, lui, passe par l'API : son
+appli a [son propre essai](#le-parcours-dans-lappli-du-livreur).
 
 ```bash
 cd apps/customer-web && npm ci && npx playwright install chromium && cd ../..   # une seule fois
@@ -133,9 +136,46 @@ Il ne voit pas le badge « Hors direct » : il faudrait attendre 30 secondes san
   `--project=chrome`), et autant de missions livrées au nom de `demo-livreur`, avec une position chacune.
 - **Changer un texte du site** qu'il cherche (« Se connecter », « Bon appétit ! »…) le met au rouge : corriger les deux ensemble.
 
+## Le parcours dans l'appli du livreur
+
+`npm test` joue le livreur avec un faux GoodFood et un faux téléphone : il reste au vert quand une nouvelle version de Capacitor
+casse le retour de connexion ou le GPS. `run-courier-app.sh` prend la vraie appli, sur un téléphone simulé.
+
+```bash
+bash tests/end-to-end/run-courier-app.sh
+```
+
+**Prérequis** : ceux de `run.sh`, GoodFood ouvert, Python 3, et un
+[téléphone simulé](../../apps/courier-mobile/README.md#préparer-la-démonstration) allumé, en anglais (la langue d'un téléphone
+neuf), avec [l'appli](../../apps/courier-mobile/README.md#installer-lappli-sans-la-construire). L'essai refuse un vrai téléphone.
+
+| Course | Ce qu'elle prouve |
+|---|---|
+| La première : connexion, course acceptée, position autorisée, repas récupéré puis remis | L'appli, la page de Keycloak dans Chrome, le GPS du téléphone, la gateway et Delivery marchent ensemble |
+| La seconde, réseau coupé : les deux étapes confirmées, l'appli arrêtée puis rouverte, le réseau rétabli | Une étape confirmée hors réseau n'est pas perdue (risque APP-16) |
+
+À la fin, les deux commandes doivent être « livrées » pour la cliente aussi, et le journal du téléphone ne contenir ni jeton ni
+code de connexion.
+
+**Quand le jouer** (décision D-61 du [livret](../../docs/livret-scrum.md)) :
+
+- **sur un PC, avant une démonstration**, et après un changement de l'appli ;
+- **sur GitHub, tout seul, quand Dependabot propose une nouvelle version de Capacitor** :
+  [`courier-phone.yml`](../../.github/workflows/courier-phone.yml). Son résultat se lit dans la PR. Rouge, il n'empêche pas la
+  fusion : à la personne qui fusionne de le regarder. À la main, avec les images de `dev` :
+  `gh workflow run courier-phone.yml --ref dev`.
+
+**À savoir** :
+
+- **Le code** est dans [`apps/courier-mobile/tests/`](../../apps/courier-mobile/tests), à côté de l'appli qu'il vérifie.
+- **Un échec** affiche ce que montrait l'écran, et garde sa photo dans `apps/courier-mobile/test-results/phone/`.
+- **Ce qu'il laisse** : deux commandes livrées dans la liste de `demo-client`. Les données de l'appli sont effacées au départ : le
+  livreur doit se reconnecter.
+- **Pas testés ici** : un jeton de courte durée, deux livreurs sur la même course, et un vrai téléphone.
+
 ## Lire le résultat
 
-Pour `run.sh`, la dernière ligne dit « Essai au vert » ou « Essai au rouge ».
+Pour `run.sh` et `run-courier-app.sh`, la dernière ligne dit « Essai au vert » ou « Essai au rouge ».
 
 | Code de sortie | Sens |
 |---|---|

@@ -7,7 +7,8 @@ la même connexion par Keycloak (décision D-60 du [livret Scrum](../../docs/liv
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 
 > **État** : tout le parcours, de la connexion à la remise du repas (GF-59). `npm test` joue ce parcours et contrôle
-> l'accessibilité des écrans, à chaque PR. L'appli Android elle-même est construite par la CD, après la fusion dans `dev`.
+> l'accessibilité des écrans, à chaque PR. L'appli Android elle-même est construite par la CD, après la fusion dans `dev`, et
+> [essayée sur un téléphone simulé](../../tests/end-to-end/README.md#le-parcours-dans-lappli-du-livreur) avant une démonstration.
 
 ## Organisation
 
@@ -19,6 +20,7 @@ courier-mobile/
 ├── index.html               page unique, où React s'affiche
 ├── android/                 le projet Android
 ├── scripts/                 le téléphone simulé qui suit le trajet de Lille
+├── tests/                   le parcours joué dans l'appli, sur un téléphone simulé
 └── src/
     ├── main.tsx             démarrage : routeur, connexion, courses
     ├── App.tsx              les écrans et leurs adresses
@@ -32,7 +34,8 @@ courier-mobile/
     └── components/          icônes, messages, menu de profil, chargement
 ```
 
-Les tests sont à côté du code qu'ils vérifient. `src/test/` leur donne un faux GoodFood.
+Les tests de Vitest sont à côté du code qu'ils vérifient, et `src/test/` leur donne un faux GoodFood. `tests/` ne contient que
+le parcours sur un téléphone simulé : il cherche les textes des écrans, en changer un demande de le changer là aussi.
 
 `android/` a été créé par Capacitor (`npx cap add android`), puis changé à la main : autorisations de position, retour de
 connexion, HTTP permis pour `localhost` seulement, écran gardé allumé, icône. Capacitor y recopie l'appli construite à
@@ -151,8 +154,10 @@ Une fois, sur le PC de la démonstration :
 
 1. Créer le téléphone simulé avec Android Studio (*Device Manager*) : un Pixel 7, avec une image « Google APIs » d'Android
    16 (API 36), qui a déjà Chrome. Il prend 4,2 Gio de mémoire, en plus du cluster.
-2. Installer l'appli, puis jouer une livraison entière. La première connexion passe par les questions d'accueil de Chrome :
-   mieux vaut y répondre avant le jour de la soutenance.
+2. Installer l'appli.
+3. Jouer l'[essai complet](../../tests/end-to-end/README.md#le-parcours-dans-lappli-du-livreur) :
+   `bash tests/end-to-end/run-courier-app.sh`, depuis la racine. Il répond aussi aux questions que Chrome pose à sa première
+   ouverture. À refaire après chaque changement de l'appli.
 
 Le jour même, dans l'ordre :
 
