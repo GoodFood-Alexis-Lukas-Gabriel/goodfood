@@ -7,7 +7,7 @@ la même connexion par Keycloak (décision D-60 du [livret Scrum](../../docs/liv
 Point de départ visuel : les [maquettes du bloc 1](../../docs/mockups/README.md), avec leurs écarts avec le POC.
 
 > **État** : tout le parcours, de la connexion à la remise du repas (GF-59). `npm test` joue ce parcours et contrôle
-> l'accessibilité des écrans, à chaque PR. La CI ne construit pas encore l'appli Android elle-même (GF-60).
+> l'accessibilité des écrans, à chaque PR. L'appli Android elle-même est construite par la CD, après la fusion dans `dev`.
 
 ## Organisation
 
@@ -112,3 +112,45 @@ Un vrai téléphone donne sa vraie position. Un téléphone simulé peut suivre 
 ```bash
 python3 scripts/move_phone.py --seconds 120
 ```
+
+### Installer l'appli sans la construire
+
+La CD garde 90 jours l'appli construite à chaque fusion dans `dev`. Il suffit alors de `adb`, qui vient avec les
+[Platform-Tools](https://developer.android.com/tools/releases/platform-tools) d'Android, et de `gh`, connecté à GitHub :
+
+```bash
+last_cd_run="$(gh run list --workflow cd.yml --branch dev --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+gh run download "$last_cd_run" --name courier-app
+adb install -r app-debug.apk
+adb reverse tcp:8080 tcp:8080
+```
+
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE` : le téléphone a déjà une appli construite ailleurs, donc signée avec une autre clé.
+La retirer avec `adb uninstall fr.goodfood.courier`, puis recommencer.
+
+## Préparer la démonstration
+
+**Prendre le téléphone simulé.** Il suit le trajet de Lille, donc le client voit le livreur avancer. Un vrai téléphone
+donne la position de la salle : hors du centre de Lille, la carte du client reste sans livreur.
+
+Une fois, sur le PC de la démonstration :
+
+1. Créer le téléphone simulé avec Android Studio (*Device Manager*) : un Pixel 7, avec une image « Google APIs » d'Android
+   16 (API 36), qui a déjà Chrome. Il prend 4,2 Gio de mémoire, en plus du cluster.
+2. Installer l'appli, puis jouer une livraison entière. La première connexion passe par les questions d'accueil de Chrome :
+   mieux vaut y répondre avant le jour de la soutenance.
+
+Le jour même, dans l'ordre :
+
+1. Démarrer le cluster et [ouvrir GoodFood](../../infra/minikube/README.md#ouvrir-goodfood).
+2. Démarrer le téléphone simulé, puis `adb reverse tcp:8080 tcp:8080`.
+3. Se connecter dans l'appli avec `demo-livreur`, et sur le site avec `demo-client`.
+4. Passer une commande sur le site, l'accepter dans l'appli, puis lancer `python3 scripts/move_phone.py`.
+
+Si quelque chose lâche :
+
+| Panne | Secours |
+|---|---|
+| L'appli ne joint plus GoodFood | Relancer `adb reverse tcp:8080 tcp:8080`, puis vérifier que le tunnel du cluster tourne |
+| Le téléphone simulé ne démarre pas | Un vrai téléphone, préparé la veille avec l'appli et le débogage USB. Tout le parcours marche, sans livreur sur la carte du client |
+| Aucun téléphone | `bash tests/end-to-end/run.sh`, depuis la racine : il passe une commande et joue le livreur par l'API, jusqu'à la remise du repas |

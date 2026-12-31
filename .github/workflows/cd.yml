@@ -7,6 +7,7 @@ name: CD
 #   3. deploy to a throwaway Minikube via Helm, play a small load on it, then the
 #      end-to-end test, break services and check that they recover, order through the
 #      web site in real browsers, install the monitoring, and show the cluster state
+#   4. next to that, build the courier's Android app, ready to install on a phone
 #
 # Runs only after code lands on dev or main (or a tag, or manual dispatch).
 # Images built from dev are the ones tested in recette (docs/livret-scrum.md, D-11).
@@ -104,6 +105,35 @@ jobs:
           trivy-config: .github/trivy-blocking.yaml
           exit-code: '1'
           format: table
+
+  # Nothing waits for this job: GoodFood is delivered even when the app does not build.
+  courier-app:
+    name: courier-app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: apps/courier-mobile/.nvmrc
+
+      # The runner already has the Android SDK, and several versions of Java. Capacitor 8 needs
+      # Java 21, which is not the default one.
+      - name: Build the app
+        working-directory: apps/courier-mobile
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          node_modules/.bin/cap sync android
+          JAVA_HOME="$JAVA_HOME_21_X64" android/gradlew --project-dir android assembleDebug
+
+      - name: Upload the app
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: courier-app
+          path: apps/courier-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
 
   deploy-minikube:
     name: deploy-minikube

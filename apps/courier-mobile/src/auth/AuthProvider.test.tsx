@@ -47,7 +47,10 @@ function WhoIsSignedIn() {
 
 /** Appuie sur « Se connecter », et rend l'adresse par laquelle Keycloak ramènerait à l'appli. */
 async function openKeycloakPage() {
+  vi.mocked(Browser.open).mockClear()
   await userEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
+  // La page ne s'ouvre pas pendant l'appui : l'appli calcule d'abord l'adresse et son code de vérification.
+  await vi.waitFor(() => expect(Browser.open).toHaveBeenCalled())
   const { url } = vi.mocked(Browser.open).mock.lastCall![0]
   return `goodfood://callback?state=${new URL(url).searchParams.get('state')}&code=code-de-keycloak`
 }
