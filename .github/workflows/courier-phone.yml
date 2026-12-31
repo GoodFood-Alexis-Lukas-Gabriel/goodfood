@@ -1,0 +1,135 @@
+name: Courier app on a phone
+
+# Plays the courier's journey in the real Android app, on a simulated phone, when Dependabot
+# proposes a new version of Capacitor. npm test replaces Capacitor with fakes, so it stays
+# green when a new version breaks the way back from the sign-in page, or the GPS.
+# Every other change of the app is tried on a PC before a demonstration, with the same script
+# (docs/livret-scrum.md, D-61). By hand, on any branch: gh workflow run courier-phone.yml --ref <branch>
+#
+# Never make it a required check: GitHub would wait for it forever on the pull requests that
+# do not start it.
+
+on:
+  pull_request:
+    paths:
+      - apps/courier-mobile/package-lock.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: courier-phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  courier-phone:
+    name: courier-phone
+    # Dependabot writes the package, or its group, in the name of the branch. All the Capacitor
+    # packages are in the "capacitor" group (.github/dependabot.yml).
+    if: github.event_name == 'workflow_dispatch' || contains(github.head_ref, 'capacitor')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: read # the cluster pulls our private images
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0 # the deployment script looks for the dev commit that the branch starts from
+
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: apps/courier-mobile/.nvmrc
+
+      - name: Build the app
+        working-directory: apps/courier-mobile
+        run: |
+          npm ci --ignore-scripts
+          JAVA_HOME="$JAVA_HOME_21_X64" npm run android:build
+
+      # The same GoodFood as in cd.yml, with the images that the CD published for dev: a new
+      # version of Capacitor does not change them.
+      - name: Read cluster settings
+        id: cluster-settings
+        run: |
+          source infra/minikube/cluster-settings.sh
+          echo "minikube-version=$GOODFOOD_MINIKUBE_VERSION" >> "$GITHUB_OUTPUT"
+          echo "helm-version=$GOODFOOD_HELM_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Install Minikube
+        uses: medyagh/setup-minikube@v0.0.21
+        with:
+          minikube-version: ${{ steps.cluster-settings.outputs.minikube-version }}
+          start: false
+
+      - name: Start Minikube
+        run: bash infra/minikube/start-cluster.sh
+        env:
+          GOODFOOD_MINIKUBE_CPUS: '2'
+          GOODFOOD_MINIKUBE_MEMORY_MIB: '5120'
+
+      - uses: azure/setup-helm@v5.1.0
+        with:
+          version: ${{ steps.cluster-settings.outputs.helm-version }}
+
+      - name: Deploy with Helm
+        run: bash infra/minikube/deploy-goodfood.sh
+        env:
+          GOODFOOD_ENVIRONMENT: cd
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Open GoodFood
+        run: |
+          source infra/minikube/cluster-settings.sh
+          minikube tunnel -p "$GOODFOOD_MINIKUBE_PROFILE" --bind-address localhost > "$RUNNER_TEMP/tunnel.log" 2>&1 &
+
+      # The phone that apps/courier-mobile/README.md asks for: a Pixel 7 with Android 16. The
+      # "google_apis" image already has Chrome, which shows the sign-in page.
+      # Without the udev rule, only root may use KVM, and the phone would be far too slow.
+      - name: Start a simulated phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          phone_image="system-images;android-36;google_apis;x86_64"
+          yes | "$sdk_tools/sdkmanager" --install emulator platform-tools "$phone_image" > /dev/null
+          "$sdk_tools/avdmanager" create avd --name courier-phone --device pixel_7 --package "$phone_image"
+          "$ANDROID_HOME/emulator/emulator" -avd courier-phone -memory 3072 -no-window -no-audio \
+            -no-boot-anim -no-snapshot -no-metrics > "$RUNNER_TEMP/phone.log" 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          # shellcheck disable=SC2016 # the phone reads getprop, not this script
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+
+      - name: Install the app
+        run: adb install apps/courier-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Deliver with the app
+        run: bash tests/end-to-end/run-courier-app.sh
+
+      - name: Upload the screen of a failed journey
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: courier-phone-screen
+          path: apps/courier-mobile/test-results/phone/
+          if-no-files-found: ignore
+          retention-days: 90
+
+      # Never the phone's own log here: anyone can read this one, and that one may hold a token
+      # the day this test finds one in it.
+      - name: State of the phone, GoodFood and the machine
+        if: always()
+        run: |
+          adb devices || true
+          tail -20 "$RUNNER_TEMP/phone.log" || true
+          kubectl get pods -A || true
+          free -m || true
+          df -h / || true
+          cat "$RUNNER_TEMP/tunnel.log" || true

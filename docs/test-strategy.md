@@ -96,9 +96,9 @@ réels, lancés en conteneur pendant le test. Les étages sont décrits au §7.
 | # | Risque | P×I | Tests | Étage |
 |---|---|---|---|---|
 | APP-6 | Pic de charge : erreurs ou latence trop haute, pas de passage à plusieurs pods | 3×2 | Charge sur Minikube avec le Mock : aucune commande en erreur, aucun double paiement et 95 % des réponses en une seconde au plus (bloquant) ; démonstration du HPA | Après déploiement ; charge complète à la demande |
-| APP-7 | Parcours complet cassé alors que chaque service est vert | 2×3 | Bout en bout sur Minikube : parcours nominal (commande, paiement, livraison, clôture) et parcours d'échec critiques (paiement refusé, double clic sur « Valider »). Parcours de commande sur les moteurs de Chrome et de Safari. Côté livreur, le même parcours passe par l'appli mobile, sur un émulateur : connexion, acceptation, récupération, positions, confirmation de livraison | Après déploiement |
+| APP-7 | Parcours complet cassé alors que chaque service est vert | 2×3 | Bout en bout sur Minikube : parcours nominal (commande, paiement, livraison, clôture) et parcours d'échec critiques (paiement refusé, double clic sur « Valider »). Parcours de commande sur les moteurs de Chrome et de Safari. Côté livreur, le même parcours passe par l'appli mobile, sur un émulateur : connexion, acceptation, récupération, positions, confirmation de livraison | Après déploiement ; pour l'appli mobile, avant une démonstration et à chaque montée de Capacitor (D-61) |
 | APP-10 | Un client ne peut pas commander au clavier ou avec un lecteur d'écran | 2×2 | Contrôle automatique de l'accessibilité des composants et des pages du parcours de commande (critère de GF-57) | PR |
-| APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les étapes confirmées hors réseau sont gardées, puis envoyées au retour, dans l'ordre. Elles partent sans clé d'idempotence : Delivery reconnaît une étape déjà faite. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR, après déploiement |
+| APP-16 | Le livreur perd le réseau pendant une livraison : confirmation perdue, ou envoyée deux fois au retour du réseau | 3×2 | Unitaire, appli mobile : les étapes confirmées hors réseau sont gardées, puis envoyées au retour, dans l'ordre. Elles partent sans clé d'idempotence : Delivery reconnaît une étape déjà faite. Intégration : la même confirmation reçue deux fois donne un seul `DeliveryCompleted`. Bout en bout : réseau de l'émulateur coupé puis rétabli pendant la livraison, la livraison se clôture une seule fois | PR ; pour le bout en bout, comme l'appli mobile d'APP-7 |
 
 **Échanges entre services**
 
@@ -194,7 +194,9 @@ nombre de tests de bout en bout sur les parcours critiques.
 - **Identités** : des JWT de test signés pour chaque rôle, jamais de vrai jeton.
   Après le déploiement, le vrai Keycloak du cluster émet les jetons.
 - **Appli mobile** : un émulateur pour le bout en bout, avec une coupure du
-  réseau provoquée (APP-16).
+  réseau provoquée (APP-16). Il ne tourne pas à chaque déploiement : sur un poste
+  avant une démonstration, et dans GitHub quand Dependabot monte Capacitor
+  (décision D-61 du [livret](livret-scrum.md)).
 - **Après déploiement, bout en bout, charge et pannes** : Minikube vierge,
   déployé par Helm.
 
@@ -221,7 +223,7 @@ flowchart LR
   G -->|vert| F[Fusion]
   F --> D[Déploiement<br/>Minikube]
   D --> X[Isolation, exposition,<br/>droits, mise à jour,<br/>sandbox Stripe,<br/>scan d'API ZAP]
-  X --> E[Bout en bout<br/>web et mobile]
+  X --> E[Bout en bout<br/>API et web]
   E --> P[Pannes provoquées<br/>et alertes]
   P --> L[Charge réduite]
   N[Chaque nuit] --> M[Mutation]
@@ -232,9 +234,10 @@ flowchart LR
 |---|---|---|---|---|
 | Avant le commit | Recherche de secrets, clé du ticket dans le message (DEV-1) | Hook local | Le commit, mais contournable : la CI refait le contrôle | Quelques secondes |
 | PR | Unitaires, intégration, contrats, authentification, CORS, logs, accessibilité, scans, contrôle des charts et des workflows, Quality Gate | `ci.yml`, `security.yml`, à chaque PR | La fusion : les rulesets de `dev` et `main` exigent `ci-gate` et les scans, et celui de `dev` le Quality Gate ([ci-cd](ci-cd.md#3-protection-de-dev-et-main) §3) | Unitaires < 2 min, intégration < 5 min (piste du cours, à confirmer par mesure) |
-| Après déploiement | Isolation, exposition, mise à jour (DEV-5), sandbox Stripe de la CI et ses webhooks (APP-17), scan d'API ZAP (RES-4), bout en bout web et mobile, pannes provoquées et leurs alertes, charge réduite sans erreur | `cd.yml` | La livraison | À mesurer |
+| Après déploiement | Isolation, exposition, mise à jour (DEV-5), sandbox Stripe de la CI et ses webhooks (APP-17), scan d'API ZAP (RES-4), bout en bout par l'API et par le site, pannes provoquées et leurs alertes, charge réduite sans erreur | `cd.yml` | La livraison | À mesurer |
 | Chaque nuit | Mutation sur les règles métier critiques (Order, Saga, Payment, règle de prix de Catalog) | À créer | Rien : le score est suivi (§8) | — |
 | Chaque semaine | Scans complets, réglages du dépôt (DEV-2, DEV-4, DEV-6) | `security.yml` (planifié), contrôle des réglages à créer | Rien : un écart ouvre une alerte | — |
+| Montée de Capacitor | Bout en bout de l'appli mobile, sur un émulateur (APP-7, APP-16) | `courier-phone.yml`, sur la PR de Dependabot, ou à la main | Rien : le résultat se lit dans la PR | À mesurer |
 | À la demande | Charge complète et démonstration du HPA ; démonstration d'une chaîne bloquée | Manuel, dont `demo-failure.yml` | Rien | — |
 
 **Pannes provoquées après le déploiement** : un pod de la Saga tué, un pod
@@ -407,10 +410,9 @@ pour dire ce qu'il faudrait ajouter avant une mise en production.
   l'API, puis par les écrans du site, sur les moteurs de Chrome et de Safari. Les
   deux jouent le parcours nominal, jusqu'à la remise du repas, et le parcours du
   paiement refusé, qui annule la commande ; le moteur de Safari ne joue que le
-  premier. Il manque l'appli mobile du livreur : c'est l'API qui joue le livreur. Le
-  parcours par l'appli, coupure du réseau comprise (APP-16), n'a été joué que sur un
-  poste, avec un téléphone simulé
-  ([GF-59](https://github.com/GoodFood-Alexis-Lukas-Gabriel/goodfood/pull/148)).
+  premier. Le livreur y passe par l'API. Son appli a son propre essai, coupure du
+  réseau comprise (APP-16), qui ne tourne pas à chaque déploiement (D-61) : un défaut
+  de l'appli propre à Android peut donc entrer dans `dev` sans qu'on le voie.
   Pour OBS-3, le test par l'API retrouve la commande dans les journaux de la gateway
   et des cinq services qui la traitent, pas dans celui de Catalog, qui n'écrit pas
   encore le `correlationId`. La preuve d'un échec par les écrans est une capture,

@@ -1,8 +1,8 @@
 import { expect } from '@playwright/test'
 
 /**
- * Le livreur de démonstration, joué par l'API de Delivery, et pas encore par les écrans de son appli (GF-60). Les mêmes appels sont
- * dans tests/end-to-end/run.sh (dette DL-62 du livret).
+ * Le livreur de démonstration, joué par l'API de Delivery : son appli a son propre essai, sur un téléphone simulé (décision D-61 du
+ * livret). Les mêmes appels sont dans tests/end-to-end/run.sh (dette DL-62).
  */
 
 const DELIVERY_ANSWER_TIMEOUT_MS = 12_000 // la gateway abandonne après 10 s, et le dit elle-même

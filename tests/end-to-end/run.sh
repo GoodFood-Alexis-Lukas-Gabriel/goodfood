@@ -68,28 +68,6 @@ create_order() {
   echo "ok     commande de $(read_answer .totalAmount) € créée : $order_id"
 }
 
-# wait_for_order_status <identifiant> <secondes> <statut accepté>...
-# Remplit order_status, le dernier statut lu. Rend 1 au bout du délai, ou tout de suite si la
-# commande est finie autrement.
-wait_for_order_status() {
-  local order_id="$1" deadline=$((SECONDS + $2)) read_status accepted
-  shift 2
-  order_status=illisible
-  while true; do
-    call_gateway GET "/orders/$order_id"
-    read_status="$(read_answer .status)"
-    if [ "$answer_status" = 200 ] && [ -n "$read_status" ]; then
-      order_status="$read_status"
-      for accepted in "$@"; do
-        if [ "$order_status" = "$accepted" ]; then return 0; fi
-      done
-      case "$order_status" in CANCELLED | DELIVERED) return 1 ;; esac
-    fi
-    if [ "$SECONDS" -ge "$deadline" ]; then return 1; fi
-    sleep 1
-  done
-}
-
 # expect_order_status <nom de l'étape> <statut accepté>...
 # Attend la commande que create_order vient de passer.
 expect_order_status() {
@@ -241,22 +219,7 @@ fi
 require_tools infra/minikube/README.md minikube jq curl openssl
 require_cluster_answering
 
-deployments="$(cluster_kubectl get deployments --output=json)" ||
-  refuse_start "Les services installés dans le cluster $GOODFOOD_MINIKUBE_PROFILE ne se lisent pas. La raison est juste au-dessus."
-require_deployments catalog-service order-service saga-orchestrator payment-service delivery-service \
-  spring-cloud-gateway keycloak
-require_ready_pods saga-orchestrator payment-service delivery-service
-require_mock_provider payment-service PAYMENT_PROVIDER \
-  "Ce test n'accepte que « mock » : il choisit ses montants pour que ce simulateur accepte, puis refuse."
-notification_is_installed=false
-if [ -n "$(read_deployment notification-service .metadata.name)" ]; then
-  notification_is_installed=true
-  require_ready_pods notification-service
-  require_mock_provider notification-service NOTIFICATION_PROVIDER \
-    "Ce test n'accepte que « mock » : il n'envoie aucun vrai e-mail."
-fi
-public_url="$(read_deployment_variable spring-cloud-gateway PUBLIC_URL)"
-require_open_gateway
+require_goodfood_ready
 
 client_token="$(bash infra/keycloak/print-demo-token.sh "$CLIENT_ACCOUNT")" ||
   fail_test "connexion de $CLIENT_ACCOUNT"

@@ -6,12 +6,12 @@
 #
 # Fichier chargé avec `source`, jamais lancé. Le chargent : les scripts de ce
 # dossier, ceux de la supervision (infra/monitoring/), le test de charge
-# (tests/performance/run-lunch-peak.sh), les deux tests de parcours complet
-# (run.sh et run-site.sh, dans tests/end-to-end/), celui des pannes provoquées
+# (tests/performance/run-lunch-peak.sh), les trois tests de parcours complet
+# (tests/end-to-end/), celui des pannes provoquées
 # (tests/resilience/run-failures.sh), le script du jeton de démonstration
-# (infra/keycloak/print-demo-token.sh), et les jobs charts de la CI et
-# deploy-minikube de la CD. Ne recopier aucune de ces valeurs ailleurs : charger ce
-# fichier.
+# (infra/keycloak/print-demo-token.sh), et les jobs charts de la CI,
+# deploy-minikube de la CD et courier-phone. Ne recopier aucune de ces valeurs
+# ailleurs : charger ce fichier.
 #
 # Seuls les CPU et la mémoire dépendent de la machine (la CD n'en donne que
 # 2 CPU). Une valeur déjà donnée dans l'environnement passe avant celle

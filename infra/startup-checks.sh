@@ -7,8 +7,9 @@
 # Fichier chargé avec `source`, jamais lancé. Le chargent : start-cluster.sh et
 # deploy-goodfood.sh, dans infra/minikube/, start-jenkins.sh, dans infra/jenkins/,
 # print-demo-token.sh, dans infra/keycloak/, install-monitoring.sh et check-files.sh,
-# dans infra/monitoring/, run-lunch-peak.sh, dans tests/performance/, run.sh et
-# run-site.sh, dans tests/end-to-end/, et run-failures.sh, dans tests/resilience/.
+# dans infra/monitoring/, run-lunch-peak.sh, dans tests/performance/, run.sh,
+# run-site.sh et run-courier-app.sh, dans tests/end-to-end/, et run-failures.sh, dans
+# tests/resilience/.
 #
 # Les fonctions qui visent le cluster, de cluster_kubectl à require_mock_provider, lisent
 # ses réglages : charger aussi infra/minikube/cluster-settings.sh avant de les appeler.
