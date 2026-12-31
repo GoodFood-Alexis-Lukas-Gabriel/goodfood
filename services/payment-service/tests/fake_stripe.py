@@ -57,6 +57,10 @@ class FakeStripe:
         return response
 
     def _create(self, _, params: dict) -> tuple[int, dict]:
+        if any(name.startswith("payment_method_types") for name in params):
+            # Refusé par le vrai Stripe depuis la version d'API 2026-09-30.
+            message = "The `payment_method_types` parameter is no longer supported."
+            return 400, {"error": {"type": "invalid_request_error", "message": message}}
         payment_intent = {
             "id": f"pi_{len(self.payment_intents) + 1}",
             "object": "payment_intent",
